@@ -190,6 +190,32 @@ A completed replacement starts its next assertion at 1.
 Upgrading an existing key is forward-safe for passkeys: each seeds its counter from
 the old global value on first use, so the reported number never counts backwards.
 
+### Switching builds with the global counter
+
+The global counter stays in flash across a firmware update, but only a build with
+`non-resident-keys-global-counter` reports it for non-resident FIDO2 credentials.
+The published images leave the feature out, so installing one is a switch back too.
+
+| Switch | What a site sees from a non-resident FIDO2 credential |
+| --- | --- |
+| Default build to feature build | The count rises above the 0 it stored. |
+| Feature build to default build | **Every login reports 0**, below the count it stored. |
+| Default build to feature build again | The count resumes above the last one a feature build reported. |
+
+Passkeys and U2F registrations keep counting on either build. Going back to firmware
+older than `bcdDevice` 0x0C14 repeats the last global count once.
+
+A count that falls is what a cloned key looks like. WebAuthn §7.2 leaves the response
+to the site: it can accept the login, refuse it, or lock the account. Trying again
+does not help, because the next login reports 0 as well.
+
+Before you switch back, make sure you have another way in to every site where you used
+a non-resident credential on the feature build. After the switch, remove the key from
+the site and register it again, so that the site stores 0. If a site already refuses
+the key, a feature build makes the count rise again, unless the site has blocked the
+credential for good. Resetting the key does not help: it erases the counter and
+invalidates the credentials with it.
+
 ## Advertised algorithms
 
 getInfo advertises these COSE algorithms. A relying party picks one in its

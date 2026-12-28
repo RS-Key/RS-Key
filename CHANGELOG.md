@@ -45,7 +45,10 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 - Add the opt-in `non-resident-keys-global-counter` build feature. Non-resident
   FIDO2 credentials then report and advance the global U2F signature counter
   instead of 0, for sites that require a rising count. The default build is
-  unchanged.
+  unchanged. Going back to a build without the feature makes non-resident
+  credentials report 0 again, which a site can take for a cloned key: see
+  [Switching builds](docs/guides/fido2.md#switching-builds-with-the-global-counter).
+
 - Advance the global signature counter before reporting it, as WebAuthn §6.3.3
   orders. The first U2F authentication of a new key reports 1 where it reported 0,
   in every build. With `non-resident-keys-global-counter`, a non-resident
