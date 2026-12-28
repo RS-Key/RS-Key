@@ -99,6 +99,7 @@ Several features are available as [Nix presets](#nix-build-hermetic-no-dev-shell
 | `largeblob-ext` | Selects the CTAP 2.3 per-credential `largeBlob` extension. It replaces `largeBlobKey` and `authenticatorLargeBlobs` and stores up to 4046 bytes per discoverable credential. Client support depends on the extension the client speaks. |
 | `display` | Enables the trusted display, on-device PIN entry and local screens. Use a compatible display board and `LED_KIND=none`. See [Trusted display](guides/display.md). |
 | `preview-sign` | Enables the experimental `previewSign` extension. |
+| `non-resident-keys-global-counter` | Non-resident FIDO2 credentials report and advance the global U2F counter instead of 0. Resident credentials keep their own counters. See [Signature counters](guides/fido2.md#signature-counters). |
 | `no-touch` | Auto-confirms button-based presence for automated tests. Use a presence-enabled build for deployment. |
 | `fido-conformance` | Enables the conformance profile, including `strict-up`, and suppresses EdDSA advertisement. |
 | `ea-conformance-rpid` | Adds the conformance RP ID to the vendor-facilitated enterprise attestation list and enables `fido-conformance`. |

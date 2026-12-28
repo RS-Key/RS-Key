@@ -840,12 +840,15 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     // advances) its own EF_CRED_CTR entry, so an RP can't correlate this key's
     // usage with any OTHER credential. A credential from before EF_CRED_CTR existed
     // has no entry yet and seeds from the frozen global counter (never decreasing).
-    // A non-resident credential keeps no on-device state and reports 0.
+    // A non-resident credential keeps no on-device state: it reports 0, or shares the
+    // global counter under `non-resident-keys-global-counter`.
     let ctr = match best.slot {
         Some(slot) => report_sign_counter(ctx.fs, slot).map_err(|_| CtapError::Other)?,
         // A U2F registration counts on the counter U2F AUTHENTICATE advances, read and
         // advanced here before anything is signed, as there: one sequence on both paths.
-        None if sel.as_ref().is_some_and(|c| c.u2f) => {
+        None if cfg!(feature = "non-resident-keys-global-counter")
+            || sel.as_ref().is_some_and(|c| c.u2f) =>
+        {
             bump_sign_counter(ctx.fs).map_err(|_| CtapError::Other)?
         }
         None => 0,

@@ -199,8 +199,8 @@ columns = [
   "firmware-2mb", "firmware-16mb", "firmware-romu", "firmware-strict-config",
   "firmware-token2-pico",
   "keygen-bench", "core1-stats", "bench", "fido-conformance", "ea-conformance-rpid",
-  "largeblob-ext", "preview-sign", "composite-pqc", "abrobot-16m", "abrobot-4m", "romu",
-  "seeed-xiao", "tenstar-usb", "token2-pico", "waveshare-one", "waveshare-touch-lcd",
+  "largeblob-ext", "preview-sign", "non-resident-keys-global-counter", "composite-pqc",
+  "abrobot-16m", "abrobot-4m", "romu", "seeed-xiao", "tenstar-usb", "token2-pico", "waveshare-one", "waveshare-touch-lcd",
 ]
 disposition = "out-of-scope"
 basis = "crate-absent"
@@ -616,6 +616,15 @@ Yubico's draft previewSign extension, off by default: a registration that asks \
 for it gains an ARKG seed and a second attestation object, and an assertion \
 signs the site's digest behind the same UP and UV gates, storing nothing. Does \
 either path move a gate, a counter or a record a P0-launch model names?"""
+
+[[question]]
+column = "non-resident-keys-global-counter"
+owner = "contributor"
+settled_by = "evidence"
+text = """
+A non-resident assertion now writes the global signature counter before it signs, \
+where the default build writes nothing. Does that write, or its failure, move any \
+UP, UV or counter transition the P0-launch models cover?"""
 
 [[question]]
 column = "abrobot-16m"

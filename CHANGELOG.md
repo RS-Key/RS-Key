@@ -40,6 +40,13 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 <!-- Add changes for the next release here. -->
 
+### Firmware
+
+- Add the opt-in `non-resident-keys-global-counter` build feature. Non-resident
+  FIDO2 credentials then report and advance the global U2F signature counter
+  instead of 0, for sites that require a rising count. The default build is
+  unchanged. **bcdDevice → 0x0C13**.
+
 ## [0.5.1] - 2026-12-28
 
 > **Upgrading a 16 MB key provisioned before 0.4.8 wipes its credentials.**
