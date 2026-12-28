@@ -67,6 +67,7 @@ RSK_MARKERS = ("RSK", "RS-Key")
 FW_VERSION_DEFAULT = "5.8.0"
 ENV_FW_VERSION = "FW_VERSION"
 FW_VERSION_HINT = "(an image built FW_VERSION=X.Y.Z needs the same value in the environment)"
+ENV_GLOBAL_COUNTER = "RSK_TEST_GLOBAL_COUNTER"
 
 _announced = None  # last announced path: poll loops call find() every 50 ms
 _announced_reader = None  # the reader twin: the warm-reboot helpers poll too
@@ -167,6 +168,18 @@ def fw_version():
     if not 1 <= len(parts) <= 3 or not all(p.isdigit() and int(p) <= 255 for p in parts):
         sys.exit(f"{ENV_FW_VERSION}={raw!r} must be X, X.Y or X.Y.Z with components 0..=255")
     return tuple(int(p) for p in parts) + (0,) * (3 - len(parts))
+
+
+def check_non_resident_counter(c1, c2):
+    """Hold two back-to-back assertions of a non-resident credential to the build's
+    counter rule: 0 and 0, or exactly one apart on a `non-resident-keys-global-counter`
+    image. No answer on the wire names that feature, so such an image needs
+    `RSK_TEST_GLOBAL_COUNTER=1` in the environment."""
+    counts = os.environ.get(ENV_GLOBAL_COUNTER) == "1"
+    want = (c1, c1 + 1) if counts else (0, 0)
+    assert (c1, c2) == want, (
+        f"non-resident counter {c1} -> {c2}, want {want[0]} -> {want[1]} (set {ENV_GLOBAL_COUNTER}=1 "
+        f"for an image built with non-resident-keys-global-counter, and only for one)")
 
 
 def _pick(cands, ident):

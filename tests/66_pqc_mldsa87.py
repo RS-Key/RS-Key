@@ -25,6 +25,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import replug  # noqa: E402
+from _device import check_non_resident_counter  # noqa: E402
 from ctaphid import decode, enc, find, read, send_cbor, write  # noqa: E402
 
 try:
@@ -121,8 +122,8 @@ def main():
         c1 = int.from_bytes(ad1[33:37], "big")
         c2 = int.from_bytes(ad2[33:37], "big")
         # Per-credential counters, non-resident credential — same expectation as
-        # 60_pqc_mldsa and 63_pqc_mldsa65: it stays 0, it does not grow.
-        assert (c1, c2) == (0, 0), f"non-resident credential reported a counter ({c1} -> {c2})"
+        # 60_pqc_mldsa and 63_pqc_mldsa65: by default it stays 0.
+        check_non_resident_counter(c1, c2)
         assert ML_DSA_87.verify(pk, ad2 + CDH, sig2), "second assertion signature"
 
         print("PASS: ML-DSA-87 negotiable while unadvertised")

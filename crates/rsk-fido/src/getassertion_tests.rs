@@ -1698,6 +1698,7 @@ fn sign_count_is_per_credential() {
     assert_eq!(assertion_sign_count(&a3), 3);
 }
 
+#[cfg(not(feature = "non-resident-keys-global-counter"))]
 #[test]
 fn non_resident_sign_count_is_zero() {
     // A non-resident credential keeps no on-device state, so it reports signCount 0
@@ -1714,6 +1715,23 @@ fn non_resident_sign_count_is_zero() {
         g0,
         "global counter untouched by CTAP2 assertions"
     );
+}
+
+/// Two non-resident credentials climb one sequence, from 0 on a fresh device; a
+/// resident credential neither reads nor advances it.
+#[cfg(feature = "non-resident-keys-global-counter")]
+#[test]
+fn non_resident_sign_counts_share_the_global_counter() {
+    let (mut fs, mut rng) = setup();
+    let a = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(false))).0;
+    let b = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(false))).0;
+    let resident = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(true))).0;
+    assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(0));
+    for (id, want) in [(&a, 0), (&b, 1), (&resident, 1), (&a, 2)] {
+        let resp = run_assert(&mut fs, &mut rng, &ga_request(Some(id)));
+        assert_eq!(assertion_sign_count(&resp), want);
+    }
+    assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(3));
 }
 
 #[test]

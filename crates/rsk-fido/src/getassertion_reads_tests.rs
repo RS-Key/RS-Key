@@ -33,8 +33,8 @@ fn assert(fs: &mut Fs<Traced>, s: &mut Session) -> Option<std::vec::Vec<u8>> {
     out.get(..n).map(<[u8]>::to_vec)
 }
 
-/// A non-resident credential signs with no counter (signCount 0), so a faulted read
-/// can only fail the assertion or give the clean one, signature included.
+/// A non-resident credential signs with signCount 0 or the global counter, by build:
+/// a faulted read can only fail the assertion or give the clean one, signature included.
 #[test]
 fn a_faulted_read_fails_a_non_resident_assertion_or_answers_it_as_clean() {
     sweep(
