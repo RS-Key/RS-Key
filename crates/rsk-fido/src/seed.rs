@@ -767,13 +767,14 @@ pub fn global_sign_counter<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
     })
 }
 
-/// Persist `counter+1`; returns the value *before* the bump — the value to report
-/// in the current operation. U2F's counter, for AUTHENTICATE and for a CTAP2
+/// Persist `counter+1` and return it: the value to report in the current operation, so
+/// the stored counter is always the last one reported (WebAuthn L3 §6.3.3 increments,
+/// then builds authData). U2F's counter, for AUTHENTICATE and for a CTAP2
 /// assertion of a U2F registration (of any non-resident credential, under
 /// `non-resident-keys-global-counter`); other CTAP2 counters are [`cred_sign_counter`]'s.
 pub fn bump_sign_counter<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
-    let ctr = global_sign_counter(fs)?;
-    fs.put_counter(EF_COUNTER, &ctr.wrapping_add(1).to_le_bytes())?;
+    let ctr = global_sign_counter(fs)?.wrapping_add(1);
+    fs.put_counter(EF_COUNTER, &ctr.to_le_bytes())?;
     Ok(ctr)
 }
 

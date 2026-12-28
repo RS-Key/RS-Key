@@ -64,7 +64,7 @@ use crate::keyderiv::fido_load_key;
 use crate::largeblobext::{self, McInput};
 #[cfg(feature = "preview-sign")]
 use crate::previewsign;
-use crate::seed::{AttKey, read_att_key};
+use crate::seed::{AttKey, global_sign_counter, read_att_key};
 use crate::state::PERM_MC;
 use crate::{Ctx, Rng};
 
@@ -798,9 +798,14 @@ fn make_credential_inner<S: Storage, R: Rng>(
     // authData = rpIdHash | flags | counter | aaguid | credIdLen | credId | COSEpubkey | ext.
     // A new credential's signature counter starts at 0 (CTAP2 counters are
     // per-credential now; `credential_store` seeds this credential's counter so its
-    // first assertion reports 1). A non-resident credential starts at 0 too; what its
-    // assertions report is `get_assertion_inner`'s choice.
-    let ctr = 0u32;
+    // first assertion reports 1). A non-resident credential starts at 0 too, unless
+    // `non-resident-keys-global-counter` has it count on the global counter: then it
+    // registers with that counter's value, unadvanced (WebAuthn L3 §6.3.2).
+    let ctr = if cfg!(feature = "non-resident-keys-global-counter") && resident.is_none() {
+        global_sign_counter(ctx.fs).map_err(|_| CtapError::Other)?
+    } else {
+        0
+    };
     let mut ad = [0u8; AD_BUF];
     let mut p = 0;
     let flags = FLAG_AT | up.bits() | ed | if uv { FLAG_UV } else { 0 };
