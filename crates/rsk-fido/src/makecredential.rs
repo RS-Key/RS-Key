@@ -798,8 +798,8 @@ fn make_credential_inner<S: Storage, R: Rng>(
     // authData = rpIdHash | flags | counter | aaguid | credIdLen | credId | COSEpubkey | ext.
     // A new credential's signature counter starts at 0 (CTAP2 counters are
     // per-credential now; `credential_store` seeds this credential's counter so its
-    // first assertion reports 1). Non-resident credentials keep no on-device state
-    // and stay at 0 forever.
+    // first assertion reports 1). A non-resident credential starts at 0 too; what its
+    // assertions report is `get_assertion_inner`'s choice.
     let ctr = 0u32;
     let mut ad = [0u8; AD_BUF];
     let mut p = 0;
