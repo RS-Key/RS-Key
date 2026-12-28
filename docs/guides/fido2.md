@@ -173,13 +173,14 @@ instead of signing a number the next one would repeat.
 
 Some sites refuse a second factor whose counter does not rise. The
 `non-resident-keys-global-counter` [build feature](../build.md#cargo-features) makes
-non-resident credentials report and advance the global U2F counter. They still
-register at 0, and so does the first assertion on a key whose counter has never
-moved; each one after that reports a higher number than the last. The cost is the
-privacy described above: sites that compare notes can see how much the key is used
-between their logins. A [seed backup](seed-backup.md) does not carry the counter, so
-a replacement key restored from one starts low and a strict site can refuse it until
-the count catches up.
+non-resident credentials share the global U2F counter. Registration reports its
+current value and every assertion, over CTAP2 or U2F, advances it first, so the
+first login is already above what the site stored. The cost is the privacy described
+above: sites that compare notes can see how much the key is used between their
+logins, and a registration shows how much it was used before. A
+[seed backup](seed-backup.md) does not carry the counter, so a replacement key
+restored from one starts low and a strict site can refuse it until the count catches
+up.
 
 Replacing a passkey resets its counter only after its new credential record
 commits. An interruption can leave the preceding passkey with its preceding
