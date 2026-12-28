@@ -61,7 +61,7 @@ fn a_u2f_handle_asserted_over_ctap2_keeps_its_global_counter_after_two_boots() {
             assert!(count == 73 || count == 74);
             if completed {
                 assert_eq!(count, 74);
-                assert_eq!(assertion_sign_count(&response.borrow()), 73);
+                assert_eq!(assertion_sign_count(&response.borrow()), 74);
                 let key = identity.borrow();
                 let (_, (x, y)) = key.as_ref().unwrap();
                 verify_assertion(&response.borrow(), x, y);

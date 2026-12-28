@@ -360,8 +360,8 @@ fn ensure_seed_is_idempotent() {
 fn counter_bumps_and_persists() {
     let mut fs = fs();
     fs.put_counter(EF_COUNTER, &[0u8; 4]).unwrap();
-    assert_eq!(bump_sign_counter(&mut fs).unwrap(), 0);
     assert_eq!(bump_sign_counter(&mut fs).unwrap(), 1);
+    assert_eq!(bump_sign_counter(&mut fs).unwrap(), 2);
     assert_eq!(global_sign_counter(&mut fs).unwrap(), 2);
 }
 
@@ -1069,7 +1069,7 @@ fn a_grant_that_will_not_open_is_not_reminted() {
 /// The global signature counter is FIDO's clone-detection signal, and a collapsing
 /// `Fs::read` of it answers the same 0 for "never written" and "I could not look".
 /// `bump_sign_counter` then persists 1 over whatever was there, and U2F
-/// AUTHENTICATE signs that fabricated 0 — one faulted probe erases the monotonic
+/// AUTHENTICATE signs that fabricated 1 — one faulted probe erases the monotonic
 /// evidence an RP uses to notice a cloned key.
 #[test]
 fn a_faulted_counter_probe_does_not_roll_the_global_counter_back() {

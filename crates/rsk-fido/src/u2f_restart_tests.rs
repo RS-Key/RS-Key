@@ -88,7 +88,7 @@ fn u2f_counter_cuts_issue_only_a_signature_with_a_durable_advance() {
                 if completed {
                     let out = signed.borrow();
                     assert_eq!(counter, 74);
-                    assert_eq!(&out[1..5], &73u32.to_be_bytes());
+                    assert_eq!(&out[1..5], &74u32.to_be_bytes());
                     let signature = Signature::from_der(&out[5..]).unwrap();
                     let data = [&APP[..], &out[..5], &CHAL].concat();
                     let public = point.borrow();

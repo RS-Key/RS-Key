@@ -859,7 +859,7 @@ fn a_faulted_counter_probe_does_not_sign_a_fabricated_u2f_counter() {
     assert_eq!(sw, Sw::OK);
     assert_eq!(
         u32::from_be_bytes([out2[1], out2[2], out2[3], out2[4]]),
-        500
+        501
     );
 }
 
@@ -931,8 +931,8 @@ fn a_refused_counter_advance_signs_nothing() {
         answers,
         [
             (Sw::MEMORY_FAILURE, None),
-            (Sw::OK, Some(500)),
-            (Sw::OK, Some(501))
+            (Sw::OK, Some(501)),
+            (Sw::OK, Some(502))
         ],
         "a refused advance must sign nothing, and the counter must not repeat"
     );

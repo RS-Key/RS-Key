@@ -170,15 +170,15 @@ def fw_version():
     return tuple(int(p) for p in parts) + (0,) * (3 - len(parts))
 
 
-def check_non_resident_counter(c1, c2):
-    """Hold two back-to-back assertions of a non-resident credential to the build's
-    counter rule: 0 and 0, or exactly one apart on a `non-resident-keys-global-counter`
-    image. No answer on the wire names that feature, so such an image needs
+def check_non_resident_counter(*got):
+    """Hold a non-resident credential's back-to-back counters (its registration's, if
+    given, then its assertions') to the build's rule: all 0, or one apart on a
+    `non-resident-keys-global-counter` image. No answer on the wire names that feature, so such an image needs
     `RSK_TEST_GLOBAL_COUNTER=1` in the environment."""
     counts = os.environ.get(ENV_GLOBAL_COUNTER) == "1"
-    want = (c1, c1 + 1) if counts else (0, 0)
-    assert (c1, c2) == want, (
-        f"non-resident counter {c1} -> {c2}, want {want[0]} -> {want[1]} (set {ENV_GLOBAL_COUNTER}=1 "
+    want = tuple(range(got[0], got[0] + len(got))) if counts else (0,) * len(got)
+    assert got == want, (
+        f"non-resident counter {' -> '.join(map(str, got))}, want {' -> '.join(map(str, want))} (set {ENV_GLOBAL_COUNTER}=1 "
         f"for an image built with non-resident-keys-global-counter, and only for one)")
 
 

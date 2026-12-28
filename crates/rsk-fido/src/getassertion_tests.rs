@@ -1384,6 +1384,17 @@ fn discovery_returns_stored_resident_id() {
     assert_eq!(cred_id_of(&ga), sentinel.to_vec());
 }
 
+/// authData signCount (big-endian) from a makeCredential response.
+fn registration_sign_count(resp: &[u8]) -> u32 {
+    let mut d = Decoder::new(resp);
+    d.map().unwrap();
+    assert_eq!(d.u8().unwrap(), 1);
+    d.str().unwrap(); // fmt
+    assert_eq!(d.u8().unwrap(), 2);
+    let ad = d.bytes().unwrap();
+    u32::from_be_bytes(ad[33..37].try_into().unwrap())
+}
+
 /// authData signCount (big-endian) from a getAssertion / getNextAssertion response.
 fn assertion_sign_count(resp: &[u8]) -> u32 {
     let mut d = Decoder::new(resp);
@@ -1702,9 +1713,14 @@ fn sign_count_is_per_credential() {
 #[test]
 fn non_resident_sign_count_is_zero() {
     // A non-resident credential keeps no on-device state, so it reports signCount 0
-    // on every assertion (nothing to correlate) and never touches EF_COUNTER.
+    // at registration and on every assertion (nothing to correlate) and never touches
+    // EF_COUNTER.
     let (mut fs, mut rng) = setup();
-    let cred_id = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(false))).0;
+    fs.put_counter(crate::consts::EF_COUNTER, &3u32.to_le_bytes())
+        .unwrap();
+    let registration = run_make(&mut fs, &mut rng, &mc_request(false));
+    assert_eq!(registration_sign_count(&registration), 0);
+    let cred_id = parse_mc(&registration).0;
     let g0 = crate::seed::global_sign_counter(&mut fs).unwrap();
     for _ in 0..3 {
         let resp = run_assert(&mut fs, &mut rng, &ga_request(Some(&cred_id)));
@@ -1717,8 +1733,64 @@ fn non_resident_sign_count_is_zero() {
     );
 }
 
-/// Two non-resident credentials climb one sequence, from 0 on a fresh device; a
-/// resident credential neither reads nor advances it.
+/// WebAuthn L3 §6.3.2 and §6.3.3 for a global signature counter: registration reports
+/// it as it stands and each assertion advances it first, so the first assertion is
+/// already above what the relying party stored — on a fresh device too.
+#[cfg(feature = "non-resident-keys-global-counter")]
+#[test]
+fn a_first_assertion_reports_more_than_its_registration_did() {
+    for (stored, want) in [(None, [0, 1, 2]), (Some(3u32), [3, 4, 5])] {
+        let (mut fs, mut rng) = setup();
+        if let Some(stored) = stored {
+            fs.put_counter(crate::consts::EF_COUNTER, &stored.to_le_bytes())
+                .unwrap();
+        }
+        let registration = run_make(&mut fs, &mut rng, &mc_request(false));
+        let request = ga_request(Some(&parse_mc(&registration).0));
+        let counts = [
+            registration_sign_count(&registration),
+            assertion_sign_count(&run_assert(&mut fs, &mut rng, &request)),
+            assertion_sign_count(&run_assert(&mut fs, &mut rng, &request)),
+        ];
+        assert_eq!(counts, want, "stored counter {stored:?}");
+    }
+}
+
+/// Registration signs the counter as well, so one the flash will not serve refuses it
+/// rather than registering a fabricated 0.
+#[cfg(feature = "non-resident-keys-global-counter")]
+#[test]
+fn a_registration_whose_counter_will_not_read_is_refused() {
+    let (backend, medium) = rsk_fs::storage::faults::ProbeStuck::new();
+    let mut fs = Fs::new(backend);
+    fs.scan();
+    crate::tests::uv_optional(&mut fs);
+    let mut rng = SeqRng(1);
+    ensure_seed(&dev(), &mut fs, &mut rng).unwrap();
+    let mut out = [0u8; 1024];
+    let mut state = crate::FidoState::new();
+    let mut presence = crate::AlwaysConfirm;
+    let mut ctx = Ctx {
+        presence: &mut presence,
+        dev: dev(),
+        fs: &mut fs,
+        rng: &mut rng,
+        state: &mut state,
+        now_ms: 10,
+    };
+    medium.stick(Some(crate::consts::EF_COUNTER.get()));
+    assert_eq!(
+        make_credential(&mut ctx, &mc_request(false), &mut out),
+        Err(CtapError::Other)
+    );
+    // A resident credential counts on its own entry and never asks for this one.
+    assert!(make_credential(&mut ctx, &mc_request(true), &mut out).is_ok());
+    medium.stick(None);
+    assert!(make_credential(&mut ctx, &mc_request(false), &mut out).is_ok());
+}
+
+/// Two non-resident credentials climb one sequence; a resident credential neither
+/// reads nor advances it.
 #[cfg(feature = "non-resident-keys-global-counter")]
 #[test]
 fn non_resident_sign_counts_share_the_global_counter() {
@@ -1727,7 +1799,7 @@ fn non_resident_sign_counts_share_the_global_counter() {
     let b = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(false))).0;
     let resident = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(true))).0;
     assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(0));
-    for (id, want) in [(&a, 0), (&b, 1), (&resident, 1), (&a, 2)] {
+    for (id, want) in [(&a, 1), (&b, 2), (&resident, 1), (&a, 3)] {
         let resp = run_assert(&mut fs, &mut rng, &ga_request(Some(id)));
         assert_eq!(assertion_sign_count(&resp), want);
     }
@@ -5269,8 +5341,54 @@ fn a_u2f_credential_counts_on_one_counter_over_both_protocols() {
     }
     assert_eq!(process_u2f(&mut ctx, &authenticate, &mut out).0, Sw::OK);
     counts.push(u32::from_be_bytes(out[1..5].try_into().unwrap()));
-    let first = counts[0];
-    assert_eq!(counts, [first, first + 1, first + 2, first + 3]);
+    // Above the 0 a browser records for a U2F registration, which carries no counter.
+    assert_eq!(counts, [1, 2, 3, 4]);
+}
+
+/// The CTAP2 half of the same rule: a non-resident credential used by turns over U2F
+/// and CTAP2, beside a U2F registration, takes every step of the one sequence, and a
+/// later registration reports where it stands.
+#[cfg(feature = "non-resident-keys-global-counter")]
+#[test]
+fn a_non_resident_credential_counts_with_u2f_over_both_protocols() {
+    use crate::consts::{CTAP_AUTHENTICATE, CTAP_REGISTER, U2F_AUTH_ENFORCE};
+    use crate::u2f::process_u2f;
+    use rsk_sdk::{Apdu, Sw};
+    let (mut fs, mut rng) = setup();
+    let app = sha256(b"example.com");
+    let chal = [0xC4u8; 32];
+    let mut out = [0u8; 1024];
+    let mut state = crate::FidoState::new();
+    let mut presence = crate::AlwaysConfirm;
+    let mut ctx = Ctx {
+        presence: &mut presence,
+        dev: dev(),
+        fs: &mut fs,
+        rng: &mut rng,
+        state: &mut state,
+        now_ms: 20,
+    };
+    let register = u2f_apdu(CTAP_REGISTER, 0, &[chal, app].concat());
+    let (sw, _) = process_u2f(&mut ctx, &Apdu::parse(&register).unwrap(), &mut out);
+    assert_eq!(sw, Sw::OK);
+    let handle = out[67..67 + KEY_HANDLE_LEN].to_vec();
+    let n = make_credential(&mut ctx, &mc_request(false), &mut out).unwrap();
+    let mut counts = std::vec![registration_sign_count(&out[..n])];
+    let credential = parse_mc(&out[..n]).0;
+
+    for id in [&credential, &handle, &credential] {
+        let id_len = u8::try_from(id.len()).unwrap();
+        let body = [&chal[..], &app, &[id_len], id].concat();
+        let authenticate = u2f_apdu(CTAP_AUTHENTICATE, U2F_AUTH_ENFORCE, &body);
+        let authenticate = Apdu::parse(&authenticate).unwrap();
+        assert_eq!(process_u2f(&mut ctx, &authenticate, &mut out).0, Sw::OK);
+        counts.push(u32::from_be_bytes(out[1..5].try_into().unwrap()));
+        let n = get_assertion(&mut ctx, &ga_request(Some(id)), &mut out).unwrap();
+        counts.push(assertion_sign_count(&out[..n]));
+    }
+    let n = make_credential(&mut ctx, &mc_request(false), &mut out).unwrap();
+    counts.push(registration_sign_count(&out[..n]));
+    assert_eq!(counts, [0, 1, 2, 3, 4, 5, 6, 6]);
 }
 
 /// Read and advanced before anything is signed, as U2F AUTHENTICATE reads it: a
