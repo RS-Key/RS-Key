@@ -587,7 +587,8 @@ firmware previews publish from a successful `ci` run. Diff results on
 the accepted survivor list.
 For `rsk-fido` the runner tests the default profile, then
 `composite-pqc,advertise-pqc,preview-sign`, then the same combination with
-`pqc-self-attestation,pqc-long-attestation`. For `rsk-usb` it also runs
+`pqc-self-attestation,pqc-long-attestation`. A separate run enables
+`non-resident-keys-global-counter` alone. For `rsk-usb` it also runs
 `pqc-long-attestation` to exercise extended replies.
 The IBM Plex tables are compared with fresh generator output by `check.sh`;
 cargo-mutants excludes that generated file.
@@ -716,6 +717,13 @@ a board.
 | Other PRs | Docs and assurance, plus the builds, host checks, proofs, mutations and emulator jobs selected by the full diff |
 | Scheduled | Line and condition coverage, MC/DC, longer proof and TLC tiers, fuzzing and corpus reports, Miri, mutation and reproducibility checks |
 | Release | Clean build and reproducibility checks, artifact manifests, signing and verification. Board runs have separate records. |
+
+When a change affects firmware, the CI matrix builds eight previews. The
+4 MB images are `default`, `pqc` and `fips-pqc`. The other five cover 2 MB,
+16 MB, the V1 touch display, Romu and Token2 Pico with PIN+. At 23:23 UTC
+the [firmware workflow](https://github.com/RS-Key/RS-Key/blob/main/.github/workflows/firmware.yml)
+builds all 30 board and feature combinations. A [release](releases.md)
+builds all 16 published images twice and compares the results byte for byte.
 
 Static checks include Clippy, dependency and supply-chain checks, an
 audit of executable sections, image composition and storage boundaries,

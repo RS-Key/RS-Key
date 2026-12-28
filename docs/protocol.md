@@ -517,6 +517,16 @@ For the base command formats, see the
 [Yubico OATH protocol](https://developers.yubico.com/OATH/YKOATH_Protocol.html)
 and [PIV card command specification](https://csrc.nist.gov/pubs/sp/800/73/pt2/5/final).
 
+For non-resident FIDO2 credentials, `signCount` is zero by default.
+The [optional shared counter](guides/fido2.md#switching-builds-with-the-global-counter)
+uses the U2F sequence. The stored value remains the next U2F number.
+For a stored value `n`, registration reports `max(n - 1, 0)` and assertion
+reserves `max(n, 1)` by persisting its successor before signing.
+The feature build refuses to advance past the 32-bit limit.
+On every build, a resident assertion fails with `CTAP2_ERR_OTHER` if
+the slot or its initial value from the global record is `0xffffffff`.
+Zero marks an uninitialized slot, so a wrapped successor is invalid.
+
 Resident FIDO discovery returns at most 16 distinct credentials per
 getAssertion/getNextAssertion walk, newest first. Equal creation times use
 descending storage-slot order. With more than 16 visible matches, the queue

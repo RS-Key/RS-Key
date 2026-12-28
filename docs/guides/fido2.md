@@ -157,30 +157,16 @@ Existing U2F handles and compatible P-256 credentials retain their format.
 
 ## Signature counters
 
-Every assertion carries a signature counter, the tripwire a relying party watches
-for a cloned key. RS-Key keeps one **per resident credential**: a passkey starts at
-0 and only its own logins advance it, so colluding sites can't read a shared global
-counter to gauge how much you use the key elsewhere (WebAuthn §6.1.1). A non-resident
-second-factor credential stores nothing on the device, so it reports 0. Legacy U2F
-keeps the single monotonic counter that protocol expects, and a U2F registration
-asserted over CTAP2 (a site's `appid` login) reports and advances that same counter,
-as a YubiKey 5.8.0 does, so the site sees one rising sequence on both paths.
+A site can compare the signed `signCount` with its previous value to help
+detect a cloned key. Each resident passkey starts at 0 and counts its own
+logins. By default, non-resident FIDO2 credentials report 0 on every login.
+U2F registrations use the same device-wide sequence over U2F and CTAP2
+(including the `appid` extension).
 
-A counter the flash cannot serve is refused rather than reported as 0: an assertion
-the device could not count is not one it signs, so a read fault costs you the login
-instead of the tripwire. So is a counter the flash cannot advance: the login fails
-instead of signing a number the next one would repeat.
-
-Some sites refuse a second factor whose counter does not rise. The
-`non-resident-keys-global-counter` [build feature](../build.md#cargo-features) makes
-non-resident credentials share the global U2F counter. Registration reports its
-current value and every assertion, over CTAP2 or U2F, advances it first, so the
-first login is already above what the site stored. The cost is the privacy described
-above: sites that compare notes can see how much the key is used between their
-logins, and a registration shows how much it was used before. A
-[seed backup](seed-backup.md) does not carry the counter, so a replacement key
-restored from one starts low and a strict site can refuse it until the count catches
-up.
+If the key cannot read or advance a required counter, it refuses the
+operation. A failed operation can leave a gap if the key already saved
+the next number. A passkey whose next number reaches 4,294,967,295
+can no longer sign. Use a second sign-in method to register a replacement.
 
 Replacing a passkey resets its counter only after its new credential record
 commits. An interruption can leave the preceding passkey with its preceding
@@ -192,29 +178,31 @@ the old global value on first use, so the reported number never counts backwards
 
 ### Switching builds with the global counter
 
-The global counter stays in flash across a firmware update, but only a build with
-`non-resident-keys-global-counter` reports it for non-resident FIDO2 credentials.
-The published images leave the feature out, so installing one is a switch back too.
+Some sites require a rising counter for non-resident credentials.
+To support them, build from the repository root with the
+[optional feature](../build.md#cargo-features).
 
-| Switch | What a site sees from a non-resident FIDO2 credential |
-| --- | --- |
-| Default build to feature build | The count rises above the 0 it stored. |
-| Feature build to default build | **Every login reports 0**, below the count it stored. |
-| Default build to feature build again | The count resumes above the last one a feature build reported. |
+```sh
+nix develop -c bash scripts/build.sh --features non-resident-keys-global-counter
+```
 
-Passkeys and U2F registrations keep counting on either build. Going back to firmware
-older than `bcdDevice` 0x0C14 repeats the last global count once.
+This build shares the U2F sequence with non-resident FIDO2 credentials.
+Registration reports the current count. Each successful login advances
+the counter and costs a persistent write. If the next U2F value is 500,
+registration reports 499, the next FIDO2 login reports 500 and the next
+U2F login reports 501. The sequence can have gaps. At the maximum
+stored value this build refuses further use of the shared counter.
 
-A count that falls is what a cloned key looks like. WebAuthn §7.2 leaves the response
-to the site: it can accept the login, refuse it, or lock the account. Trying again
-does not help, because the next login reports 0 as well.
+Sites that compare counts can correlate activity on the same
+key. The [WebAuthn counter guidance](https://www.w3.org/TR/webauthn-3/#sctn-sign-counter)
+explains the trade-off. Resident passkeys keep individual counts.
 
-Before you switch back, make sure you have another way in to every site where you used
-a non-resident credential on the feature build. After the switch, remove the key from
-the site and register it again, so that the site stores 0. If a site already refuses
-the key, a feature build makes the count rise again, unless the site has blocked the
-credential for good. Resetting the key does not help: it erases the counter and
-invalidates the credentials with it.
+The published images leave the feature off. Switching back makes
+non-resident FIDO2 credentials report 0 again. A site that has already
+seen a positive count may reject the login. Verify another way to sign in
+before switching back. If necessary, use that access to register a new
+credential on the site. Resetting the key would invalidate the other
+credentials too.
 
 ## Advertised algorithms
 

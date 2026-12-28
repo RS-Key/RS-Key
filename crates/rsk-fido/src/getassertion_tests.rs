@@ -423,6 +423,7 @@ fn a_refused_touch_leaves_the_token_unspent() {
             };
             let case = if matched { "matched" } else { "no match" };
             assert_eq!(got, Err(status), "{answer:?}, {case}");
+            assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(0));
             assert_eq!(state.paut.permissions, armed, "{answer:?}, {case}");
             assert!(state.user_verified(), "{answer:?}, {case}");
         }
@@ -1739,7 +1740,11 @@ fn non_resident_sign_count_is_zero() {
 #[cfg(feature = "non-resident-keys-global-counter")]
 #[test]
 fn a_first_assertion_reports_more_than_its_registration_did() {
-    for (stored, want) in [(None, [0, 1, 2]), (Some(3u32), [3, 4, 5])] {
+    for (stored, want) in [
+        (None, [0, 1, 2]),
+        (Some(1u32), [0, 1, 2]),
+        (Some(500), [499, 500, 501]),
+    ] {
         let (mut fs, mut rng) = setup();
         if let Some(stored) = stored {
             fs.put_counter(crate::consts::EF_COUNTER, &stored.to_le_bytes())
@@ -1761,12 +1766,7 @@ fn a_first_assertion_reports_more_than_its_registration_did() {
 #[cfg(feature = "non-resident-keys-global-counter")]
 #[test]
 fn a_registration_whose_counter_will_not_read_is_refused() {
-    let (backend, medium) = rsk_fs::storage::faults::ProbeStuck::new();
-    let mut fs = Fs::new(backend);
-    fs.scan();
-    crate::tests::uv_optional(&mut fs);
-    let mut rng = SeqRng(1);
-    ensure_seed(&dev(), &mut fs, &mut rng).unwrap();
+    let (mut fs, medium, mut rng) = probe_setup();
     let mut out = [0u8; 1024];
     let mut state = crate::FidoState::new();
     let mut presence = crate::AlwaysConfirm;
@@ -1786,7 +1786,15 @@ fn a_registration_whose_counter_will_not_read_is_refused() {
     // A resident credential counts on its own entry and never asks for this one.
     assert!(make_credential(&mut ctx, &mc_request(true), &mut out).is_ok());
     medium.stick(None);
-    assert!(make_credential(&mut ctx, &mc_request(false), &mut out).is_ok());
+    let n = make_credential(&mut ctx, &mc_request(false), &mut out).unwrap();
+    let request = ga_request(Some(&parse_mc(&out[..n]).0));
+    medium.stick(Some(crate::consts::EF_COUNTER.get()));
+    assert_eq!(
+        get_assertion(&mut ctx, &request, &mut out),
+        Err(CtapError::Other)
+    );
+    medium.stick(None);
+    assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(0));
 }
 
 /// Two non-resident credentials climb one sequence; a resident credential neither
@@ -1803,7 +1811,107 @@ fn non_resident_sign_counts_share_the_global_counter() {
         let resp = run_assert(&mut fs, &mut rng, &ga_request(Some(id)));
         assert_eq!(assertion_sign_count(&resp), want);
     }
-    assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(3));
+    assert_eq!(crate::seed::global_sign_counter(&mut fs), Ok(4));
+}
+
+#[cfg(feature = "non-resident-keys-global-counter")]
+#[test]
+fn a_failed_reservation_does_not_issue_a_count_or_overwrite_the_next_u2f_value() {
+    use crate::consts::EF_COUNTER;
+    use crate::seed::global_sign_counter;
+
+    let (backend, medium) = rsk_fs::storage::faults::Cut::new();
+    let mut fs = Fs::new(backend);
+    fs.scan();
+    crate::tests::uv_optional(&mut fs);
+    let mut rng = SeqRng(1);
+    ensure_seed(&dev(), &mut fs, &mut rng).unwrap();
+    fs.put_counter(EF_COUNTER, &500u32.to_le_bytes()).unwrap();
+    let registration = run_make(&mut fs, &mut rng, &mc_request(false));
+    assert_eq!(registration_sign_count(&registration), 499);
+    let request = ga_request(Some(&parse_mc(&registration).0));
+    medium.arm(0);
+    assert_eq!(
+        try_assert(&mut fs, &mut rng, &request),
+        Err(CtapError::Other)
+    );
+    medium.arm(u32::MAX);
+    assert_eq!(global_sign_counter(&mut fs), Ok(500));
+    assert_eq!(
+        assertion_sign_count(&run_assert(&mut fs, &mut rng, &request)),
+        500
+    );
+    assert_eq!(global_sign_counter(&mut fs), Ok(501));
+    assert_eq!(bump_sign_counter(&mut fs), Ok(501));
+
+    fs.put_counter(EF_COUNTER, &(u32::MAX - 1).to_le_bytes())
+        .unwrap();
+    assert_eq!(
+        assertion_sign_count(&run_assert(&mut fs, &mut rng, &request)),
+        u32::MAX - 1
+    );
+    assert_eq!(
+        try_assert(&mut fs, &mut rng, &request),
+        Err(CtapError::Other)
+    );
+    assert_eq!(crate::seed::registration_count(&mut fs, true), Ok(0));
+    assert!(crate::seed::registration_count(&mut fs, false).is_err());
+    assert!(bump_sign_counter(&mut fs).is_err());
+    assert_eq!(global_sign_counter(&mut fs), Ok(u32::MAX));
+}
+
+#[test]
+fn shared_counter_writes_only_for_an_opted_in_assertion() {
+    use crate::consts::EF_COUNTER;
+    use rsk_fs::storage::faults::{Cut, Op};
+
+    let (backend, medium) = Cut::new();
+    let mut fs = Fs::new(backend);
+    fs.scan();
+    crate::tests::uv_optional(&mut fs);
+    let mut rng = SeqRng(1);
+    ensure_seed(&dev(), &mut fs, &mut rng).unwrap();
+    let writes = || {
+        medium
+            .ops()
+            .iter()
+            .filter(|op| matches!(op, Op::Write(fid, _) if *fid == EF_COUNTER.get()))
+            .count()
+    };
+    medium.clear_ops();
+    let reg = run_make(&mut fs, &mut rng, &mc_request(false));
+    assert_eq!(writes(), 0);
+    for _ in 0..3 {
+        medium.clear_ops();
+        run_assert(&mut fs, &mut rng, &ga_request(Some(&parse_mc(&reg).0)));
+        assert_eq!(
+            writes(),
+            usize::from(cfg!(feature = "non-resident-keys-global-counter"))
+        );
+    }
+}
+
+#[test]
+fn a_resident_counter_never_wraps_into_an_unmaterialized_slot() {
+    use crate::consts::{EF_COUNTER, EF_CRED_CTR};
+
+    for legacy in [true, false] {
+        let (mut fs, mut rng) = setup();
+        let credential = parse_mc(&run_make(&mut fs, &mut rng, &mc_request(true))).0;
+        fs.put_counter(EF_COUNTER, &u32::MAX.to_le_bytes()).unwrap();
+        if legacy {
+            fs.delete(EF_CRED_CTR.get()).unwrap();
+        } else {
+            crate::seed::set_cred_sign_counter(&mut fs, 0, u32::MAX).unwrap();
+        }
+        let request = ga_request(Some(&credential));
+        let result = try_assert(&mut fs, &mut rng, &request).map(|ad| assertion_sign_count(&ad));
+        assert_eq!(result, Err(CtapError::Other), "legacy={legacy}");
+        assert_eq!(
+            crate::seed::cred_sign_counter(&mut fs, 0),
+            Ok((!legacy).then_some(u32::MAX))
+        );
+    }
 }
 
 #[test]
@@ -2564,6 +2672,31 @@ fn get_next_assertion_uses_per_credential_counter() {
     assert_eq!(discover(&mut fs, &mut rng, &mut state, 30), (1, 1));
     // Next discovery → each climbs independently to 2.
     assert_eq!(discover(&mut fs, &mut rng, &mut state, 40), (2, 2));
+
+    // The older credential runs out on the second leg of a discovery.
+    crate::seed::set_cred_sign_counter(&mut fs, 0, u32::MAX - 1).unwrap();
+    assert_eq!(
+        discover(&mut fs, &mut rng, &mut state, 50),
+        (3, u32::MAX - 1)
+    );
+    let mut out = [0u8; 1024];
+    let mut ctx = Ctx {
+        presence: &mut crate::AlwaysConfirm,
+        dev: dev(),
+        fs: &mut fs,
+        rng: &mut rng,
+        state: &mut state,
+        now_ms: 60,
+    };
+    get_assertion(&mut ctx, &ga_request(None), &mut out).unwrap();
+    assert_eq!(
+        get_next_assertion(&mut ctx, &mut out),
+        Err(CtapError::Other)
+    );
+    assert_eq!(
+        crate::seed::cred_sign_counter(ctx.fs, 0),
+        Ok(Some(u32::MAX))
+    );
 }
 
 #[test]
@@ -5341,8 +5474,7 @@ fn a_u2f_credential_counts_on_one_counter_over_both_protocols() {
     }
     assert_eq!(process_u2f(&mut ctx, &authenticate, &mut out).0, Sw::OK);
     counts.push(u32::from_be_bytes(out[1..5].try_into().unwrap()));
-    // Above the 0 a browser records for a U2F registration, which carries no counter.
-    assert_eq!(counts, [1, 2, 3, 4]);
+    assert_eq!(counts, [0, 1, 2, 3]);
 }
 
 /// The CTAP2 half of the same rule: a non-resident credential used by turns over U2F
@@ -5388,7 +5520,7 @@ fn a_non_resident_credential_counts_with_u2f_over_both_protocols() {
     }
     let n = make_credential(&mut ctx, &mc_request(false), &mut out).unwrap();
     counts.push(registration_sign_count(&out[..n]));
-    assert_eq!(counts, [0, 1, 2, 3, 4, 5, 6, 6]);
+    assert_eq!(counts, [0, 0, 1, 2, 3, 4, 5, 5]);
 }
 
 /// Read and advanced before anything is signed, as U2F AUTHENTICATE reads it: a

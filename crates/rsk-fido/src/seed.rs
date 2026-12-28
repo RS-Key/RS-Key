@@ -767,15 +767,38 @@ pub fn global_sign_counter<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
     })
 }
 
-/// Persist `counter+1` and return it: the value to report in the current operation, so
-/// the stored counter is always the last one reported (WebAuthn L3 §6.3.3 increments,
-/// then builds authData). U2F's counter, for AUTHENTICATE and for a CTAP2
-/// assertion of a U2F registration (of any non-resident credential, under
-/// `non-resident-keys-global-counter`); other CTAP2 counters are [`cred_sign_counter`]'s.
-pub fn bump_sign_counter<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
-    let ctr = global_sign_counter(fs)?.wrapping_add(1);
-    fs.put_counter(EF_COUNTER, &ctr.to_le_bytes())?;
+// EF_COUNTER holds the next U2F value, also on older firmware. Keep the
+// last representable value in reserve so a downgrade cannot repeat a count.
+fn next_global_count<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
+    let next = global_sign_counter(fs)?;
+    if cfg!(feature = "non-resident-keys-global-counter") && next == u32::MAX {
+        return Err(Error::Blocked);
+    }
+    Ok(next)
+}
+
+fn reserve_global_count<S: Storage>(fs: &mut Fs<S>, first: u32) -> Result<u32> {
+    let ctr = next_global_count(fs)?.max(first);
+    fs.put_counter(EF_COUNTER, &ctr.wrapping_add(1).to_le_bytes())?;
     Ok(ctr)
+}
+
+/// U2F registrations share the same sequence on AUTHENTICATE and CTAP2.
+pub fn bump_sign_counter<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
+    reserve_global_count(fs, 0)
+}
+
+/// Resident credentials start their own sequence even on a shared-counter build.
+pub(crate) fn registration_count<S: Storage>(fs: &mut Fs<S>, resident: bool) -> Result<u32> {
+    if resident || !cfg!(feature = "non-resident-keys-global-counter") {
+        return Ok(0);
+    }
+    Ok(next_global_count(fs)?.saturating_sub(1))
+}
+
+/// Reserve a positive signCount before signing a non-resident FIDO2 assertion.
+pub(crate) fn bump_non_resident_count<S: Storage>(fs: &mut Fs<S>) -> Result<u32> {
+    reserve_global_count(fs, 1)
 }
 
 /// Packed EF_CRED_CTR length: one `u32` per resident slot.
@@ -824,10 +847,15 @@ pub fn cred_sign_counter<S: Storage>(fs: &mut Fs<S>, slot: u16) -> Result<Option
 /// the global is not this credential's sequence, and 0 is the value an RP reads
 /// as "no clone detection here".
 pub fn report_sign_counter<S: Storage>(fs: &mut Fs<S>, slot: u16) -> Result<u32> {
-    match cred_sign_counter(fs, slot)? {
-        Some(v) => Ok(v),
-        None => global_sign_counter(fs),
+    let next = match cred_sign_counter(fs, slot)? {
+        Some(v) => v,
+        None => global_sign_counter(fs)?,
+    };
+    // A wrapped successor would look like a legacy slot on the next login.
+    if next == u32::MAX {
+        return Err(Error::Blocked);
     }
+    Ok(next)
 }
 
 /// Persist EF_CRED `slot`'s per-credential signature counter, growing the packed

@@ -224,8 +224,7 @@ struct Best {
     /// re-derived from the box so it survives an updateUserInformation reseal.
     resident_id: [u8; CRED_RESIDENT_LEN],
     /// The winning credential's EF_CRED slot, keying its per-credential signature
-    /// counter. `None` for a non-resident (allowList box) credential, which keeps
-    /// no on-device state and reports signCount 0.
+    /// counter. An allowList box has no per-credential record.
     slot: Option<u16>,
     user: [u8; MAX_USER_ID],
     user_len: usize,
@@ -836,20 +835,15 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     );
 
     // authData = rpIdHash | flags([UP][,UV][,ED]) | counter [| ext] — no attestedCredentialData.
-    // Per-credential signature counter: a resident credential reports (and then
-    // advances) its own EF_CRED_CTR entry, so an RP can't correlate this key's
-    // usage with any OTHER credential. A credential from before EF_CRED_CTR existed
-    // has no entry yet and seeds from the frozen global counter (never decreasing).
-    // A non-resident credential keeps no on-device state: it reports 0, or shares the
-    // global counter under `non-resident-keys-global-counter`.
+    // A legacy resident slot without its own count seeds from EF_COUNTER.
+    // U2F registrations must follow AUTHENTICATE on either build.
     let ctr = match best.slot {
         Some(slot) => report_sign_counter(ctx.fs, slot).map_err(|_| CtapError::Other)?,
-        // A U2F registration counts on the counter U2F AUTHENTICATE advances, read and
-        // advanced here before anything is signed, as there: one sequence on both paths.
-        None if cfg!(feature = "non-resident-keys-global-counter")
-            || sel.as_ref().is_some_and(|c| c.u2f) =>
-        {
+        None if sel.as_ref().is_some_and(|c| c.u2f) => {
             bump_sign_counter(ctx.fs).map_err(|_| CtapError::Other)?
+        }
+        None if cfg!(feature = "non-resident-keys-global-counter") => {
+            crate::seed::bump_non_resident_count(ctx.fs).map_err(|_| CtapError::Other)?
         }
         None => 0,
     };
@@ -957,7 +951,7 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     // Advance the per-credential counter AFTER building the response (so a torn
     // write leaves the old value and never double-reports) — resident only.
     if let Some(slot) = best.slot {
-        set_cred_sign_counter(ctx.fs, slot, ctr.wrapping_add(1)).map_err(|_| CtapError::Other)?;
+        set_cred_sign_counter(ctx.fs, slot, ctr + 1).map_err(|_| CtapError::Other)?;
     }
     Ok(resp_len)
 }
@@ -1228,7 +1222,7 @@ fn next_assertion_response<S: Storage, R: Rng>(
             .map_err(|_| CtapError::Other)?;
     }
     let resp_len = enc.writer().position();
-    set_cred_sign_counter(ctx.fs, slot, ctr.wrapping_add(1)).map_err(|_| CtapError::Other)?;
+    set_cred_sign_counter(ctx.fs, slot, ctr + 1).map_err(|_| CtapError::Other)?;
     Ok(resp_len)
 }
 

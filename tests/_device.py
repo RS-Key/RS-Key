@@ -171,10 +171,7 @@ def fw_version():
 
 
 def check_non_resident_counter(*got):
-    """Hold a non-resident credential's back-to-back counters (its registration's, if
-    given, then its assertions') to the build's rule: all 0, or one apart on a
-    `non-resident-keys-global-counter` image. No answer on the wire names that feature, so such an image needs
-    `RSK_TEST_GLOBAL_COUNTER=1` in the environment."""
+    """Check consecutive counts. The optional firmware flag has no wire indicator."""
     counts = os.environ.get(ENV_GLOBAL_COUNTER) == "1"
     want = tuple(range(got[0], got[0] + len(got))) if counts else (0,) * len(got)
     assert got == want, (

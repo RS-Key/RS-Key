@@ -143,8 +143,6 @@ bench = []
 # getInfo does not advertise it. Experimental, a draft with placeholder COSE ids;
 # the deviations from it are in docs/guides/fido2.md. Build `--features preview-sign`.
 preview-sign = []
-# Non-resident CTAP2 credentials report and advance the global U2F signature counter
-# instead of a constant 0, for relying parties that insist on a rising signCount. OFF
-# by default: a shared counter lets colluding sites correlate use of the key
-# (WebAuthn §6.1.1). Resident credentials keep their own counters either way.
+# Sites that require a rising signCount can correlate a shared sequence
+# across accounts (WebAuthn §6.1.1). Keep it opt-in.
 non-resident-keys-global-counter = []
