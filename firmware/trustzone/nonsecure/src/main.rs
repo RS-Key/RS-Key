@@ -101,16 +101,21 @@ async fn exchange<const REPLY_BYTES: usize>(
     data: &[u8],
     out: &mut [u8],
 ) -> Reply {
-    let mut buffer = LOCK.lock().await;
     let epoch = session::epoch();
     let length = u32::try_from(data.len()).unwrap();
-    let ticket = loop {
+    let (ticket, mut buffer) = loop {
+        // A parked HID request must leave CCID free to poll the running applet.
+        let buffer = LOCK.lock().await;
+        if session::epoch() != epoch {
+            return Reply::abandoned();
+        }
         let observed = notify::generation();
         // SAFETY: SG validates the slice range and copies it into Secure-owned storage.
         let status = unsafe { rsk_tz_submit(kind, cid, data.as_ptr(), length) };
         if status != abi::PENDING && status != abi::INVALID {
-            break status;
+            break (status, buffer);
         }
+        drop(buffer);
         assert_eq!(status, abi::PENDING);
         if session::epoch() != epoch {
             return Reply::abandoned();

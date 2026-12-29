@@ -54,8 +54,8 @@ Choose **Details** to compare request and response.
 
 </details>
 
-In Workbench, expand the inspector and select the same reply in
-**Events**. Under **Details**, compare the advertised algorithms
+In the Workbench sidebar, choose **Events** and select the same
+reply. Under **Details**, compare the advertised algorithms
 and the lists of enabled and disabled options.
 
 <details>

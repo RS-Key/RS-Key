@@ -17,7 +17,9 @@ response from an earlier check can look like a successful sign-in.
 
 </div>
 
-In **Timeline**, select a marker or a row for a read-only view.
+Use **Workbench → Events** to inspect a running key at any time.
+In **Timeline**, [start or open a recording](../recordings.md#record-a-running-key)
+and select a marker or a row for a read-only view.
 **Reconstructed** redraws the selected screen with the firmware renderer.
 It can show onboarding, recognized tabs and confirmation prompts. A
 confirmation shows **Details hidden** in place of private text. The fill
@@ -47,8 +49,9 @@ or click **Navigate → Latest**. Use **Return to live** to answer a request.
 ## Follow a refusal and a retry
 
 Register a passkey on the [local site](../first-key.md) with a Native
-button key and manual confirmation. In **Workbench**, expand the
-inspector to open **Events**. Start a sign-in and leave the prompt open.
+button key and manual confirmation. Choose **Events** in the **Workbench**
+sidebar or **Inspect events** beside the board. Start a sign-in and leave
+the prompt open.
 
 1. Find **FIDO · GetAssertion** in the event stream. Search for
    `GetAssertion` if the list is busy. A browser can check for

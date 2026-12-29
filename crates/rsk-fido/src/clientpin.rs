@@ -745,11 +745,7 @@ fn consent_for_permissions<S: Storage, R: Rng>(
         },
         ..crate::Confirm::new(title, rp.as_bytes(), &[])
     };
-    if ctx.check_user_presence(confirm) {
-        Ok(())
-    } else {
-        Err(CtapError::OperationDenied)
-    }
+    ctx.require_presence(confirm)
 }
 
 /// The `uv` option ID (CTAP 2.1 §6.4): the backend has a PIN pad of its own AND a

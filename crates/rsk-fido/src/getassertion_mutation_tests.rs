@@ -262,6 +262,38 @@ fn verified_discovery_omits_empty_names_on_both_assertion_legs() {
 }
 
 #[test]
+#[cfg(feature = "largeblob-ext")]
+fn large_blob_extension_requires_a_named_credential_to_write() {
+    let (mut fs, mut rng) = setup();
+    let (id, _, _) = parse_mc(&run_mc(&mut fs, &mut rng, &mc_request(true)));
+    let mut request = ga_request(Some(&id));
+    request[0] += 1;
+    request.extend_from_slice(b"\x04\xa1\x6clargeBlobKey\xf6");
+    assert!(run_ga(&mut fs, &mut rng, &request).is_ok());
+
+    for allow in [None, Some(id.as_slice())] {
+        let mut request = ga_request(allow);
+        request[0] += 1;
+        request.extend_from_slice(b"\x04\xa1\x69largeBlob\xa2\x65write\x41a\x6coriginalSize\x01");
+        let body = run_assert(&mut fs, &mut rng, &request);
+        let mut d = Decoder::new(&body);
+        let mut written = None;
+        for _ in 0..d.map().unwrap().unwrap() {
+            if d.u8().unwrap() == 8 {
+                assert_eq!(d.map().unwrap(), Some(1));
+                assert_eq!(d.str().unwrap(), "largeBlob");
+                assert_eq!(d.map().unwrap(), Some(1));
+                assert_eq!(d.str().unwrap(), "written");
+                written = Some(d.bool().unwrap());
+            } else {
+                d.skip().unwrap();
+            }
+        }
+        assert_eq!(written, Some(allow.is_some()));
+    }
+}
+
+#[test]
 #[cfg(not(feature = "largeblob-ext"))]
 fn the_unadvertised_large_blob_extension_is_skipped_at_any_type() {
     let (mut fs, mut rng) = setup();

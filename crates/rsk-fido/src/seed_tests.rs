@@ -365,6 +365,15 @@ fn counter_bumps_and_persists() {
     assert_eq!(global_sign_counter(&mut fs).unwrap(), 2);
 }
 
+#[cfg(not(feature = "non-resident-keys-global-counter"))]
+#[test]
+fn default_u2f_keeps_the_legacy_wrap_at_the_last_value() {
+    let mut fs = fs();
+    fs.put_counter(EF_COUNTER, &u32::MAX.to_le_bytes()).unwrap();
+    assert_eq!(bump_sign_counter(&mut fs), Ok(u32::MAX));
+    assert_eq!(global_sign_counter(&mut fs), Ok(0));
+}
+
 #[test]
 fn lock_blob_roundtrips_and_authenticates() {
     let mut rng = SeqRng(3);

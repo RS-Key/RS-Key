@@ -51,8 +51,9 @@ after taking the snapshot would erase the matching server record.
    deleted, choose **Cancel** and check which key you selected.
 2. With the key stopped, open **Key library** in Focus. If another
    key is still running, use **Workbench → Library**.
-3. Under **Devices**, select `alice`. Copy the device ID below the
-   table. Enter `enrolled` in **Name** and choose **Save snapshot**.
+3. Under **Devices**, expand `alice`. Copy the device ID from
+   **Technical details**. Choose **Save snapshot**, enter `enrolled`
+   in **Name** and choose **Save snapshot** again.
 
 <details>
 <summary>Saving the enrolled snapshot</summary>
@@ -61,13 +62,14 @@ after taking the snapshot would erase the matching server record.
 
 </details>
 
-Choose **Related snapshots** and select `enrolled`. Check that
-**Copied from** matches the ID you copied. You can add a reminder
-such as `registered` in **Note** and choose **Save note**. Use one
+Choose **Related snapshots** and expand `enrolled`. **Copied from**
+shows the source name if available. Check `source_id` in **Technical
+details** against the ID you copied. Choose **Edit note**, add a
+reminder such as `registered` and choose **Save note**. Use one
 line of up to 512 bytes. Keep PINs and account details out of it.
 
-To try the registration on a separate saved key, enter `spare` in
-**Name** and choose **Create copy**. Open **Devices** to find it.
+To try the registration on a separate saved key, choose **Create copy**.
+Enter `spare` in **Name**, confirm and open **Devices** to find it.
 
 <details>
 <summary>Snapshots associated with alice</summary>
@@ -76,12 +78,12 @@ To try the registration on a separate saved key, enter `spare` in
 
 </details>
 
-| Button | What to enter in Name | Where the next changes go |
+| Action | What to provide | Where the next changes go |
 | --- | --- | --- |
-| **Start temporary copy** | Leave empty | A disposable session. Check its actual name in the sidebar |
+| **Start temporary copy** | Nothing | A disposable session. Check its actual name in the sidebar |
 | **Create copy** | A new name such as `spare` | A new saved key, initially stopped |
-| **Create and start** | A new name | A new saved key that starts immediately. If attachment fails, find the saved copy under **Devices** |
-| **Restore to named device** | An existing stopped key | [Replace its state after saving a backup](#restore-deliberately) |
+| **More → Create and start** | A new name | A new saved key that starts immediately. If attachment fails, find the saved copy under **Devices** |
+| **More → Restore device** | An existing stopped key | [Replace its state after saving a backup](#restore-deliberately) |
 
 Connect one copy per host at a time. Copies can have the same USB
 identity and credentials. If you need parallel tests, isolate the USB
@@ -154,10 +156,10 @@ with `rsk-emu snapshot delete baseline --yes`.
 ## Restore deliberately
 
 Use **Create copy** first if you still need both versions. To put the
-existing `spare` back at registration, stop it. In **Snapshots** select
-`enrolled`, enter `spare` in **Name** and check the target ID on the
-**Replace spare** line. Tick the confirmation box and choose
-**Restore to named device**.
+existing `spare` back at registration, stop it. In **Snapshots**, expand
+`enrolled` and choose **More → Restore device**. Select `spare` from the
+stopped devices and check its ID. Tick the confirmation box and choose
+**Restore device**.
 
 <details>
 <summary>Restore target and device ID</summary>
@@ -190,8 +192,8 @@ before another restore.
 
 **To undo**, choose **Show all**. The backup belongs to `spare`, so it
 is hidden by the **Snapshots of alice** filter in this capture. Select
-the exact name from the message or `backup.name`, verify **Copied from**
-against the ID of `spare`, then restore that snapshot to `spare`.
+the exact name from the message or `backup.name`, verify `source_id` in
+**Technical details** against the ID of `spare`, then restore that snapshot to `spare`.
 Undo also makes a backup. Verify a fresh sign-in before deleting either.
 
 ### Check restore without USB

@@ -147,7 +147,7 @@ unrestricted capture when a safe read fails.
 | `{"action":"disconnect"}` | Status. Unplug the local key while leaving its owner running |
 | `{"action":"connect"}` | Status. Reopen local interfaces using the returned paths |
 | `{"action":"bootsel"}` | Status with `bootloader` true. [Picoem on USB/IP](../backends.md#use-picotool-with-picoem) only. Detach external importers first |
-| `{"action":"power-cycle"}` | Status. Leave BOOTSEL by booting virtual flash, otherwise reboot the worker and refresh USB. The CLI calls this `restart` |
+| `{"action":"power-cycle"}` | Status. Reboot the key and refresh USB. A running Picoem key over USB/IP boots the current virtual flash. Detach external importers first. The CLI calls this `restart` |
 | `{"action":"cycle","count":2,"interval":500,"timeout":90}` | Final status after reconnects. Requires a connected local key. Count 1–1000, interval 0–60000 ms, total timeout 1–86400 seconds. Defaults 1, 0 and 3600 |
 | `{"action":"cancel-cycle"}` | Status. Request cancellation on a second connection. The original call can end with `cancelled` |
 | `{"action":"snapshot","name":"registered"}` | Named snapshot information. Requires a saved key, unused name, no external importer, pending input or held button. Restarts the worker |

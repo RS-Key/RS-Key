@@ -272,10 +272,10 @@ Choose the [desktop](desktop.md) or the [CLI](cli.md). A browser needs the
 1. Open `rsk-emu` and open **Settings → USB/IP → Open**.
    Check for **USB client detected**, then close diagnostics.
 2. Select **New virtual key** in Focus, or **New key** on the toolbar. Give the key an unused name such as `alice`.
-   Select **RP2350-One** and **Native**. Leave **Keep in library** off
-   in **State & build**. In **Input & USB**, leave **Confirm presence
+   Select **RP2350-One** and **Native**. Leave **Temporary key** on
+   in **Device**. In **Input & USB**, leave **Confirm presence
    automatically** and **Export only** off.
-3. Click **Start key**. In **Focus**, wait for **Connected** and
+3. Click **Start temporary key**. In **Focus**, wait for **Connected** and
    **Ready for requests**.
 
 <details>
@@ -285,22 +285,26 @@ Choose the [desktop](desktop.md) or the [CLI](cli.md). A browser needs the
 
 </details>
 
-If the footer says **USB client unavailable**, finish [USB setup](overview.md#start-here)
-before trying to register. The site's account is always Alice. The name in the emulator identifies
+If the footer says **USB client unavailable**, the desktop starts the key
+in **Export only** mode. Your browser cannot see it yet. Finish
+[USB setup](overview.md#start-here) and start the key again before
+trying to register.
+
+The site's account is always Alice. The name in the emulator identifies
 the device. If yours is `default`, use `default` in place of `alice` in
 every command below. You can use the desktop throughout.
 
 ### In a second terminal
 
-Run `rsk-emu doctor` and check for `"host":true`. If it is false,
-read `diagnosis` and finish [USB setup](overview.md#start-here).
+Run `rsk-emu doctor` and check **USB/IP client**. If it needs attention,
+read the diagnostic and finish [USB setup](overview.md#start-here).
 
 ```sh
 rsk-emu start --name alice
 rsk-emu status alice
 ```
 
-Look for `"ready":true` and a value for `hid`. If the key is missing,
+Look for **Local USB ready** set to **yes** and a **FIDO HID** value. If the key is missing,
 [check local attachment](troubleshooting.md). On Linux you may need
 [`--sudo-usbip`](install/linux.md#set-up-usbip) on the start command.
 To follow the same key in the window, run `rsk-emu attach alice` in
@@ -410,14 +414,15 @@ site first so the fixture can bind port 8765.
 
 ## Finish or keep the registration
 
-Closing the window leaves the key running. Reopen `rsk-emu` or run
+When closing the window, choose **Keep in background** if prompted
+to leave the key running. Reopen `rsk-emu` or run
 `rsk-emu attach alice` to return to it. To continue with the
 [SDK](sdk/python.md), sign out and leave the site and key running.
 
 - **Temporary key.** Click **Reset** on the site to forget the
   registration. In **Workbench**, choose **… → Stop** or run
   `rsk-emu stop alice`. This discards the key and its credentials.
-- **Saved key.** If you enabled [Keep in library](library.md) when
+- **Saved key.** If you turned off [Temporary key](library.md) when
   creating the key, sign out and leave the site running. Stop the
   key, then open **Workbench → Library**. Start the same `alice` and
   choose **Sign in** on the site. You can reuse the registration.
@@ -436,7 +441,7 @@ rsk-emu status trial
 rsk-emu stop trial
 ```
 
-Before import, `listening` is true and `usb` is false. A local browser
+Before import, the key shows **Export only** and waits for a client. A local browser
 has no HID interface for this export. To use it elsewhere,
 [attach an external host](external-usb.md). To use your own project on
 this machine, install the host client and [run an existing test](existing-tests.md).

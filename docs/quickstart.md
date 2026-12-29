@@ -21,6 +21,10 @@ To test a local application, use the [desktop emulator](emulator/overview.md).
 
 ## Install the firmware
 
+> **Already using this board?** Updating a 16 MB key first set up before
+> 0.4.8 wipes its credentials. [Check your backups and test a second
+> key](releases.md#update-an-existing-key) before you flash it.
+
 In desktop Chrome or Edge, open the [web flasher](https://flash.rskey.dev/).
 Select the image for your board. Hold **BOOT** (sometimes labeled **BOOTSEL**)
 while you plug it in, then release the button. Follow the prompts to verify

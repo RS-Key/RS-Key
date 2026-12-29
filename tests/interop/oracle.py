@@ -288,7 +288,7 @@ def parser():
     capture.add_argument("--phy-defaults", type=Path, help="JSON of known per-device boot-default numeric PHY values, needed only when a tested field was absent")
     capture.add_argument("--device-pin-state", choices=("set", "unset"), help="known separate RS-Key display PIN state; getInfo clientPin/uv cannot establish its absence")
     capture.add_argument("--foreign-references", type=Path, help="offline signed public references from other test keys; never opens their devices")
-    capture.add_argument("--feature", action="append", default=[], choices=("display", "headless", "strict-config", "fips-profile", "bench", "keygen-bench", "core1-stats", "preview-sign", "largeblob-ext", "pin-complexity"),
+    capture.add_argument("--feature", action="append", default=[], choices=("display", "headless", "strict-config", "fips-profile", "bench", "keygen-bench", "core1-stats", "preview-sign", "largeblob-ext", "pin-complexity", "non-resident-keys-global-counter"),
                          help="known RS-Key build feature; recorded as an operator assertion")
     capture.add_argument("--timeout", type=float, default=15)
     capture.add_argument("--samples", type=int, default=1)

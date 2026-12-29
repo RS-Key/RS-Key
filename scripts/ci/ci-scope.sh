@@ -34,6 +34,12 @@ EMULATOR='^(scripts/emu[^/]*|scripts/checks/emu_source\.py$|tests/|third_party/|
 # Guest images and public clients are rebuilt for changes to their inputs.
 CLIENTS='^(\.github/workflows/integration\.yml$|scripts/(emu-cargo|checks/emu_source)\.py$|tests/compat/|nix/(checks|host-tools|apps|compat[^/]*|emulator)\.nix$|flake\.(nix|lock)$)'
 
+# Compile every variant when the resolver, a consumer, or the toolchain changes.
+# The shorter job still runs both build scripts against every preset.
+BUILD_INPUT='^(\.github/workflows/(ci|integration|firmware)\.yml|scripts/ci/ci-(scope|knobs)\.sh|scripts/build\.sh|Cargo\.(lock|toml)|flake\.(nix|lock)|rust-toolchain(\.toml)?)$|^(\.cargo/|third_party/|nix/(firmware|devshells)\.nix|scripts/(build|trustzone)/|((firmware|crates)/.*/|firmware/)Cargo\.(lock|toml)$)'
+KNOB_INPUT='^(firmware/(build\.rs|memory\.x|boards/|trustzone/|src/(trustzone/|flash_storage/|(main|led|flash_storage|otp_keys)\.rs))|crates/(rsk-(usb|phy|sdk)/|rsk-fido/src/consts\.rs|[^/]+/build\.rs)|docs/build\.md$)'
+GUEST_INPUT='^(firmware/|crates/rsk-(usb|phy|sdk|device|vendor|mgmt|rescue|fido|otp|oath|piv|openpgp)/|nix/|scripts/testing/usbip|docs/async-apdu\.md$)'
+
 # What the Kani proofs are about: the crate libraries they run over, the manifests
 # that decide what is compiled into them, and the tier script itself. Not
 # `firmware/` — thumbv8m-only, and no harness can live there — and not the nix
@@ -53,11 +59,15 @@ GUIDE='^docs/guides/[[:alnum:]_-]+\.md$'
 
 classify() {
   local files firmware=false emulator=false clients=false proofs=false proofs_state=false mutants=false
-  local docs_only=true n=0 known
+  local docs_only=true n=0 known knobs=off client_mode=off
   files="$(cat)"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     n=$((n + 1))
+    if [[ "$f" =~ $BUILD_INPUT || "$f" =~ $KNOB_INPUT ]]; then knobs=full; fi
+    if [[ "$f" =~ $BUILD_INPUT || "$f" =~ $GUEST_INPUT || "$f" =~ $CLIENTS ]]; then
+      client_mode=full
+    fi
     [[ "$f" =~ $DOCS_ONLY ]] && continue
     docs_only=false
     known=false
@@ -75,6 +85,8 @@ classify() {
 
   # A single unknown path is as uncertain as an empty diff.
   if [ "$n" -eq 0 ]; then
+    knobs=full
+    client_mode=full
     firmware=true
     emulator=true
     clients=true
@@ -89,6 +101,24 @@ classify() {
   # and would otherwise ask for a step in a job that never ran.
   [ "$proofs_state" = true ] && proofs=true
 
+  if [ "$firmware" = true ]; then
+    if [ "$knobs" = off ]; then knobs=quick; fi
+    if [ "$client_mode" = off ]; then client_mode=quick; fi
+  fi
+  # Promote the modes before deriving the job matrix and its aggregate.
+  if [ "${1:-}" = push:refs/heads/main ] && [ "$docs_only" = false ]; then
+    knobs=full
+    client_mode=full
+  fi
+  if [ "$client_mode" != off ]; then clients=true; fi
+  echo "knobs=$knobs"
+  case "$knobs" in
+    full) echo 'knob_groups=["vidpid-1","vidpid-2","vidpid-3","identity","misc"]' ;;
+    quick) echo 'knob_groups=["quick"]' ;;
+    off) echo 'knob_groups=[]' ;;
+    *) return 1 ;;
+  esac
+  echo "client_mode=$client_mode"
   echo "firmware=$firmware"
   echo "emulator=$emulator"
   echo "clients=$clients"
@@ -114,7 +144,7 @@ github_scope() {
     files="$(git diff --name-only --no-renames "$baseline" HEAD 2>/dev/null)" || files=""
   fi
   printf '%s\n' "$files" >&2
-  scope="$(printf '%s\n' "$files" | classify)"
+  scope="$(printf '%s\n' "$files" | classify "$GITHUB_EVENT_NAME:$GITHUB_REF")"
   integration_scope="$scope"
 
   # Only modifications qualify. With --no-renames a move is a deletion and
@@ -140,7 +170,11 @@ github_scope() {
     fi
     baseline="${baseline:-$merge_base}"
   fi
-  printf '%s\n' "$scope" | sed -n '/^firmware=/p; /^emulator=/p; /^clients=/p; /^docs_only=/p; /^mutants=/p'
+  # Nightly, tag and manual candidate builds do not depend on a push range.
+  case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+    push:refs/tags/* | schedule:* | workflow_dispatch:*) scope="$(classify </dev/null)" ;;
+  esac
+  printf '%s\n' "$scope" | sed -n '/^firmware=/p; /^emulator=/p; /^clients=/p; /^client_mode=/p; /^knobs=/p; /^knob_groups=/p; /^docs_only=/p; /^mutants=/p'
   printf '%s\n' "$integration_scope" | sed -n '/^proofs=/p; /^proofs_state=/p; s/^emulator=/image=/p'
   printf 'mutants_base=%s\n' "$baseline"
   mutant_shards "$baseline"
@@ -179,6 +213,9 @@ self_test() {
   }
 
   check "a doc alone"          "docs/guides/display.md"      "firmware=false emulator=false docs_only=true"
+  check "build guide"          "docs/build.md"               "docs_only=true knobs=full"
+  check "ordinary library"     "crates/rsk-led/src/lib.rs"   "knobs=quick client_mode=quick"
+  check "transport"            "crates/rsk-device/src/ccid.rs" "knobs=quick client_mode=full"
   check "the README"           "README.md"                   "docs_only=true"
   check "a screenshot"         "docs/images/display-pin.png" "docs_only=true"
   check "a doc + a crate"      "docs/x.md

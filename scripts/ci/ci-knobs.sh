@@ -8,11 +8,8 @@
 # without these a wrong value in the docs — the value a user gets by following
 # them — reaches that user uncaught.
 #
-# One group per invocation so CI can run them as a matrix: they are independent
-# builds, and in sequence they are the slowest job in the workflow. Grouped
-# rather than one-per-preset because a hosted public repo gets 20 concurrent
-# runners and the flavour matrix already wants 24 — past that, more rows buy
-# queue time, not wall-clock.
+# Group presets so the five jobs can share the 20 hosted runners with the
+# firmware matrix and the other checks.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -34,7 +31,7 @@ vidpid() {
   done
 }
 
-identity() {
+check_identity() {
   # The default build must bake THIS project's identity and the Yubico one must
   # be opt-in: the vendor-mimicking ids are local interop only and never ship as
   # a default. build.rs writes what it chose to `output`, which is where a swap
@@ -57,9 +54,9 @@ identity() {
   grep -qx "cargo:rustc-env=PK_USB_PID=1031" $o
   # shellcheck disable=SC2086
   grep -qx "cargo:rustc-env=PK_USB_MANUFACTURER=Yubico" $o
+  # shellcheck disable=SC2086
+  grep -qx "cargo:rustc-env=PK_USB_PRODUCT=YubiKey RSK OTP+FIDO+CCID" $o
   echo "default = RS-Key identity, Yubikey5 = Yubico identity: OK"
-
-  build "raw USB_VID/USB_PID override" VIDPID=Dev USB_VID=0xFEFF USB_PID=0x0001
 }
 
 misc() {
@@ -77,31 +74,36 @@ case "${1:-}" in
   vidpid-1) vidpid RSKey Yubikey5 YubikeyNeo YubiHSM NitroHSM ;;
   vidpid-2) vidpid NitroFIDO2 NitroStart NitroPro Nitro3 Gnuk ;;
   vidpid-3) vidpid GnuPG Pico Dev ;;
-  identity) identity ;;
+  quick|identity)
+    knob_tmp=$(mktemp -d)
+    trap 'rm -rf -- "$knob_tmp"' EXIT
+    python -m pytest -q scripts/tests/test_trustzone_build.py -k test_knob_ --basetemp="$knob_tmp/knobs"
+    check_identity
+    if [[ "$1" == identity ]]; then
+      build "raw USB_VID/USB_PID override" VIDPID=Dev USB_VID=0xFEFF USB_PID=0x0001
+    fi
+    ;;
   misc) misc ;;
   --groups) echo "$KNOB_GROUPS" ;;
-  # The matrix cannot call this script for its own row list, so the two are
-  # written twice. A group here but not there is a smoke nobody runs, and nothing
-  # else would say so — `check.sh` runs this.
   --self-test)
     wf=.github/workflows/ci.yml
-    in_wf="$(sed -n 's/^ *group: \[\(.*\)\]$/\1/p' "$wf" | tr -d ' ' | tr ',' ' ')"
-    for g in $KNOB_GROUPS; do
-      case " $in_wf " in
-        *" $g "*) ;;
-        *) echo "ci-knobs: group '$g' is not in $wf's matrix" >&2; exit 1 ;;
+    grep -Fqx '        group: ${{ fromJSON(needs.changes.outputs.knob_groups) }}' "$wf"
+    for pair in 'firmware/build.rs:full' 'crates/rsk-led/src/lib.rs:quick' 'README.md:off'; do
+      scope=$(echo "${pair%:*}" | ./scripts/ci/ci-scope.sh)
+      grep -qx "knobs=${pair#*:}" <<<"$scope"
+      selected=$(sed -n 's/^knob_groups=//p' <<<"$scope")
+      case "${pair#*:}" in
+        full) expected=$KNOB_GROUPS ;;
+        quick) expected=quick ;;
+        off) expected="" ;;
       esac
-    done
-    for g in $in_wf; do
-      case " $KNOB_GROUPS " in
-        *" $g "*) ;;
-        *) echo "ci-knobs: $wf names a group '$g' this script does not have" >&2; exit 1 ;;
-      esac
+      [[ "$(tr -d '[]"' <<<"$selected" | tr ',' ' ')" == "$expected" ]]
+      grep -Fq "'$selected'" "$wf"
     done
     echo "ci-knobs: groups match the workflow matrix"
     ;;
   *)
-    echo "usage: $0 <${KNOB_GROUPS// /|}>" >&2
+    echo "usage: $0 <quick|${KNOB_GROUPS// /|}>" >&2
     exit 2
     ;;
 esac

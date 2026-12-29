@@ -91,6 +91,14 @@ pub fn cancel_otp_wait() {
     ARBITER.cancel_otp_wait();
 }
 
+pub fn ccid_pending() -> bool {
+    ARBITER.pending_for(SCOPE_CCID)
+}
+
+pub fn cancel_ccid_wait() {
+    ARBITER.cancel_ccid_wait();
+}
+
 /// Override the touch-wait timeout from the phy record — value in **seconds**,
 /// matching PicoForge's tag `0x08`. `0` (or an absent tag) keeps the built-in
 /// 30 s default; anything below [`MIN_TIMEOUT_SECS`] is raised to it, which
@@ -157,6 +165,7 @@ impl Board for Button {
 
     fn block_for_ms(&mut self, ms: u64) {
         block_for(Duration::from_millis(ms));
+        crate::worker::expire_ccid();
     }
 }
 
@@ -221,7 +230,14 @@ impl ButtonPresence {
         // Save the LED status, show the touch status for the wait, restore after.
         let saved = crate::led::status();
         crate::led::set_status(crate::led::STATUS_TOUCH);
+        crate::worker::expire_ccid();
         let result = self.latch.wait(&ARBITER, &mut self.button);
+        use rsk_device::async_apdu::Outcome as Completion;
+        crate::worker::ccid_outcome(match result {
+            Outcome::Confirmed => Completion::Completed,
+            Outcome::Timeout => Completion::TimedOut,
+            Outcome::Cancelled => Completion::Cancelled,
+        });
         crate::led::set_status(saved);
         result
     }
@@ -276,6 +292,7 @@ pub fn set_cancel_requested(requested: bool) {
 }
 #[cfg(feature = "display")]
 pub fn cancel_requested() -> bool {
+    crate::worker::expire_ccid();
     ARBITER.cancel_requested()
 }
 #[cfg(feature = "display")]

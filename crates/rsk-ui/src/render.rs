@@ -36,7 +36,9 @@ use crate::{
     PivSlotView, PivView,
 };
 
+mod accounts;
 mod applets;
+pub use accounts::{ACCOUNT_CANCEL_RECT, render_account_picker};
 mod key_admin;
 pub use key_admin::*;
 mod audit;

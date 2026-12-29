@@ -502,26 +502,31 @@ def test_attestation_mutations_must_pass_the_feature_build(tree, build_only, pac
 
 
 @pytest.mark.parametrize("build_only", ["", "yes"])
-def test_fido_mutations_must_pass_both_builds(tree, build_only):
+@pytest.mark.parametrize("feature", [
+    "composite-pqc", "non-resident-keys-global-counter", "largeblob-ext",
+])
+def test_fido_mutations_must_pass_feature_builds(tree, build_only, feature):
     tree.accept("[control] the feature build must catch the mutation\n")
     (tree.fake / "doc-only-mutant").write_text(f"{F}\n")
     (tree.fake / "bin/cargo-nextest").write_text(
         '#!/usr/bin/env bash\necho "$*" >> "$FAKE/profiles"\n'
-        'case "$*" in *composite-pqc*) exit 100;; esac\n'
+        f'case "$*" in *{feature}*) exit 100;; esac\n'
     )
     cargo = tree.fake / "bin/cargo"
     cargo.write_text("#!/usr/bin/env bash\nexit 0\n")
     cargo.chmod(0o755)
     code, out = tree.run(TEST_PACKAGE="rsk-fido@0.1.0", OTHER_PACKAGE="rsk-a", BUILD_ONLY=build_only)
     assert code == 0, out
-    default, composite = (tree.fake / "profiles").read_text().splitlines()
+    profiles = (tree.fake / "profiles").read_text().splitlines()
+    default, composite = profiles[:2]
     assert "--features" not in default
     assert "--package=rsk-a" in default
     assert "--package=rsk-a" not in composite
     assert "rsk-fido/composite-pqc" in composite
     assert "rsk-fido/preview-sign" in composite
     assert "rsk-fido/advertise-pqc" in composite
-    for invocation in (default, composite):
+    assert f"rsk-fido/{feature}" in profiles[-1]
+    for invocation in profiles:
         assert ("--no-run" in invocation) == bool(build_only)
         assert "--package=rsk-fido@0.1.0" in invocation
         assert "--target=x86_64-unknown-linux-gnu" in invocation

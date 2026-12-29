@@ -8,6 +8,16 @@ use std::cell::RefCell;
 
 #[test]
 fn a_u2f_handle_asserted_over_ctap2_keeps_its_global_counter_after_two_boots() {
+    global_counter_after_two_boots(false);
+}
+
+#[cfg(feature = "non-resident-keys-global-counter")]
+#[test]
+fn a_non_resident_assertion_keeps_its_global_counter_after_two_boots() {
+    global_counter_after_two_boots(true);
+}
+
+fn global_counter_after_two_boots(fido2: bool) {
     let identity = RefCell::new(None);
     let response = RefCell::new(Vec::new());
     assert!(!sweep_restarts(
@@ -18,11 +28,15 @@ fn a_u2f_handle_asserted_over_ctap2_keeps_its_global_counter_after_two_boots() {
             crate::tests::uv_optional(&mut fs);
             let mut rng = SeqRng(1);
             ensure_seed(&dev(), &mut fs, &mut rng).unwrap();
-            let seed = crate::seed::load_keydev(&dev(), &mut fs).unwrap();
-            let (handle, scalar) =
-                crate::keyderiv::derive_new(seed.expose(), &sha256(b"example.com"), &mut rng);
-            let point = rsk_crypto::pinproto::public_xy(scalar.expose()).unwrap();
-            *identity.borrow_mut() = Some((handle, point));
+            *identity.borrow_mut() = Some(if fido2 {
+                parse_mc(&run_make(&mut fs, &mut rng, &mc_request(false)))
+            } else {
+                let seed = crate::seed::load_keydev(&dev(), &mut fs).unwrap();
+                let (handle, scalar) =
+                    crate::keyderiv::derive_new(seed.expose(), &sha256(b"example.com"), &mut rng);
+                let (x, y) = rsk_crypto::pinproto::public_xy(scalar.expose()).unwrap();
+                (handle.to_vec(), x, y)
+            });
             fs.put_counter(crate::consts::EF_COUNTER, &73u32.to_le_bytes())
                 .unwrap();
             fs.put(0xB000, b"another applet").unwrap();
@@ -63,7 +77,7 @@ fn a_u2f_handle_asserted_over_ctap2_keeps_its_global_counter_after_two_boots() {
                 assert_eq!(count, 74);
                 assert_eq!(assertion_sign_count(&response.borrow()), 73);
                 let key = identity.borrow();
-                let (_, (x, y)) = key.as_ref().unwrap();
+                let (_, x, y) = key.as_ref().unwrap();
                 verify_assertion(&response.borrow(), x, y);
             } else {
                 assert!(response.borrow().is_empty());

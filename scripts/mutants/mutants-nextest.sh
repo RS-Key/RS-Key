@@ -70,6 +70,10 @@ if [ -n "$fido" ]; then
   run_profile "$fido" "${profile_args[@]}" --features "$composite"
   echo "mutants: rsk-fido with PQ attestation"
   run_profile "$fido" "${profile_args[@]}" --features "$composite,rsk-fido/pqc-self-attestation,rsk-fido/pqc-long-attestation"
+  echo "mutants: rsk-fido with the shared signature counter"
+  run_profile "$fido" "${profile_args[@]}" --features rsk-fido/non-resident-keys-global-counter
+  echo "mutants: rsk-fido with the largeBlob extension"
+  run_profile "$fido" "${profile_args[@]}" --features rsk-fido/largeblob-ext
 fi
 if [ -n "$usb" ]; then
   echo "mutants: rsk-usb with long responses"

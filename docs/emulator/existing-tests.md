@@ -36,11 +36,11 @@ running. For a test that expects a blank key, start a fresh one.
 
 ```sh
 rsk-emu start --name alice
-rsk-emu status alice
+rsk-emu status alice --json
 ```
 
 For a smart card test, start with `rsk-emu start --name alice --wait-pcsc`
-instead. The desktop equivalent is **New key → Input & USB → Wait for PC/SC → Start key**.
+instead. The desktop equivalent is **New key → Input & USB → Wait for PC/SC → Start temporary key**.
 Leave **Export only** off for a local application.
 
 Wait for `"ready":true` and look for the specific interface your test
@@ -70,10 +70,10 @@ check the current prompt.
 rsk-emu prompt alice
 ```
 
-For a Native button key, look for `"kind":"presence"` and the actions
+For a Native button key, look for **presence** and the actions
 `touch` and `deny`. Answer **once** with `rsk-emu touch alice` or click
 **Press BOOT** in the window. To test refusal, use `rsk-emu deny alice`
-or **Deny** on a fresh prompt. If the result is `null`, check
+or **Deny** on a fresh prompt. If you see **No pending request**, check
 [Events](desktop/events.md) before sending input.
 
 The outcome to check is the assertion or exit code in **Terminal B**.

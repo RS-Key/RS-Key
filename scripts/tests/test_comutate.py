@@ -500,12 +500,17 @@ def test_run_carries_uncommitted_work(tmp_path):
     # this only holds because run_one carries the tracked diff across.
     root = git_tree(tmp_path)
     (root / "src" / "lib.rs").write_text("GUARD_LINE\nfn f() { /* edited */ }\n")
+    (root / "screen.bin").write_bytes(b"a\x00b")
+    subprocess.run(["git", "add", "screen.bin"], cwd=root, check=True)
     # sh -c so the `--target <host>` run_one appends to every slice (they are all
     # cargo commands in real use) lands in $0/$1 and is ignored here.
     entry = {
         "file": "src/lib.rs",
         "find": "GUARD_LINE\n",
-        "slice": ["sh", "-c", "grep -q edited src/lib.rs && echo 'test result: ok. 1 passed'"],
+        "slice": [
+            "sh", "-c", "grep -q edited src/lib.rs && test $(wc -c < screen.bin) -eq 3 "
+            "&& echo 'test result: ok. 1 passed'",
+        ],
     }
     verdict, _ = comutate.run_one(root, "BugAlpha", entry, "any-host")
     assert verdict == "gap", "the uncommitted edit was not carried into the worktree"

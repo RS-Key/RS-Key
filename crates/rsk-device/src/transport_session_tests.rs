@@ -4,6 +4,27 @@
 use super::*;
 
 #[test]
+fn inline_tickets_cannot_claim_the_worker_or_outlive_revocation() {
+    let mut session = Session::with_ticket_limit(4);
+    assert_eq!(session.reserve_ticket(), Some(1));
+    assert!(session.idle());
+    assert_eq!(session.submit(), Some(2));
+    assert!(!session.idle());
+    assert_eq!(session.reserve_ticket(), Some(3));
+    assert_eq!(session.reserve_ticket(), None);
+    assert_eq!(session.next_job(), Some(Job::Dispatch(2)));
+    assert!(session.finish(2));
+    assert!(session.release(2));
+    assert!(session.idle());
+    assert_eq!(session.submit(), None);
+
+    let mut fresh = Session::new();
+    fresh.reset();
+    assert!(!fresh.idle());
+    assert_eq!(fresh.reserve_ticket(), None);
+}
+
+#[test]
 fn completing_a_reset_outside_scrubbing_preserves_the_current_request() {
     for stage in 0..7 {
         let mut session = Session::new();
@@ -87,11 +108,14 @@ fn reset_during_work_discards_before_clearing_auth_and_accepting_a_new_request()
     let mut session = Session::new();
     let old = session.submit().unwrap();
     assert_eq!(session.next_job(), Some(Job::Dispatch(old)));
+    assert!(!session.discarding_dispatch());
     session.reset();
+    assert!(session.discarding_dispatch());
     assert_eq!(session.poll(old), Poll::Abandoned);
     assert_eq!(session.submit(), None);
     assert!(!session.release(old));
     assert!(!session.finish(old));
+    assert!(!session.discarding_dispatch());
     assert_eq!(session.next_job(), Some(Job::Discard(old)));
     assert!(session.release(old));
     assert_eq!(session.submit(), None);

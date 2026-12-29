@@ -14,6 +14,8 @@ workspace = true
 # copy of it — and a second copy of the routing rules is how they drift.
 [dependencies]
 rsk-sdk = { workspace = true }
+# A pending CCID command can hold a PIN prefix and a one-use bearer identifier.
+rsk-secret = { workspace = true }
 rsk-fs = { workspace = true }
 rsk-crypto = { workspace = true }
 rsk-fido = { workspace = true }

@@ -126,10 +126,9 @@ shell where you installed it.
    means the emulator found the MacUSBIP executable. If the check
    fails, read the diagnostic in the same window.
 2. Select **New virtual key** in Focus, or **New key** on the toolbar. In **Device**, keep the name `default` and choose
-   **RP2350-One** and **Native**. In **State & build**, turn off
-   **Keep in library** for a temporary key.
+   **RP2350-One** and **Native**. Leave **Temporary key** on under **Device**.
 3. Under **Input & USB**, turn off **Confirm presence automatically**
-   and **Export only (USB/IP)**. Click **Start key**.
+   and **Export only (USB/IP)**. Click **Start temporary key**.
 
 <details>
 <summary>Native button key settings</summary>
@@ -140,14 +139,16 @@ shell where you installed it.
 
 If your footer looks like the screenshot, finish MacUSBIP setup first.
 For a local connection, wait for **Connected** next to `default` in
-**Focus**. In **Workbench**, open **… → Device & build**. Check
-**USB interfaces** and **FIDO HID**. To verify that macOS sees the
+**Focus**. In **Workbench**, open **Key settings**. Check **USB interfaces**
+under **Device & build**, then expand **Device details** to find the
+**FIDO HID registry ID**. To verify that macOS sees the
 device, compare its IDs with [System Information](../../images/emulator/mac-usb-report.png).
 
 [Try a browser registration](../first-key.md#start-the-sample-site)
 with this key already running. Choose the external security key in the
 browser and confirm the request in the emulator. When finished, choose
-**Workbench → … → Stop**. Closing the window leaves the key running.
+**Workbench → … → Stop**. To keep the temporary key running, close
+the window and choose **Keep in background**.
 
 ## Start a key in Terminal
 
@@ -155,7 +156,7 @@ Skip this section if you already started a key in the window.
 
 ```sh
 command -v rsk-emu
-rsk-emu doctor
+rsk-emu doctor --json
 ```
 
 <a id="check-which-client-the-owner-will-launch"></a>Check the JSON even
@@ -174,7 +175,7 @@ Otherwise start one temporary key with an unused name.
 
 ```sh
 rsk-emu start --name alice
-rsk-emu status alice
+rsk-emu status alice --json
 ```
 
 Look for `"ready":true` and a value for `hid`. On macOS `hid` is a

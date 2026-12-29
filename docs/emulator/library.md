@@ -4,8 +4,8 @@
 # Manage saved keys
 
 To keep a passkey after stopping the emulator, create a **saved key**
-before registering it. In **New key**, enter `alice` and enable
-**State & build → Keep in library**. Choose **Create and start** to
+before registering it. In **New key → Device**, enter `alice` and turn off
+**Temporary key**. Choose **Create and start** to
 use the key now or **Create** to leave it stopped.
 
 <div data-cases="What should survive the test?">
@@ -13,7 +13,7 @@ use the key now or **Create** to leave it stopped.
 | State | Command | When you stop | Use it for |
 | --- | --- | --- | --- |
 | Temporary | `rsk-emu start --name trial` | The key and its credentials disappear. | A [CI job](ci.md#a-reusable-shell-step) that registers its own credential on every run. |
-| Saved | `rsk-emu create alice` | Start it with `rsk-emu start alice`. The next session opens the same saved state. | A local test account you need again tomorrow. Select **Keep in library** before registering. |
+| Saved | `rsk-emu create alice` | Start it with `rsk-emu start alice`. The next session opens the same saved state. | A local test account you need again tomorrow. Turn off **Temporary key** before registering. |
 | Snapshot | `rsk-emu start --snapshot enrolled --name trial` | The disposable copy disappears. The [saved snapshot](snapshots.md) stays unchanged. | A sign-in test that starts with an existing registration. Keep the matching account on the server. |
 
 </div>
@@ -39,9 +39,14 @@ Open `rsk-emu` from the same shell. With a running key, open
 the lower left. With only saved keys, choose **Key library** or
 **0 connected** in Focus. Both take you to the saved devices.
 
-Under **Devices**, click `alice` in the table. Check the ID below it.
-The sidebar shows one saved key and one temporary key. Closing the
-window leaves `trial` running.
+Under **Devices**, expand `alice` to see the board, firmware and actions.
+Open **Technical details** to check its ID. Select the same row to
+collapse it or another row to switch. **Snapshots** and **Profiles**
+work the same way. **More** contains actions such as rename and delete.
+**Escape** cancels an open form. Use **Back to board** or press
+**Escape** again to return to the running key.
+The sidebar shows one saved key and one temporary key. When closing
+the window, choose **Keep in background** so `trial` stays running.
 
 <details>
 <summary>Running and stopped keys in Library</summary>
@@ -91,6 +96,24 @@ profile, report or snapshot in the library only confirms that the emulator
 can read its metadata. If startup reports `incompatible store or build`,
 reopen the key with the [matching build](builds.md#pin-the-result).
 Restoring a snapshot also requires a compatible build.
+
+### Reopen a key created with an external ELF
+
+Keep the original combined ELF. When you [supply a Picoem image](builds.md#pin-the-result)
+with `--image`, the library saves its SHA-256. Pass the file again each
+time you start the key or a copy of its snapshot.
+
+```sh
+rsk-emu create lab --backend picoem --image combined.elf
+rsk-emu start lab --image combined.elf --export-only
+rsk-emu stop lab
+rsk-emu snapshot create lab baseline
+rsk-emu start --snapshot baseline --name trial --image combined.elf --export-only
+rsk-emu stop trial
+```
+
+You can move the file. If its contents change, the emulator refuses to
+open the saved state. Omit `--image` for Native and cached builds.
 
 ### Reopen a key with its previous build
 
@@ -175,8 +198,9 @@ A [profile](profiles.md) gives several new keys the same settings.
 To keep a fixed starting point for many tests, save a
 [named snapshot](snapshots.md) instead.
 
-With `alice` stopped, select it under **Devices**, type `spare` in
-**Name** and choose **Create copy**. Or run the equivalent sequence
+With `alice` stopped, expand it under **Devices** and choose **More →
+Create copy**. Type `spare` in **Name** and choose **Create copy**.
+Or run the equivalent sequence
 below, including a rename of the new key.
 
 ```sh
@@ -190,8 +214,8 @@ The copy has its own `id` and `shared_identity` is true.
 Changes to each store are independent.
 Connect only one copy to a host at a time.
 
-To remove the copy, select `backup`, verify the ID, tick the confirmation
-box and choose **Delete selected**. The terminal equivalent is
+To remove the copy, expand `backup` and choose **More → Delete**.
+Verify the ID, tick the confirmation box and choose **Delete**. The terminal equivalent is
 `rsk-emu delete backup --yes`. Existing snapshots remain available.
 A busy key must [release its lock](recovery.md#the-key-is-in-use) first.
 
@@ -201,12 +225,13 @@ A busy key must [release its lock](recovery.md#the-key-is-in-use) first.
 directory outside your checkout and test reports. Verify the sender
 separately. File hashes detect damage but cannot identify who made a copy.
 
-1. Select the stopped `alice` in **Devices**. Enter an unused path
-   such as `alice.rsk` in **File**. Tick the confirmation box and
+1. Expand the stopped `alice` in **Devices** and choose **More →
+   Export private copy**. Enter an unused path such as `alice.rsk`
+   in **Destination**. Tick the confirmation box and
    choose **Export private copy**.
 2. On a fresh installation, run `rsk-emu import alice.rsk imported`.
    If a key is already running or saved, you can also open **Library →
-   Devices**. Enter the archive path in **File** and an unused name such
+   Devices → Import…**. Choose the archive in **File** and an unused name such
    as `imported` in **Name**. Choose **Import**.
 3. Select `imported` and check its ID. It has a new library ID but
    shares the original USB identity. Disconnect the original before

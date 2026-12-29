@@ -103,6 +103,16 @@ def arm_and_confirm_wait(otp, slot_id):
     return took
 
 
+def release_challenge(otp):
+    otp.put(bytes(7) + bytes([DUMMY_WRITE]))
+    took, st = otp.wait_until(lambda s: not s[7] & WAIT_FLAG, RELEASE_BUDGET)
+    if took is None:
+        sys.exit(f"FAIL: the 0x8f dummy write did not end the wait ({st.hex(' ')})")
+    if st[7] & RESP_PENDING or not otp.drain():
+        sys.exit("FAIL: the cancelled challenge left a response or a busy slot")
+    return took
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--slot", type=int, choices=(1, 2), default=1)
@@ -132,15 +142,17 @@ def main():
         if took is None:
             sys.exit(f"FAIL: a new frame did not supersede the wait ({st.hex(' ')})")
         print(f"  OK  a new frame superseded the wait in {took:.1f}s ({st[:4].hex()})")
-        otp.drain()
+        if not otp.drain():
+            sys.exit("FAIL: serial reply did not drain")
 
         arm_and_confirm_wait(otp, SLOT_CHAL_HMAC[args.slot])
-        otp.put(bytes(7) + bytes([DUMMY_WRITE]))
-        took, st = otp.wait_until(lambda s: not s[7] & WAIT_FLAG, RELEASE_BUDGET)
-        if took is None:
-            sys.exit(f"FAIL: the 0x8f dummy write did not end the wait ({st.hex(' ')})")
+        took = release_challenge(otp)
         print(f"  OK  the 0x8f dummy write ended the wait in {took:.1f}s")
-        otp.drain()
+
+        otp.send_frame(SLOT_DEVICE_SERIAL)
+        took, _ = otp.wait_until(lambda s: s[7] & RESP_PENDING, RELEASE_BUDGET)
+        if took is None or not otp.drain():
+            sys.exit("FAIL: serial command after cancellation did not complete")
     finally:
         usb.util.release_interface(dev, otp.itf)
         with contextlib.suppress(usb.core.USBError):

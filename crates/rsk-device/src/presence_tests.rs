@@ -29,6 +29,7 @@ pub(super) fn interrupt_scope_change(arb: &Arbiter) {
 enum Ev {
     None,
     FidoCancel,
+    CcidCancel,
     OtpCancel,
     Scope(u8),
 }
@@ -89,6 +90,7 @@ impl Board for TestBoard<'_> {
         match self.events.get(self.delays).copied().unwrap_or(Ev::None) {
             Ev::None => {}
             Ev::FidoCancel => self.arb.request_cancel(),
+            Ev::CcidCancel => self.arb.cancel_ccid_wait(),
             Ev::OtpCancel => self.arb.cancel_otp_wait(),
             Ev::Scope(s) => self.arb.set_wait_scope(s),
         }
@@ -217,6 +219,26 @@ fn a_cancel_during_scope_retirement_cannot_cancel_the_next_local_wait() {
 }
 
 #[test]
+fn a_revoked_card_request_cannot_claim_a_press_on_entering_its_wait() {
+    for scope in SCOPES {
+        let arb = armed(scope, 2);
+        arb.cancel_ccid_wait();
+        let mut board = TestBoard::new(&arb, vec![true, false]);
+        let result = ButtonWait::new().wait(&arb, &mut board);
+        assert_eq!(
+            result,
+            if scope == SCOPE_CCID {
+                Outcome::Cancelled
+            } else {
+                Outcome::Confirmed
+            }
+        );
+        arb.set_wait_scope(SCOPE_CCID);
+        assert!(!arb.cancel_requested());
+    }
+}
+
+#[test]
 fn w1_a_cancel_received_before_the_wait_refuses_even_a_pressed_button() {
     let arb = armed(SCOPE_FIDO, 2);
     arb.request_cancel();
@@ -283,7 +305,11 @@ fn w4a_a_cancel_beats_a_press_and_a_deadline_in_the_same_iteration() {
 
 #[test]
 fn w4c_a_cancel_from_the_owning_transport_ends_the_wait() {
-    for (owner, ev) in [(SCOPE_FIDO, Ev::FidoCancel), (SCOPE_OTP, Ev::OtpCancel)] {
+    for (owner, ev) in [
+        (SCOPE_FIDO, Ev::FidoCancel),
+        (SCOPE_CCID, Ev::CcidCancel),
+        (SCOPE_OTP, Ev::OtpCancel),
+    ] {
         let arb = armed(owner, 8);
         let mut board = TestBoard::new(&arb, vec![false]).with_events(vec![ev]);
         assert_eq!(
@@ -296,10 +322,10 @@ fn w4c_a_cancel_from_the_owning_transport_ends_the_wait() {
 
 #[test]
 fn w4c_no_cancel_crosses_a_transport_boundary() {
-    // Every (owner, canceller) pair the two host-reachable cancels can form.
     for owner in SCOPES {
-        for ev in [Ev::FidoCancel, Ev::OtpCancel] {
+        for ev in [Ev::FidoCancel, Ev::CcidCancel, Ev::OtpCancel] {
             let owns = (owner == SCOPE_FIDO && ev == Ev::FidoCancel)
+                || (owner == SCOPE_CCID && ev == Ev::CcidCancel)
                 || (owner == SCOPE_OTP && ev == Ev::OtpCancel);
             if owns {
                 continue;

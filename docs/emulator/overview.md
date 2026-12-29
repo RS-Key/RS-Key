@@ -110,9 +110,9 @@ exercise. Choose **one** way to start a temporary key.
 1. Run `rsk-emu` and open **Settings → USB/IP → Open**.
 2. Select **New virtual key** in Focus, or **New key** on the toolbar. In **Device**, name the key `alice` and choose
    **RP2350-One** and **Native**.
-3. Leave **Keep in library** off under **State & build**. In **Input & USB**,
+3. Leave **Temporary key** on under **Device**. In **Input & USB**,
    turn off **Confirm presence automatically** and **Export only (USB/IP)**.
-4. Click **Start key**. In **Focus**, wait for **Connected** and
+4. Click **Start temporary key**. In **Focus**, wait for **Connected** and
    **Ready for requests**.
 
 [Explore the desktop workspace](desktop/workspace.md) to see where
@@ -120,8 +120,8 @@ prompts and replies appear.
 
 <a id="work-in-a-terminal"></a>**From a terminal**
 
-Run `rsk-emu doctor` and look for `"host":true`. If it is false, read
-`diagnosis` and finish the USB setup for your OS. You can also
+Run `rsk-emu doctor` and check **USB/IP client**. If it needs attention,
+read the diagnostic and finish the USB setup for your OS. You can also
 [test a temporary connection](connections.md#test-usb-before-starting-a-key).
 Then start a key with an unused name.
 
@@ -130,7 +130,7 @@ rsk-emu start --name alice
 rsk-emu status alice
 ```
 
-Look for `"ready":true` and a value for `hid`. If either is missing,
+Look for **Local USB ready** set to **yes** and a **FIDO HID** value. If either is missing,
 [check the connection](troubleshooting.md). On Linux, follow the
 [USB permission instructions](install/linux.md) if attachment requires
 `--sudo-usbip`.
@@ -148,7 +148,7 @@ key running. Otherwise choose **Workbench → … → Stop** or run
 
 | What do you want to keep? | What to use |
 | --- | --- |
-| The same key and its registrations after a stop | Enable [Keep in library](library.md) before creating it. Start that saved key again from **Library** |
+| The same key and its registrations after a stop | Turn off [Temporary key](library.md) before creating it. Start that saved key again from **Library** |
 | The settings for another new key | Use a [device profile](profiles.md). It can initialize a key but cannot restore a previous registration |
 | A copy of the key at a particular point | Take a [snapshot](snapshots.md) before the operation you want to repeat |
 | Evidence of what happened | Open a [recording](recordings.md) in Timeline. Playback is read-only |

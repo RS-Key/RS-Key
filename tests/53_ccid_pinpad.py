@@ -75,9 +75,20 @@ def pin_verify_struct(apdu):
     ] + apdu
 
 
+def retries(conn, applet):
+    if applet == "openpgp":
+        data, sw1, sw2 = conn.transmit([0, 0xCA, 0, 0xC4, 0])
+        assert (sw1, sw2) == (0x90, 0) and len(data) == 7, "missing OpenPGP PIN status"
+        return data[4]
+    _, sw1, sw2 = conn.transmit([0, 0x20, 0, 0x80])
+    assert sw1 == 0x63 and sw2 & 0xF0 == 0xC0, "expected a fresh PIV session"
+    return sw2 & 0x0F
+
+
 def main():
     ap = argparse.ArgumentParser(description="CCID on-device PIN entry test")
     ap.add_argument("--applet", choices=["openpgp", "piv"], default="openpgp")
+    ap.add_argument("--cancel", action="store_true", help="check the retry budget after cancelling on the pad")
     args = ap.parse_args()
 
     if args.applet == "openpgp":
@@ -108,6 +119,14 @@ def main():
         )
 
     struct = pin_verify_struct(template)
+    if args.cancel:
+        before = retries(conn, args.applet)
+        print(f"Start entering {label} on the key, then tap Cancel.", flush=True)
+        reply = bytes(conn.control(verify_ioctl, struct))
+        assert reply == bytes.fromhex("6401"), "expected a CCID driver cancellation (64 01)"
+        assert retries(conn, args.applet) == before, "cancelling spent a PIN attempt"
+        print("PASS: cancelled without spending a PIN attempt")
+        return
     print(f"Driving secure VERIFY for {label} — type the PIN ON THE DEVICE screen.")
     resp = conn.control(verify_ioctl, struct)
     if len(resp) < 2:

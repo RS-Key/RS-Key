@@ -474,17 +474,6 @@ crates/rsk-fido/src/makecredential.rs: replace + with *
 crates/rsk-fido/src/makecredential.rs: replace + with *
 crates/rsk-fido/src/makecredential.rs: replace + with *
 
-[default-largeblob-dispatch] LARGE_BLOB_EXT is false in this mutation profile. The altered extension/command guards have their original constant truth values, the GA input remains Absent so its named-list argument is unused and its unsigned-output count is zero. The largeblob-ext jobs own the alternative profile.
-crates/rsk-fido/src/lib.rs: replace match guard !consts::LARGE_BLOB_EXT with true in process_cbor
-crates/rsk-fido/src/getassertion.rs: replace match guard !LARGE_BLOB_EXT with true in parse_extensions
-crates/rsk-fido/src/getassertion.rs: replace match guard LARGE_BLOB_EXT with false in parse_extensions
-crates/rsk-fido/src/getassertion.rs: replace > with == in get_assertion_inner
-crates/rsk-fido/src/getassertion.rs: replace > with < in get_assertion_inner
-crates/rsk-fido/src/getassertion.rs: replace > with >= in get_assertion_inner
-crates/rsk-fido/src/getassertion.rs: replace += with -= in get_assertion_inner
-crates/rsk-fido/src/makecredential.rs: replace match guard !LARGE_BLOB_EXT with true in parse_extensions
-crates/rsk-fido/src/makecredential.rs: replace match guard LARGE_BLOB_EXT with false in parse_extensions
-
 [default-conformance-rpid-off] The fixed conformance RPID override is cfg(feature = "ea-conformance-rpid"), absent from the default mutation profile. Provisioned EA matching remains unchanged.
 crates/rsk-fido/src/makecredential.rs: replace == with != in rp_eligible_for_vendor_ea
 

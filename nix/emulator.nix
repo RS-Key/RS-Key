@@ -19,12 +19,13 @@ let
   picoem = pkgs.fetchgit {
     url = emu.workspace.dependencies.rp2350-emu.git;
     inherit (emu.workspace.dependencies.rp2350-emu) rev;
-    hash = "sha256-pu3j/6RN5iYqqfg8r6nRn6ymfXK0G6F0Xfxy1zXWNrE=";
+    hash = "sha256-vsHMn0vE7/6tYFgjTDfX4msW3C2ZYOr+d78fjXuDaHE=";
   };
   # Path overrides have no source field. Keep the rest of the locked graph intact.
   localLock = lib.concatStringsSep "\n" (
-    lib.filter (line: !(lib.hasPrefix "source = \"git+https://github.com/RS-Key/RS-Key?" line))
-      (lib.splitString "\n" (builtins.readFile (emulatorSource + "/Cargo.lock")))
+    lib.filter (line: !(lib.hasPrefix "source = \"git+https://github.com/RS-Key/RS-Key?" line)) (
+      lib.splitString "\n" (builtins.readFile (emulatorSource + "/Cargo.lock"))
+    )
   );
   vendor = pkgs.rustPlatform.importCargoLock {
     lockFileContents = localLock;

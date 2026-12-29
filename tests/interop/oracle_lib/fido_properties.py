@@ -168,6 +168,7 @@ def blob_key(session, action=None):
 
 
 def counters(session, action=None):
+    shared = "non-resident-keys-global-counter" in session.options.features
     for resident in (False, True):
         with session.case(f"fido.counters.rk-{resident}." + (action.value if action else "operations"), ("FE13", "F11", "F12", "G14", "X11"),
                           effects=("create_fido_credential", "reboot") if action == Action.POWER_CYCLE else ("create_fido_credential",), touch=True):
@@ -183,13 +184,15 @@ def counters(session, action=None):
                 if session.profile == "rsk":
                     if resident:
                         session.check("per-credential counter advances once per successful assertion", [counts[1] - counts[0], counts[3] - counts[1], after - counts[3]], [1, 1, 1])
+                    elif shared:
+                        session.check("non-resident credentials share one advancing counter", [*counts, after], list(range(counts[0], counts[0] + 5)))
                     else:
                         session.check("stateless credential reports zero counter", [*counts, after], [0] * 5)
                 if action:
                     session.require(session.profile == "rsk", "explicit paired reconnect requires RS-Key binding", "excluded_by_profile")
                     change(session, action)
                     got = fixtures[0].assertion(session)[1]["counter"]
-                    session.check("counter retained across " + action.value, got, after + 1 if resident else 0)
+                    session.check("counter retained across " + action.value, got, after + 1 if resident or shared else 0)
 
 
 def run(session):

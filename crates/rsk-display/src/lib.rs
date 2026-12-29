@@ -139,6 +139,8 @@ pub trait Hooks {
     /// `up_pending` makes the keepalive report `UPNEEDED`, `cancel` is set by the
     /// transport and polled by the wait.
     fn set_up_pending(&mut self, _pending: bool) {}
+    fn prompt_kind(&mut self, _kind: rsk_device::async_apdu::Prompt) {}
+    fn prompt_outcome(&mut self, _outcome: rsk_device::async_apdu::Outcome) {}
     fn set_cancel_requested(&mut self, _requested: bool) {}
     fn cancel_requested(&self) -> bool {
         false

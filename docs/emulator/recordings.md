@@ -20,15 +20,51 @@ If you already have a recording, start in Timeline.
 | Measure repeated disconnects | [Run a reconnect test](#measure-two-reconnects) |
 | Repeat a sign-in with the same credential | [Save the starting state before recording](reproduction.md#prepare-a-registered-key) |
 
+## Record a running key
+
+The desktop starts a key with recording off. **Workbench → Events**
+shows recent activity even when **Timeline** says **Not recording**.
+
+1. Select the key in **Timeline** and choose **Start recording**.
+   The recording starts with the key’s current state. Earlier events
+   stay in Workbench.
+2. Choose **Return to live** to answer prompts in Focus. Switch views
+   as needed. The key keeps recording.
+3. In **Timeline**, choose **Stop recording**. The saved session opens
+   for playback and the key stays running. Click the line below
+   **Recorded session** to copy the path. Close the recording to start
+   another one on the same key.
+
+Each run gets a new folder under `recordings` in the
+[emulator library](library.md#where-the-files-live). To save elsewhere,
+set **Report directory** in **Workbench → Tests** and start the recording
+there. To capture startup itself, use [`--record`](#record-a-marker-without-usb).
+
 ## Inspect a recording in Timeline
 
-With all keys stopped, open the recording’s `index.html` in a browser
-or run `rsk-emu show-trace <directory>`.
+Open **Workbench → Recordings**. **Saved recordings** lists sessions in
+the library’s `recordings` folder, most recently updated first. Choose
+**Open in Timeline** next to a session. Use **Refresh** to pick up new
+recordings while the page is open.
 
-With a running key, choose **Workbench → Recordings** or **Timeline →
-Open recording**. USB can stay disconnected. Select the session directory,
-`report.json` or `trace.zip`. Use **Previous** and **Next** for individual
-observations. **Play** follows their timestamps at 0.5×, 1× or 2×.
+For a report someone sent you or one saved elsewhere, choose **Open file…**
+for `report.json` or `trace.zip`, or **Open folder…** for the session folder.
+You can also paste a path and choose **Open**. Playback works with all keys
+stopped and USB disconnected.
+
+In **Timeline** (`3`), choose **Open recording** or drop the file or
+session folder onto the empty view.
+
+Choose **Play** to follow the recorded timestamps at 0.5×, 1× or 2×.
+Use **Pause**, **Previous** and **Next** to inspect individual events.
+Switching views pauses playback. Choose **Recorded session** in Workbench
+to pick up where you left off. **Open recording** lets you replace the
+current recording. **Close recording** returns to the selected key’s
+Timeline if a key is running.
+
+You can also open the recording’s `index.html` in a browser or run
+`rsk-emu show-trace <directory>` in a terminal.
+
 Selecting a marker opens the corresponding event. Narrow the view to
 CTAPHID, CCID or OTP HID, or pick an applet from **All applets**.
 
@@ -140,8 +176,8 @@ leaves attachment to the external consumer.
 ### In the desktop
 
 1. Select a connected key in **Workbench** and click **Tests** in the
-   sidebar. In **Tests & recordings**, type a new **Report directory**
-   or use **Browse…**. Set **Cycles** to `2`,
+   sidebar. Leave **Report directory** empty to use the library or
+   choose a folder with **Browse…**. Set **Cycles** to `2`,
    **Interval (ms)** to `3000` and **Time limit (seconds)** to `120`.
 
 <details>
@@ -153,7 +189,7 @@ leaves attachment to the external consumer.
 
 2. Click **Start recording**, then **Run reconnect test**.
    The blue bar shows **Recording · Reconnect 1 / 2** during the pause.
-   **Finish recording** is unavailable until the test stops.
+   **Stop recording** is unavailable until the test stops.
    **Cancel reconnects** ends the series early.
 
 <details>
@@ -164,7 +200,7 @@ leaves attachment to the external consumer.
 </details>
 
 3. Wait for `cycle-finished` and read `completed`. Click the recording
-   path to copy it, then choose **Finish recording**. In this run the
+   path to copy it, then choose **Stop recording**. In this run the
    series took 4557 ms including the three-second interval. **Idle**
    means the reconnect test has stopped. The blue **Recording** bar
    stays visible until you finish the recording.
@@ -172,7 +208,7 @@ leaves attachment to the external consumer.
 <details>
 <summary>Two completed reconnects</summary>
 
-[![The reconnect test is idle after two cycles. Finish recording is available again.](../images/emulator/cycles.png)](../images/emulator/cycles.png)
+[![The reconnect test is idle after two cycles. You can now stop the recording.](../images/emulator/cycles.png)](../images/emulator/cycles.png)
 
 </details>
 
@@ -198,15 +234,22 @@ stopping the key, so the final unplug falls outside the measurement.
 
 ### Read the timing samples
 
-Open `index.html` in the new run directory. Choose `cycle-ready` in
-**All events**, then click **Next**. The second row occurred 1440 ms
-into the recording. Its `elapsed_ms` was 243. Those fields measure
-different intervals.
+Open `index.html` in the new run directory. Set **Event type** to
+`cycle-ready`, click **Next** and expand **Recorded fields**. Read
+`ms` for the time since recording started and `elapsed_ms` for the
+duration of this reconnect. In the macOS example above, the second
+reconnect finished at 1440 ms and took 243 ms.
 
 <details>
-<summary>Attachment 3 in the report</summary>
+<summary>Attachment 3 in a separate Linux run</summary>
 
-[![The second cycle-ready row shows attachment 3 and elapsed_ms 243. The summary counts three connects and two reconnects.](../images/emulator/report.png)](../images/emulator/report.png)
+Here the second reconnect took 566 ms and finished at 2147 ms.
+The first connection counts as attachment 1.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/report-dark.png">
+  <img src="../images/emulator/report.png" width="1320" loading="lazy" alt="The second cycle-ready event shows attachment 3, elapsed_ms 566 and ms 2147. The summary shows three connections and two completed cycles.">
+</picture>
 
 </details>
 
@@ -247,6 +290,12 @@ links/
 | `index.html` | Open the self-contained viewer offline. Filter by event type, cycle or request ID. **Previous**, **Next** and the slider move through the filtered rows. **Before** and **After** show the observed state around the selection |
 | `trace.zip` | Contains the same JSON and HTML plus `manifest.json`. Use **Open recording** in the desktop to inspect a directory, JSON file or ZIP read-only |
 
+In **Search**, enter an operation or use `#` followed by a sequence
+number to find the event and related requests. Use **First failure**
+when available. **Clear filters** returns to the full list and keeps
+the selected event. Open **Event counts and timing** to check how
+many samples contributed to each measurement.
+
 Wait until recording finishes before copying the files. A recording
 can have a directory and an initial report while still active. The
 `stopped` row marks the end of the recording even when the owner stays
@@ -259,8 +308,9 @@ alive.
   Inspect the owner and [recover after an interruption](recovery.md).
 - Read `omitted`. A recording holds up to **4096 rows** including the
   terminal row. The viewer warns when events are missing. In the example
-  below, 4100 markers produced 4093 retained markers and a gap of seven.
-  `follow` refuses a truncated history.
+  below, the recording retained 4091 of 4100 markers. Ten events in total
+  are missing. The viewer shows **Unavailable**
+  when it cannot reconstruct a state. `follow` refuses a truncated history.
 - Check `stats.open_requests` and `unmatched_ends` before using presence
   timings. An unanswered request and an answer whose start predates the
   capture both lack a complete duration.
@@ -271,7 +321,10 @@ alive.
 <details>
 <summary>The omitted events warning</summary>
 
-[![The viewer warns that seven events were omitted. The final stopped row reports gap 7 with no before or after state.](../images/emulator/history-cut.png)](../images/emulator/history-cut.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/history-cut-dark.png">
+  <img src="../images/emulator/history-cut.png" width="1320" loading="lazy" alt="Ten events were omitted. The final stopped row has no observed state before or after the gap.">
+</picture>
 
 </details>
 

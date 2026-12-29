@@ -14,6 +14,8 @@ import subprocess
 import tempfile
 import time
 
+from async_apdu import ACCEPTED, OK, STALE, finish, prepare
+
 
 def module(name, filename):
     spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
@@ -68,6 +70,8 @@ def probe(tree, emulator, base, revoked):
                  "initial configuration did not complete")
             piv = sessions.Ccid(base + 1, base + 2)
             piv.authorize()
+            version = bytes.fromhex("00fd000000")
+            handle, request = prepare(lambda raw: piv.call(0x6F, raw)[0], version)
             hid = sessions.Hid(base, base + 2)
             before = read(epoch)
             assert inspect(f"plant {pause:x} 01000000").startswith("ok ")
@@ -79,6 +83,17 @@ def probe(tree, emulator, base, revoked):
                  "USB did not reconfigure after the late reset")
             after = read(epoch)
             fresh = sessions.Ccid(base + 1, base + 2, activate=False)
+
+            def tx(raw):
+                return fresh.call(0x6F, raw)[0]
+
+            receipt = tx(request)
+            if revoked:
+                assert receipt == STALE, "APDU reservation survived the late reset"
+            else:
+                assert receipt == ACCEPTED, "negative control unexpectedly revoked the reservation"
+                state, data = finish(tx, handle)
+                assert state == 0x10 and data[-2:] == OK
             _, pin_status = fresh.raw_apdu(0x20, 0, 0x80)
             print(json.dumps({"late_HAL_reset_revoked": revoked, "epochs": [before, after],
                               "PIN_status_before_SELECT": f"{pin_status:04X}"}), flush=True)

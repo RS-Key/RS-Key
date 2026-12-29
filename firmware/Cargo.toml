@@ -188,6 +188,10 @@ display = ["rsk-device/display", "dep:rsk-display", "dep:rsk-ui", "dep:rsk-bip39
 # feature docs). OFF by default: the default image carries none of it. Build
 # `--features preview-sign`.
 preview-sign = ["rsk-fido/preview-sign"]
+# Count non-resident CTAP2 assertions on the global U2F signature counter instead of
+# reporting 0 (see rsk-fido's feature docs). OFF by default. Build
+# `--features non-resident-keys-global-counter`.
+non-resident-keys-global-counter = ["rsk-fido/non-resident-keys-global-counter"]
 
 [[bin]]
 name = "firmware"

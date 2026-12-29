@@ -90,6 +90,11 @@ def main():
     if (sw1, sw2) != (0x90, 0x00):
         fail(f"SELECT not 9000 (got {sw1:02X}{sw2:02X})")
 
+    data, sw1, sw2 = conn.transmit(GET)
+    if (sw1, sw2) != (0x90, 0x00) or len(data) != 4:
+        fail("initial GET did not return a 4-byte counter + 9000")
+    previous = int.from_bytes(bytes(data), "big")
+
     data, sw1, sw2 = conn.transmit(INCREMENT)
     print("INC -> %s %02X%02X" % (toHexString(data), sw1, sw2))
     if (sw1, sw2) != (0x90, 0x00) or len(data) != 4:
@@ -102,6 +107,8 @@ def main():
         fail("GET did not return a 4-byte counter + 9000")
     cur = int.from_bytes(bytes(data), "big")
 
+    if inc != ((previous + 1) & 0xFFFFFFFF):
+        fail(f"one INCREMENT must change the counter once: {previous} -> {inc}")
     if cur != inc:
         fail(f"counter mismatch: INC returned {inc}, GET returned {cur}")
 

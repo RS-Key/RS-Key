@@ -35,8 +35,9 @@ rsk-emu start --name trial --export-only
 rsk-emu status trial
 ```
 
-Find `export_port`. The listener is on `127.0.0.1` and the USB/IP
-bus ID is `rsk-emu`. Before import expect `listening` true and `usb`
+Read the port on the **Transport** line (`export_port` with `--json`).
+The listener is on `127.0.0.1` and the USB/IP bus ID is `rsk-emu`.
+Before import expect `listening` true and `usb`
 false. The control socket or pipe belongs to the owner. Never pass it
 to a USB/IP client.
 
@@ -198,7 +199,7 @@ rsk-emu start --name trial --usbredir "$PWD/sockets/key"
 rsk-emu status trial
 ```
 
-Look for `transport` set to `usbredir` and `listening` true.
+Look for **USB redirection**. With `--json`, expect `transport` set to `usbredir` and `listening` true.
 `export_port` is zero here. QEMU connects to the socket path.
 
 For an existing VM, add the last three options to its launch command.

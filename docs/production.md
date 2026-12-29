@@ -406,6 +406,10 @@ as applicable. See [Anti-rollback](anti-rollback.md) for version selection.
 
 ## Updating a provisioned board
 
+> **Stop if you provisioned a 16 MB key before 0.4.8.** The store moved
+> in 0.4.8. Signing the new image does not preserve the old credentials.
+> [Check your recovery options](releases.md#update-an-existing-key) first.
+
 Use the existing trusted key and preserve the device's flash geometry
 and KV layout. Follow the combined ELF sealing sequence in
 [Stage 1b](#1b-sign-and-check-both-images), using the current positive

@@ -69,6 +69,8 @@ const _: () = assert!(rsk_openpgp::files::MAX_CHALLENGE_BYTES <= RESP_CAP - 2);
 /// Registration-order indices of the applets whose RSA keygen is fast-pathed.
 const IDX_OPENPGP: usize = 1;
 const IDX_PIV: usize = 5;
+const IDX_OATH: usize = 3;
+const IDX_FIDO: usize = 7;
 
 /// The YubiKey capability bit that gates each applet, in registration order
 /// `[vendor, openpgp, management, oath, otp, piv, rescue, fido]`. `0` = always
@@ -394,7 +396,6 @@ impl<'a, S: Storage, R: rsk_sdk::Rng + 'static, VP: rsk_vendor::Platform>
     /// latch cannot absorb the on-pad PIN as a chain segment (defence-in-depth beside
     /// `assemble_verify` forcing CLA 0x00). Only the trusted-display build has the
     /// on-device pad that reaches this path.
-    #[cfg(feature = "display")]
     pub fn reset_chaining(&mut self) {
         self.disp.clear_chaining();
         self.disp.clear_pending();
@@ -426,6 +427,22 @@ impl<'a, S: Storage, R: rsk_sdk::Rng + 'static, VP: rsk_vendor::Platform>
     /// Whether this APDU only continues an answer already produced by an applet.
     pub fn continues_response(&self, raw: &[u8]) -> bool {
         Apdu::parse(raw).is_ok_and(|apdu| self.disp.continues_response(&apdu))
+    }
+
+    pub fn async_target(&self) -> crate::async_apdu::Target {
+        use crate::async_apdu::Target;
+        match self.disp.current() {
+            None => Target::None,
+            Some(i) if self.applet_enable_mask() & (1 << i) == 0 => Target::None,
+            Some(IDX_OATH) => Target::Oath,
+            Some(IDX_FIDO) if self.fido.ended() => Target::None,
+            Some(IDX_FIDO) => Target::Fido {
+                chain_open: self.disp.chain_open(),
+                ctap: self.caps_enabled(rsk_devconf::CAP_FIDO2),
+                u2f: self.caps_enabled(rsk_devconf::CAP_U2F),
+            },
+            Some(_) => Target::Other,
+        }
     }
 
     /// Dispatch one CCID APDU synchronously, returning the response APDU (body +

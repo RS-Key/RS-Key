@@ -5,5 +5,7 @@ set -euo pipefail
 
 tests=$(realpath "${1:?expected an OCI archive}")
 for transport in usbip usbredir; do
-  python -I "$(dirname "${BASH_SOURCE[0]}")/usb_check.py" "$transport" "$tests"
+  echo "::group::Smoke $transport"
+  time python -I "$(dirname "${BASH_SOURCE[0]}")/usb_check.py" "$transport" "$tests"
+  echo "::endgroup::"
 done

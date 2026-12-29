@@ -3,7 +3,7 @@
 
 # Can my application open the key?
 
-<a id="read-the-connection-state"></a>Run `rsk-emu status alice`,
+<a id="read-the-connection-state"></a>Run `rsk-emu status alice --json`,
 substituting the name of your running key. Start with **host** to find
 out which machine should see the USB device.
 
@@ -36,7 +36,7 @@ in the diagram work without it.
 | `ready` is true on a managed key | The owner has discovered the local interfaces it was asked to watch. | Check `interfaces` and the corresponding OS drivers. |
 | The application can open the interface | Your process can use the current OS handle or reader name. | Reopen the current path, check permissions and close clients that still hold the device. |
 
-In `rsk-emu doctor`, `host` answers a different question. It checks
+In `rsk-emu doctor --json`, `host` answers a different question. It checks
 whether the local USB/IP tools are available. An application can
 still lack permission to open HID. Check the setup for [Linux](install/linux.md),
 [macOS](install/macos.md) or [Windows](install/windows.md).
@@ -159,7 +159,7 @@ A new owner can also report attachment 1.
 | --- | --- |
 | `disconnect`, then `connect` | The worker stays alive. Expect `disconnected`, then `connected` and a local `ready` event. The old prompt is cancelled. |
 | USB bus reset | The controller can reset the bus and cancel transfers while the device stays powered. A QEMU reset reaches the device through usbredir. A bus reset alone does not establish a new session or attachment. |
-| `restart` on a connected local key | The owner records `power-cycle`, replaces the worker and opens the store again. Look for `listening` and a fresh attachment in the same session. The export port can change. |
+| `restart` on a connected local key | The owner records `power-cycle`. A running Picoem worker boots virtual flash on the same USB/IP port. Native starts a new worker and the port can change. Look for `listening` and a fresh attachment in the same session. |
 | `stop` | The owner releases the key. A temporary store is discarded. A [saved key](library.md) retains its changes for the next start. |
 
 Try the last two operations with the same key. On macOS, both

@@ -796,11 +796,7 @@ fn make_credential_inner<S: Storage, R: Rng>(
     let ed = if ext_len > 0 { FLAG_ED } else { 0 };
 
     // authData = rpIdHash | flags | counter | aaguid | credIdLen | credId | COSEpubkey | ext.
-    // A new credential's signature counter starts at 0 (CTAP2 counters are
-    // per-credential now; `credential_store` seeds this credential's counter so its
-    // first assertion reports 1). Non-resident credentials keep no on-device state
-    // and stay at 0 forever.
-    let ctr = 0u32;
+    let ctr = crate::seed::registration_count(ctx.fs, req.rk).map_err(|_| CtapError::Other)?;
     let mut ad = [0u8; AD_BUF];
     let mut p = 0;
     let flags = FLAG_AT | up.bits() | ed | if uv { FLAG_UV } else { 0 };

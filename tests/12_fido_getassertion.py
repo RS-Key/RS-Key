@@ -8,9 +8,11 @@
 
 Registers a non-resident ES256 credential, then runs getAssertion twice with it
 in the allowList. Checks the assertion structure (credential id echoed, rpIdHash,
-UP flag, signature present) and that the signature counter stays 0.
+UP flag, signature present) and that the signature counter stays 0, or counts each
+assertion up from the registration's value on a `non-resident-keys-global-counter`
+image (`RSK_TEST_GLOBAL_COUNTER=1`).
 
-Zero is the answer here, not a placeholder: signature counters are per-credential
+Zero is the default build's answer, not a placeholder: signature counters are per-credential
 (`EF_CRED_CTR`) so that an RP cannot correlate one credential's use with another's,
 and a non-resident credential keeps no on-device state to count in — `getassertion.rs`
 reports 0 for it and advances nothing. This test asserted a strict increment until
@@ -28,7 +30,7 @@ except ImportError:
     sys.exit("missing dependency: pip install hidapi")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _device import find  # noqa: E402
+from _device import check_non_resident_counter, find  # noqa: E402
 
 REPORT_LEN = 64
 CTAPHID_INIT = 0x86
@@ -152,7 +154,8 @@ def main():
         ad = decode(mc[1:])[2]
         cred_len = (ad[53] << 8) | ad[54]
         cred_id = ad[55:55 + cred_len]
-        print(f"registered: credId={cred_len}B")
+        c0 = int.from_bytes(ad[33:37], "big")
+        print(f"registered: credId={cred_len}B counter {c0}")
 
         def login():
             ga = send_cbor(dev, cid, bytes([0x02]) + enc({
@@ -174,7 +177,7 @@ def main():
         c1, siglen = login()
         c2, _ = login()
         print(f"login ok: sig={siglen}B counter {c1} -> {c2}")
-        assert (c1, c2) == (0, 0), f"non-resident credential reported a counter ({c1} -> {c2})"
+        check_non_resident_counter(c0, c1, c2)
 
         print("\nPASS")
     finally:

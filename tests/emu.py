@@ -54,6 +54,7 @@ OP_REPLUG = 0x03
 CCID_POWER_ON = 0x62
 CCID_POWER_OFF = 0x63
 CCID_XFR_BLOCK = 0x6F
+CCID_SECURE = 0x69
 CCID_DATA_BLOCK_RET = 0x80
 CCID_SLOT_STATUS_RET = 0x81
 CCID_HEADER = 10
@@ -390,6 +391,10 @@ class EmuCard:
         first. Checks what a driver checks — the echoed sequence, and a block the
         reader answers failed — because a client that accepts any framing tests none
         of it."""
+        return self.message(msg_type, payload)[CCID_HEADER:]
+
+    def message(self, msg_type, payload):
+        """Keep bStatus and bError for tests of the reader's own replies."""
         self.seq = (self.seq + 1) & 0xFF
         header = bytes([msg_type]) + len(payload).to_bytes(4, "little") + bytes(
             [0x00, self.seq, 0x00, 0x00, 0x00]
@@ -416,7 +421,7 @@ class EmuCard:
             dw = int.from_bytes(resp[1:5], "little")
             if len(resp) < CCID_HEADER + dw:
                 raise CardConnectionException(f"dwLength {dw} over {len(resp)} bytes")
-            return resp[CCID_HEADER:CCID_HEADER + dw]
+            return resp[:CCID_HEADER + dw]
 
 
 class EmuReader:

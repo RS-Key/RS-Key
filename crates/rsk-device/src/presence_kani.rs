@@ -100,10 +100,14 @@ impl Board for SymBoard<'_> {
         }
         self.slices += 1;
         self.observe();
-        // Either host transport may raise its cancel in this slice, or neither.
+        // Each transport can independently raise a cancel in this slice.
         if kani::any() {
             self.attempted[SCOPE_FIDO as usize] = true;
             self.arb.request_cancel();
+        }
+        if kani::any() {
+            self.attempted[SCOPE_CCID as usize] = true;
+            self.arb.cancel_ccid_wait();
         }
         if kani::any() {
             self.attempted[SCOPE_OTP as usize] = true;
@@ -145,6 +149,9 @@ fn no_cross_transport_touch_consumption_cancel() {
     if kani::any() {
         if scope == SCOPE_FIDO {
             arb.request_cancel();
+            board.attempted[scope as usize] = true;
+        } else if scope == SCOPE_CCID {
+            arb.cancel_ccid_wait();
             board.attempted[scope as usize] = true;
         } else if scope == SCOPE_OTP {
             arb.cancel_otp_wait();
@@ -208,6 +215,8 @@ impl Board for CancellingBoard<'_> {
     fn block_for_ms(&mut self, ms: u64) {
         if self.by == SCOPE_FIDO {
             self.arb.request_cancel();
+        } else if self.by == SCOPE_CCID {
+            self.arb.cancel_ccid_wait();
         } else {
             self.arb.cancel_otp_wait();
         }
@@ -215,14 +224,14 @@ impl Board for CancellingBoard<'_> {
     }
 }
 
-/// A cancel from the owning transport *does* end the wait, for each of the two
-/// transports that can raise one. The cancel clause above is an implication, and
+/// A cancel from the owning transport *does* end the wait, for each
+/// transport that can raise one. The cancel clause above is an implication, and
 /// this is its antecedent: without it, deleting the cancel check outright would
 /// leave that harness green and vacuous, and a `cover!` would not have said so.
 #[kani::proof]
 #[kani::unwind(6)]
 fn a_cancel_from_the_owning_transport_ends_the_wait() {
-    for by in [SCOPE_FIDO, SCOPE_OTP] {
+    for by in [SCOPE_FIDO, SCOPE_CCID, SCOPE_OTP] {
         let arb = armed(by);
         let mut board = CancellingBoard {
             arb: &arb,

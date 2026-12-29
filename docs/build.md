@@ -80,7 +80,12 @@ Use a separate output directory for each concurrent build or experiment.
 
 ## Cargo features
 
-Physical presence is enabled by default. The features below are opt-in.
+Physical presence is enabled by default. [Async APDU v1](async-apdu.md)
+and FIDO polling are available over CCID without a build flag. The
+client chooses whether to ask for progress. A build with `display`
+can also offer [account selection](guides/fido2.md) on the key.
+
+The features below are opt-in.
 Several features are available as [Nix presets](#nix-build-hermetic-no-dev-shell).
 
 | Feature | Effect |
@@ -99,6 +104,7 @@ Several features are available as [Nix presets](#nix-build-hermetic-no-dev-shell
 | `largeblob-ext` | Selects the CTAP 2.3 per-credential `largeBlob` extension. It replaces `largeBlobKey` and `authenticatorLargeBlobs` and stores up to 4046 bytes per discoverable credential. Client support depends on the extension the client speaks. |
 | `display` | Enables the trusted display, on-device PIN entry and local screens. Use a compatible display board and `LED_KIND=none`. See [Trusted display](guides/display.md). |
 | `preview-sign` | Enables the experimental `previewSign` extension. |
+| `non-resident-keys-global-counter` | Non-resident FIDO2 credentials report and advance the global U2F counter instead of 0. Resident credentials keep their own counters. A later build without the feature reports 0 again, which a site can take for a cloned key. See [Switching builds](guides/fido2.md#switching-builds-with-the-global-counter). |
 | `no-touch` | Auto-confirms button-based presence for automated tests. Use a presence-enabled build for deployment. |
 | `fido-conformance` | Enables the conformance profile, including `strict-up`, and suppresses EdDSA advertisement. |
 | `ea-conformance-rpid` | Adds the conformance RP ID to the vendor-facilitated enterprise attestation list and enables `fido-conformance`. |
@@ -310,8 +316,10 @@ To find the USB identity a host will see, check these settings in order.
 3. At boot, stored `EF_PHY` settings take precedence for the fields they set,
    including which interfaces the host sees.
 
-An ordinary firmware update preserves `EF_PHY` with the rest of the
-store. To change a stored override, update the record through a
+An update that keeps the storage layout preserves `EF_PHY` with the rest
+of the store. On a 16 MB key provisioned before 0.4.8, the layout changed.
+[Check your recovery options](releases.md#update-an-existing-key) before
+updating. To change a stored override, update the record through a
 reachable interface. If storage cannot mount, the boot path selects
 CCID for recovery.
 

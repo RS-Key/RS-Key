@@ -82,6 +82,7 @@ for t in tests/[0-9]*.py; do
     # is the mirror: it wants NO PIN, and in this sweep it would meet whichever
     # one an earlier suite left behind.
     28_* | 76_* | 16_* | 09_*) continue ;;
+    44_async_apdu.py) run_suite "$t" --compare-native ;;
     *) run_suite "$t" ;;
   esac
 done

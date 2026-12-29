@@ -70,24 +70,15 @@ STEPS = re.compile(r"[A-Za-z0-9_\]]'|UNCHANGED")
 #: reached" over an empty roster, which is the silent-green shape this file is
 #: against, and one that finds FEWER is a model that shrank. Either is a
 #: deliberate edit here, in the same change.
-MODEL_ACTION_FLOOR = 53
+MODEL_ACTION_FLOOR = 54
 
 
 def model_actions(module: Path | None = None, floor: int = MODEL_ACTION_FLOOR) -> set[str]:
     """The security model's action roster, read out of the model.
 
-    Held by nothing before this: a 53-name set was written here by hand and read
-    in exactly one place — `unreached = MODEL_ACTIONS - reached` — so a name that
-    fell out of it silently shortened the list of actions nobody recorded. The
-    roadmap's own lesson names this file as one of two registries the tree does
-    not hold; measured before the change, the hand-written set and this derivation
-    agreed EXACTLY at 53, so nothing moves but the source.
-
-    The rule: a name disjuncted into `Next` whose own definition steps. Comments
-    are cut FIRST, and that is not tidiness — with them in, the derivation returns
-    54, because `Otp == "otp"` is a string constant and the comment block under it
-    carries an apostrophe that the prime test matches. Same trap
-    `verdict_gate.statements` carries, one file over.
+    Keep definitions that occur in `Next` and update state. Strip comments
+    before looking for a prime or UNCHANGED so an apostrophe in a comment
+    cannot turn a constant such as Otp into a transition.
     """
     text = (module or FORMAL / "RSKeySecurityState.tla").read_text(encoding="utf-8")
     plain = "\n".join(line.split("\\*", 1)[0] for line in text.splitlines())

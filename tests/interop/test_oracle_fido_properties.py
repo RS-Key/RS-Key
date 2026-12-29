@@ -9,7 +9,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
 import oracle
-from oracle_lib import codec, fido
+from oracle_lib import codec, fido, fido_properties
 from oracle_lib.runner import Options, Session
 from oracle_lib.trace import Reply, Trace
 from test_oracle_extensions import ExtensionPeer
@@ -20,6 +20,7 @@ class PropertyPeer(ExtensionPeer):
         super().__init__(defect)
         self.hmac_seed, self.credential_counts = b"initial", {}
         self.corrupted = set()
+        self.shared = False
 
     def hmac_value(self, fields, registration=False):
         from cryptography.hazmat.primitives import hashes
@@ -94,7 +95,7 @@ class PropertyPeer(ExtensionPeer):
         if not status:
             identifier = value[1]["id"]
             record = self.records[identifier]
-            count = self.counter if self.defect == "global-counter" else self.credential_counts[identifier] if record["resident"] else 0
+            count = self.counter if self.defect == "global-counter" or self.shared and not record["resident"] else self.credential_counts[identifier] if record["resident"] else 0
             self.credential_counts[identifier] += 1
             value[2] = value[2][:33] + count.to_bytes(4, "big") + value[2][37:]
             value[3] = record["key"].sign(value[2] + fields[2], ec.ECDSA(fido.HASH_ALGORITHMS[record["alg"]]()))
@@ -130,6 +131,21 @@ def test_property_matrix_uses_real_requests_and_signed_witnesses(tmp_path, defec
         assert not failed, failed
         assert all(row["verdict"] == "pass" for row in trace.cases), trace.cases
     assert not any(record["resident"] for record in peer.records.values())
+
+
+@pytest.mark.parametrize("declared", [False, True])
+@pytest.mark.parametrize("shared", [False, True])
+def test_non_resident_counter_follows_the_declared_feature(tmp_path, declared, shared):
+    trace = Trace(tmp_path / "shared-counter", {})
+    peer = PropertyPeer()
+    peer.shared = shared
+    features = ("non-resident-keys-global-counter",) if declared else ()
+    session = Session(trace, hid=peer, profile="rsk", options=Options(exercise=True, touch=True, pin="fixture-PIN", features=features))
+    fido_properties.counters(session)
+    trace.finish()
+    verdicts = {row["scenario_id"]: row["verdict"] for row in trace.cases}
+    assert verdicts == {"fido.counters.rk-False.operations": "pass" if declared == shared else "fail",
+                        "fido.counters.rk-True.operations": "pass"}
 
 
 class ReconnectedPeer(PropertyPeer):

@@ -144,7 +144,7 @@ with an emulator that has the boot ROM. To embed your own images in the
 executable, set these absolute paths before building `rsk-emu`.
 Rebuild when you change a file or path.
 
-| Variable | File | Field in `rsk-emu doctor` |
+| Variable | File | Field in `rsk-emu doctor --json` |
 | --- | --- | --- |
 | `RSK_EMU_ROM` | RP2350 boot ROM shared by both boards | `bootrom` |
 | `RSK_EMU_ELF` | Combined button firmware | `picoem` |
@@ -158,7 +158,7 @@ Use its `rev` for the second command if it differs from this example.
 
 ```sh
 git clone --no-checkout https://github.com/RS-Key/picoem.git target/picoem
-git -C target/picoem checkout --detach 90c04abc47e711d646774cc2ec1f08a881be026a
+git -C target/picoem checkout --detach 1db4e0388d00da6970b903e8f53cf9bc141d7936
 ```
 
 Compare the calculated SHA-256 with the value in the sibling
@@ -348,7 +348,7 @@ The remaining commands work in either shell. Check the build first.
 
 ```sh
 rsk-emu --version
-rsk-emu doctor
+rsk-emu doctor --json
 ```
 
 In the JSON, expect `native` to be true. `picoem` and `display_image`
@@ -361,7 +361,7 @@ repeat on a machine without the build tree or its Cargo cache.
 ```sh
 rsk-emu doctor --backend native --export-only
 rsk-emu start --backend native --export-only --name probe
-rsk-emu status probe
+rsk-emu status probe --json
 rsk-emu stop probe
 ```
 
@@ -371,7 +371,7 @@ embedded button firmware.
 ```sh
 rsk-emu doctor --backend picoem --export-only
 rsk-emu start --backend picoem --export-only --name probe
-rsk-emu status probe
+rsk-emu status probe --json
 rsk-emu stop probe
 ```
 

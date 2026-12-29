@@ -69,7 +69,7 @@ the input returns.
 | Task | Python | asyncio | TypeScript |
 | --- | --- | --- | --- |
 | [Reconnect](../connections.md) | `disconnect` then `connect` | Await each operation | `disconnect` then `connect` |
-| Restart the worker | `key.power_cycle()` | `await key.power_cycle()` | `await key.powerCycle()` |
+| Restart the key | `key.power_cycle()` | `await key.power_cycle()` | `await key.powerCycle()` |
 | [Act on a marker](operations.md#trace-a-disconnect) | `with after(key, "step", "disconnect"):` | `async with after(key, "step", "disconnect"):` | `await after(key, "step", "disconnect", trigger)` |
 | [Measure reconnects](../recordings.md) | `cycle`, `cancel_cycle` | Await each operation | `cycle`, `cancelCycle` |
 | [Read a safe screen](operations.md#button-levels-and-panel-pixels) | `frame(safe=True)`, `compare_screen` | Await both | `frame(true)`, `compareScreen` |
