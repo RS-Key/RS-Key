@@ -126,6 +126,14 @@ impl Arbiter {
         }
     }
 
+    /// Refines `RSKeySecurityState!NoCrossTransportTouchConsumption` — SEC-FIDO-002.
+    pub fn cancel_ccid_wait(&self) {
+        // A transport reset can revoke a running command before its first prompt.
+        if self.wait_scope.load(Ordering::Acquire) == SCOPE_CCID {
+            self.cancel_requested.store(true, Ordering::Release);
+        }
+    }
+
     /// End an OTP touch wait because the host moved on: it sent the dummy write
     /// that aborts (`0x8f`), or a new frame — a YubiKey lets either supersede
     /// the wait, and without that every later command reads "would block" until

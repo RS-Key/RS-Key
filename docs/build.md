@@ -80,7 +80,12 @@ Use a separate output directory for each concurrent build or experiment.
 
 ## Cargo features
 
-Physical presence is enabled by default. The features below are opt-in.
+Physical presence is enabled by default. [Async APDU v1](async-apdu.md)
+and FIDO polling are available over CCID without a build flag. The
+client chooses whether to ask for progress. A build with `display`
+can also offer [account selection](guides/fido2.md) on the key.
+
+The features below are opt-in.
 Several features are available as [Nix presets](#nix-build-hermetic-no-dev-shell).
 
 | Feature | Effect |

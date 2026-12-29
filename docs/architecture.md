@@ -97,6 +97,22 @@ gateway separately checks endpoint allocation and the current bus epoch
 before it arms a physical transfer. S observes EP0 setup packets before
 the NS USB stack handles them.
 
+### Card progress
+
+The host can opt into [Async APDU v1](async-apdu.md) on any selected
+applet. FIDO also has its own [polling protocol](protocol.md#53-ctap-over-ccid).
+Both use `rsk_device::async_apdu::Channel`. The Secure worker keeps
+the applet's ticket while a separate, short-lived ticket returns
+the receipt or a poll response. It copies a complete APDU to the
+ordinary dispatcher once. Applet authorization, command chaining and
+persistent writes still happen there.
+
+Only the current prompt can accept a v1 cancellation. A reply already
+prepared for the host keeps its original expiry, including while the host
+reads it in fragments. Losing the client can discard a reply after the
+applet has committed a change. The Native emulator uses the same channel
+with a mutex around handoff. On Picoem the firmware owns both tickets.
+
 ### USB reset and authorization
 
 The Secure USB controller path observes reset, suspend and loss of

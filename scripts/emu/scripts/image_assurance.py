@@ -12,6 +12,7 @@ import argparse
 import contextlib
 import hashlib
 import hmac
+import importlib
 import json
 import os
 from pathlib import Path
@@ -615,6 +616,10 @@ def main():
                 image.measured("oath_calculate", lambda: calculate(image), report)
                 residue(image)
                 report["residue"] = "known OATH key and HMAC pads absent; SRAM planted leak found and cleared"
+            with device(args.emulator, args.image, args.work / "async.flash", args.work, "async") as image:
+                importlib.import_module("44_async_apdu").check(image.card, image=True)
+                importlib.import_module("71_oath").async_hotp(image.card)
+                report["async_apdu"] = "v1 on eight applets, response ownership, stale handles and one HOTP step"
             if args.import_image:
                 import_stage_halts(args, args.work, report)
         if args.only in ("all", "stack"):

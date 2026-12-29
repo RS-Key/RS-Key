@@ -166,6 +166,14 @@ See [RS-Key Emulator](emulator/overview.md) for desktop and OS tests,
 image inspection, [USB export](emulator/external-usb.md) for external
 hosts and [firmware builds](emulator/firmware-tests.md) for attestation.
 
+For [Async APDU](async-apdu.md), the socket suite compares blocking
+and wrapped reads on all eight applets. An older Native adapter may
+support only blocking reads on all eight. A mix is a failure. The
+combined image must support v1, reject stale operations and advance
+the test HOTP counter exactly once. Run the
+[standalone test](emulator/protocol-tests.md#check-apdu-progress)
+to require v1 on either backend.
+
 ### picoem model tests
 
 The [picoem fork](https://github.com/RS-Key/picoem) supplies the RP2350

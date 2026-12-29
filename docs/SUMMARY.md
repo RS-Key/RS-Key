@@ -130,6 +130,7 @@
 
 - [Architecture](architecture.md)
 - [Host protocol](protocol.md)
+    - [Async APDU v1](async-apdu.md)
 - [Testing](testing.md)
 - [Reproducing the evidence](reproducing.md)
 - [Versions](versioning.md)

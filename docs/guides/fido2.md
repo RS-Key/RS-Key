@@ -161,6 +161,20 @@ U2F accepts only ES256/P-256 credentials. A credential created for another
 CTAP2 algorithm cannot be used as a U2F key handle; use CTAP2 for that credential.
 Existing U2F handles and compatible P-256 credentials retain their format.
 
+## Waiting for a smart card operation
+
+If your PC/SC application supports CTAP polling, it can tell you when
+the key needs a touch. You can cancel from the application. Older clients
+keep waiting in the same call until you respond or the key times out.
+
+If an application loses the connection during registration, check the
+site's passkey list before starting over. A cancellation can arrive after
+the key has saved the credential. A permission request that returns
+`OPERATION_DENIED` may have timed out or been declined.
+
+The [PC/SC command reference](../protocol.md) describes polling and
+[Async APDU v1](../async-apdu.md) for client developers.
+
 ## Signature counters
 
 A site can compare the signed `signCount` with its previous value to help

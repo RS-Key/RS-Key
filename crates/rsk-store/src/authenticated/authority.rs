@@ -38,6 +38,8 @@ impl Bound {
         self
     }
 
+    // Keep each read-cache check visible in the shipped image's ct-gate inline chains.
+    #[inline(always)]
     pub(super) fn same_context(self, other: Self) -> bool {
         self.snapshot == other.snapshot && ct_eq(&self.tag, &other.tag)
     }

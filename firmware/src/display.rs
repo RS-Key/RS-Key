@@ -249,6 +249,14 @@ impl rsk_display::Hooks for DisplayHooks {
             .enabled
     }
 
+    fn prompt_kind(&mut self, kind: rsk_device::async_apdu::Prompt) {
+        crate::worker::ccid_prompt(kind);
+    }
+
+    fn prompt_outcome(&mut self, outcome: rsk_device::async_apdu::Outcome) {
+        crate::worker::ccid_outcome(outcome);
+    }
+
     fn set_up_pending(&mut self, pending: bool) {
         crate::presence::set_up_pending(pending);
     }

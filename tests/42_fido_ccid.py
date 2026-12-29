@@ -29,6 +29,7 @@ must carry the `ccid-rs-key` overlay) for this to find a reader.
 """
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ctaphid import CTAPHID_INIT, decode, find, read, send_cbor, write  # noqa: E402
@@ -63,6 +64,42 @@ def ctap2(conn, payload):
     """NFCCTAP_MSG: one CTAP2 command in the data field, Le appended."""
     apdu = [0x80, 0x10, 0x00, 0x00, len(payload)] + list(payload) + [0x00]
     return chain(conn, apdu)
+
+
+def polling(conn, expected):
+    ok = (0x90, 0)
+    poll = [0x80, 0x11, 0, 0, 0]
+    for request in (poll, [0x80, 0x11, 0x11, 0, 0]):
+        if chain(conn, request) != (b"\x2f", ok):
+            fail("an idle poll or cancel did not return USER_ACTION_TIMEOUT")
+
+    message = [0x80, 0x10, 0x80, 0, len(GET_KEY_AGREEMENT), *GET_KEY_AGREEMENT, 0]
+    for first, last in ((None, message), ([0x90, 0x10, 0x80, 0, 1, CTAP_CLIENT_PIN],
+                                         [0x80, 0x10, 0x80, 0, 5, *GET_KEY_AGREEMENT[1:], 0])):
+        if first and chain(conn, first) != (b"", ok):
+            fail("CTAP input chain was not acknowledged")
+        body, sw = chain(conn, last)
+        deadline = time.monotonic() + 5
+        while sw == (0x91, 0):
+            if body != b"\x01" or time.monotonic() >= deadline:
+                fail("getKeyAgreement must finish without a prompt")
+            time.sleep(0.05)
+            body, sw = chain(conn, poll)
+        if sw != ok or body != expected:
+            fail("opt-in polling changed the result of getKeyAgreement")
+        if chain(conn, poll) != (b"\x2f", ok):
+            fail("an already consumed result was still available")
+
+    if chain(conn, [0x80, 0x12, 1, 0]) != (b"", ok):
+        fail("END failed")
+    if chain(conn, message) != (b"", (0x69, 0x86)):
+        fail("END still permitted the polling profile")
+    prefix = FIDO_AID[:-1]
+    if chain(conn, [0, 0xA4, 4, 0, len(prefix), *prefix, 0]) != (b"U2F_V2", ok):
+        fail("selecting the FIDO prefix after END failed")
+    if chain(conn, U2F_VERSION) != (b"U2F_V2", ok):
+        fail("the selection did not restore U2F")
+    print("6. opt-in CTAP, input chain, idle status, END and prefix selection")
 
 
 def main():
@@ -120,6 +157,7 @@ def main():
             fail("the transports returned different key agreements — the session "
                  "state is forked, which also forks the per-boot PIN retry budget")
         print("5. one clientPIN key agreement for both transports: state is shared")
+        polling(conn, over_ccid)
     finally:
         dev.close()
         conn.disconnect()

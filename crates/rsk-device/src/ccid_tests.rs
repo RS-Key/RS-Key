@@ -72,6 +72,36 @@ fn every_applet_is_selectable_on_a_fresh_device() {
 }
 
 #[test]
+fn async_target_tracks_selection_end_and_the_live_capability_mask() {
+    use crate::async_apdu::Target;
+    let env = Env::new();
+    let mut ccid = env.ccid();
+    assert_eq!(ccid.async_target(), Target::None);
+    ccid.handle_apdu(&select(rsk_oath::OATH_AID), 0);
+    assert_eq!(ccid.async_target(), Target::Oath);
+    let blob = dev_conf(rsk_devconf::CAP_FIDO2);
+    rsk_devconf::persist_touched(&serial(), &mut env.fs.borrow_mut(), &blob[1..]).unwrap();
+    ccid.refresh_enabled();
+    assert_eq!(ccid.async_target(), Target::None);
+    let aid = select(rsk_fido::consts::FIDO_AID);
+    ccid.handle_apdu(&aid, 0);
+    let target = |chain_open| Target::Fido {
+        ctap: true,
+        u2f: false,
+        chain_open,
+    };
+    assert_eq!(ccid.async_target(), target(false));
+    assert_eq!(ccid.handle_apdu(&[0x90, 0x10, 0, 0, 1, 4], 0), &[0x90, 0]);
+    assert_eq!(ccid.async_target(), target(true));
+    ccid.handle_apdu(&aid, 0);
+    assert_eq!(ccid.async_target(), target(false));
+    assert_eq!(ccid.handle_apdu(&[0x80, 0x12, 1, 0], 0), &[0x90, 0]);
+    assert_eq!(ccid.async_target(), Target::None);
+    ccid.handle_apdu(&aid, 0);
+    assert_eq!(ccid.async_target(), target(false));
+}
+
+#[test]
 fn a_disabled_application_is_invisible_not_just_unreported() {
     // `ykman config usb --disable X` must really remove X from the card, not only
     // from the DeviceInfo report: SELECT answers FILE_NOT_FOUND, exactly as if the

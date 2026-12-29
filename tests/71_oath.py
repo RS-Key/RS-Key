@@ -124,6 +124,33 @@ class Oath:
         return body[1:]
 
 
+def async_hotp(card):
+    """Check a lost acknowledgement on a fresh no-touch emulator store."""
+    from async_apdu import ACCEPTED, OK, STALE, finish, poll, prepare, supported
+    from emu import CCID_XFR_BLOCK
+
+    def tx(raw):
+        return bytes(card._exchange(CCID_XFR_BLOCK, raw))
+
+    oath = Oath(card)
+    oath.select()
+    name = b"hotp-once"
+    oath.put(name, TYPE_HOTP | ALG_SHA1, 6, SECRET_SHA1, touch=True)
+    data = tlv(TAG_NAME, name) + tlv(TAG_CHALLENGE, T1)
+    raw = bytes([0, INS_CALCULATE, 0, 1, len(data)]) + data
+    assert supported(tx, raw[:4])
+    handle, request = prepare(tx, raw)
+    assert tx(request) == ACCEPTED
+    assert tx(request) == STALE
+    first = tlv(TAG_T_RESPONSE, bytes([6]) + struct.pack(">I", 755224))
+    assert finish(tx, handle) == (0x10, first + OK)
+    assert poll(tx, handle, cancel=True) == STALE
+    assert tx(request) == STALE
+    card.reconnect()
+    oath.select()
+    assert oath.calculate(name, T1) == 287082, "HOTP did not advance exactly once"
+
+
 def main():
     target = find_reader()
     if not target:

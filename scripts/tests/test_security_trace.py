@@ -101,7 +101,7 @@ def test_the_recorded_trace_is_exactly_what_the_ratchets_claim(tmp_path):
     assert len(report["reached"]) == security_trace.ratchet(security_trace.ACTIONS_RATCHET)
     assert report["gates"] == security_trace.ratchet(security_trace.GATES_RATCHET)
     assert report["ambiguous"] == security_trace.ratchet(security_trace.AMBIGUOUS_RATCHET)
-    assert "CmNext" in report["unreached"]
+    assert {"CmNext", "CcidCancelWait"} <= set(report["unreached"])
 
 
 @pytest.mark.parametrize(
@@ -678,7 +678,7 @@ MODULE = """\
 ---- MODULE Probe ----
 Otp     == "otp"           \\* SCOPE_OTP, and the comment under it carries an
 \\* apostrophe: without the comment cut the prime test matches THAT and a string
-\\* constant reads as an action. Measured on the real module -- 54 instead of 53.
+\\* constant reads as an action.
 Transports == {Otp, "hid"}
 Idle    == UNCHANGED <<state>>
 PressDown == /\\ state' = "down"

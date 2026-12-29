@@ -999,7 +999,7 @@ def run_one(root: pathlib.Path, bug: str, entry: dict, host: str) -> tuple[str, 
         # over. (A comutant patch that collides with a staged edit to the same
         # lines is the author's to notice; the anchor check below still fires.)
         diff = subprocess.run(
-            ["git", "diff", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+            ["git", "diff", "--binary", "HEAD"], cwd=root, capture_output=True, text=True, check=True
         ).stdout
         if diff.strip():
             subprocess.run(

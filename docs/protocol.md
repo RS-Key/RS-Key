@@ -80,6 +80,21 @@ challenges it had in fact completed.
 
 ### 1.1 CCID APDU framing
 
+For progress and cancellation on a selected applet, see
+[Async APDU v1](async-apdu.md). Probe support before sending a command.
+The outer status describes the transport. Check the original applet's
+status inside the completed result before treating it as successful.
+
+| Request | Purpose |
+| --- | --- |
+| `00 C0 00 00 Le` | Read the next ISO response fragment after `61xx` |
+| `00 A5 00 00` | Read the next OATH page after `61xx` |
+| `80 11 00 00 00` | Poll FIDO after `91 00` (§5.3) |
+| `A0 7B 01 03 Lc ID offset Le` | Poll v1 after EXECUTE or read the next result fragment |
+
+Use v1 CONTINUE to wrap a follow-up command after an inner `61xx`.
+POLL only reads the result of the current command.
+
 CCID ABORT has two phases (CCID 1.1 §4.1). Send an EP0 class request with
 `bmRequestType=21`, `bRequest=01`, `wValue=bSlot | bSeq<<8`
 at the CCID interface, followed by `PC_to_RDR_Abort` (`72`) with the matching
@@ -208,6 +223,11 @@ challenge at all. `VALIDATE` (`0xA3`) then refuses a proof that does not match
 with `6A80` as well; `6984` from it means something else entirely — no access
 code is installed to match against.
 
+**HOTP and interrupted reads.** If the credential requires a touch,
+CALCULATE waits for it before advancing the moving factor. The key
+commits the next counter before returning the code. Losing the reply or
+cancelling after this write can cost a code. Do not retry automatically.
+
 **OATH only-increasing property.** A TOTP credential with PROPERTIES bit 0
 computes only for a challenge strictly
 greater than the highest one it has served, comparing the raw challenge bytes
@@ -298,6 +318,11 @@ the device only has to handle `0x69`. The validated trigger is **GnuPG's interna
 CCID** driver (keys solely off `bPINSupport`); PC/SC + libccid and macOS
 CryptoTokenKit also expose pinpad from the descriptor, but their `FEATURE_VERIFY_PIN_DIRECT`
 coverage varies, so treat the GnuPG-internal path as the reliable one.
+
+Use the driver's VERIFY operation for on-device PIN entry. Async APDU
+covers only `XfrBlock`. A competing Secure request while the slot is
+reserved returns a failed DataBlock with `CMD_SLOT_BUSY` (`E0`) before
+the PIN prompt opens. Finish the current operation first.
 
 The host must use pinpad mode to keep the PIN off the wire. A normal
 `XfrBlock` VERIFY (`00 20 P1 P2 Lc <PIN>`) still carries a plaintext PIN.
@@ -870,7 +895,9 @@ interface, so this is reachable over plain USB.
 | Select | `00 A4 04 00 08 A0000006472F0001 00` | `9000` with body `U2F_V2`, or `FIDO_2_0` while alwaysUv has U2F off (below) |
 | CTAP2 | `80 10 00 00 Lc <cmd ‖ CBOR> 00` | `9000` (or `61xx`, below) with `<status ‖ CBOR>` |
 | U2F | `00 01/02/03 …` | the CTAP1 answer; `6E00` under class `80`; `6986` while alwaysUv has U2F off |
-| Poll, cancel | `80 11 00 00`, `80 11 11 00` | `9000` with body `2F`, whatever the P1-P2. Use CCID ABORT to cancel in-flight work |
+| CTAP2 with polling | `80 10 80 00 Lc <cmd ‖ CBOR> 00` | Final result or `01 91 00` |
+| Poll | `80 11 00 00 00` | Processing `01 91 00`, user action `02 91 00`, final CTAP result, or idle `2F 90 00` |
+| Cancel | `80 11 11 00 00` | Active `2D 90 00`, idle `2F 90 00` |
 | Control | `80 12 01 00` | `9000`, then `6986` to every command until the next Select; any other P1-P2 `6A86` |
 
 The three CTAP2 instructions (`10`, `11`, `12`) are taken under class `00` as
@@ -897,12 +924,25 @@ not follow `61xx` sees nothing useful. An extended-length APDU with no `Le`, or
 `Le` 0000, gets up to 3060 bytes in one exchange, and a longer response chains
 from there.
 
-**No `91 00` keep-alive is ever returned.** A touch wait blocks inside the
-exchange while the CCID transport streams T=1 time extensions, exactly as an OATH
-touch-flagged CALCULATE and an OpenPGP UIF signature already do, so the
-`NFCCTAP_GETRESPONSE` poll loop never runs. The poll and cancel APDUs both
-return `2F 90 00`. To abort the in-flight CCID exchange, use the two-phase
-CCID ABORT (§1.1).
+**Progress is opt-in.** With P1 zero the client stays in SCardTransmit
+through the touch wait. CCID sends T=1 time extensions. Use the two-phase
+CCID ABORT (§1.1) to abort that exchange.
+
+For [CTAP 2.3 §11.3.7.2](https://fidoalliance.org/specs/fido-v2.3-ps-20260226/fido-client-to-authenticator-protocol-v2.3-ps-20260226.html)
+polling, hold a PC/SC transaction. Send the message with class `80`,
+P1 `80`, P2 zero. Use class `90` on intermediate chain segments and
+keep the remaining header bytes unchanged. An unchained GetInfo returns
+directly. After each `91 00`, send NFCCTAP_GETRESPONSE within 100 ms.
+The operation expires after 500 ms without a poll. A cancellation discards
+the pending result. It cannot reverse a write that already took effect.
+Poll with room for the original message's response. If the result
+exceeds the poll's Le, `67 00` leaves it available until the original
+deadline. Retry only the poll with a larger Le. After a final `61xx`,
+use ISO GET RESPONSE (`00 C0`) as usual. Set all reserved bits to zero.
+
+The [Async APDU v1](async-apdu.md) wrapper also supports CTAP2 with
+P1 and P2 zero. Never nest the two polling protocols. The FIDO profile
+uses the active transaction for ownership and accepts no v1 identifier.
 
 **The transport is smaller than CTAPHID.** A command chain reassembles 3072 bytes
 and a response is built in as many, so that is the ceiling on a command *and* on a
@@ -1828,6 +1868,13 @@ and `rescrub_refused` to false.
 ---
 
 ## 11. Integration notes for PicoForge
+
+Existing applications can keep using blocking APDUs. An integration
+that needs progress can probe [Async APDU v1](async-apdu.md) after
+SELECT. Keep the transaction open through the last fragment. After a
+lost EXECUTE response, check the device state before any new attempt,
+including over HID. Firmware support alone says nothing about whether
+an application implements this protocol.
 
 PicoForge can reuse its PHY TLV codec (§7.1) with the RS-Key Rescue AID
 `A0 58 3F C1 9B 7E 4F 21` and CLA `80`. Send only the tags to update.

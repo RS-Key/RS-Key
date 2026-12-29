@@ -5,6 +5,7 @@
 
 use super::gates::PinScope;
 use super::*;
+use rsk_device::async_apdu::Outcome as Completion;
 
 mod accounts;
 
@@ -29,6 +30,17 @@ enum Outcome {
     Cancelled,
 }
 
+impl Outcome {
+    fn completion(&self) -> Completion {
+        match self {
+            Self::Confirmed => Completion::Completed,
+            Self::Declined => Completion::Declined,
+            Self::Timeout => Completion::TimedOut,
+            Self::Cancelled => Completion::Cancelled,
+        }
+    }
+}
+
 impl<'a, P, T, H> Ui<'a, P, T, H>
 where
     P: rsk_ui::scene::FrameTarget,
@@ -40,6 +52,8 @@ where
     fn ceremony_begin(&mut self) -> u8 {
         let saved = self.hooks.led_status();
         self.hooks.set_led_status(rsk_led::STATUS_TOUCH);
+        self.hooks
+            .prompt_kind(rsk_device::async_apdu::Prompt::Confirmation);
         self.hooks.set_up_pending(true);
         saved
     }
@@ -48,8 +62,9 @@ where
     /// screen back (so a hand-off to a following modal — pad, approve hold —
     /// doesn't flash idle), note activity so a long ceremony doesn't immediately
     /// sleep, and restore the LED.
-    fn ceremony_end(&mut self, saved_led: u8) {
+    fn ceremony_end(&mut self, saved_led: u8, outcome: Completion) {
         self.hooks.set_up_pending(false);
+        self.hooks.prompt_outcome(outcome);
         self.hooks.set_cancel_requested(false);
         AMBIENT_QUIET_UNTIL_MS.store(
             (Instant::now().as_millis() as u32).wrapping_add(AMBIENT_QUIET_MS),
@@ -178,7 +193,9 @@ where
             }
         };
 
-        self.ui.borrow_mut().ceremony_end(saved);
+        self.ui
+            .borrow_mut()
+            .ceremony_end(saved, outcome.completion());
         outcome
     }
 
@@ -227,7 +244,9 @@ where
                 block_for(Duration::from_millis(TOUCH_POLL_MS));
             }
         };
-        self.ui.borrow_mut().ceremony_end(saved);
+        self.ui
+            .borrow_mut()
+            .ceremony_end(saved, outcome.completion());
         outcome
     }
 

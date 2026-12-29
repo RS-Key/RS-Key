@@ -198,15 +198,22 @@ stopping the key, so the final unplug falls outside the measurement.
 
 ### Read the timing samples
 
-Open `index.html` in the new run directory. Choose `cycle-ready` in
-**All events**, then click **Next**. The second row occurred 1440 ms
-into the recording. Its `elapsed_ms` was 243. Those fields measure
-different intervals.
+Open `index.html` in the new run directory. Set **Event type** to
+`cycle-ready`, click **Next** and expand **Recorded fields**. Read
+`ms` for the time since recording started and `elapsed_ms` for the
+duration of this reconnect. In the macOS example above, the second
+reconnect finished at 1440 ms and took 243 ms.
 
 <details>
-<summary>Attachment 3 in the report</summary>
+<summary>Attachment 3 in a separate Linux run</summary>
 
-[![The second cycle-ready row shows attachment 3 and elapsed_ms 243. The summary counts three connects and two reconnects.](../images/emulator/report.png)](../images/emulator/report.png)
+Here the second reconnect took 566 ms and finished at 2147 ms.
+The first connection counts as attachment 1.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/report-dark.png">
+  <img src="../images/emulator/report.png" width="1320" loading="lazy" alt="The second cycle-ready event shows attachment 3, elapsed_ms 566 and ms 2147. The summary shows three connections and two completed cycles.">
+</picture>
 
 </details>
 
@@ -247,6 +254,12 @@ links/
 | `index.html` | Open the self-contained viewer offline. Filter by event type, cycle or request ID. **Previous**, **Next** and the slider move through the filtered rows. **Before** and **After** show the observed state around the selection |
 | `trace.zip` | Contains the same JSON and HTML plus `manifest.json`. Use **Open recording** in the desktop to inspect a directory, JSON file or ZIP read-only |
 
+In **Search**, enter an operation or use `#` followed by a sequence
+number to find the event and related requests. Use **First failure**
+when available. **Clear filters** returns to the full list and keeps
+the selected event. Open **Event counts and timing** to check how
+many samples contributed to each measurement.
+
 Wait until recording finishes before copying the files. A recording
 can have a directory and an initial report while still active. The
 `stopped` row marks the end of the recording even when the owner stays
@@ -259,8 +272,9 @@ alive.
   Inspect the owner and [recover after an interruption](recovery.md).
 - Read `omitted`. A recording holds up to **4096 rows** including the
   terminal row. The viewer warns when events are missing. In the example
-  below, 4100 markers produced 4093 retained markers and a gap of seven.
-  `follow` refuses a truncated history.
+  below, the recording retained 4091 of 4100 markers. Ten events in total
+  are missing. The viewer shows **Unavailable**
+  when it cannot reconstruct a state. `follow` refuses a truncated history.
 - Check `stats.open_requests` and `unmatched_ends` before using presence
   timings. An unanswered request and an answer whose start predates the
   capture both lack a complete duration.
@@ -271,7 +285,10 @@ alive.
 <details>
 <summary>The omitted events warning</summary>
 
-[![The viewer warns that seven events were omitted. The final stopped row reports gap 7 with no before or after state.](../images/emulator/history-cut.png)](../images/emulator/history-cut.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/history-cut-dark.png">
+  <img src="../images/emulator/history-cut.png" width="1320" loading="lazy" alt="Ten events were omitted. The final stopped row has no observed state before or after the gap.">
+</picture>
 
 </details>
 

@@ -28,7 +28,13 @@ impl<P: rsk_ui::scene::FrameTarget, T: TouchPad, H: Hooks> AccountPicker
         note_activity();
         ui.shown = None;
         let choice = ui.pick_account(&Label::clamp_domain(rp_id.as_bytes()), count, accounts);
-        ui.ceremony_end(saved);
+        let result = match choice {
+            AccountChoice::Selected(_) | AccountChoice::Unavailable => Completion::Completed,
+            AccountChoice::Cancelled => Completion::Cancelled,
+            AccountChoice::Timeout => Completion::TimedOut,
+            AccountChoice::Declined => Completion::Declined,
+        };
+        ui.ceremony_end(saved, result);
         choice
     }
 }

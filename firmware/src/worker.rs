@@ -5,6 +5,12 @@
 //! the gateway; the transport session serializes dispatch, completion and reset.
 //! Applets and flash stay here while higher-priority USB interrupts keep flowing.
 
+mod ccid;
+#[cfg(feature = "display")]
+pub(crate) use ccid::prompt as ccid_prompt;
+#[cfg(any(feature = "display", not(feature = "no-touch")))]
+pub(crate) use ccid::{expire as expire_ccid, outcome as ccid_outcome};
+
 use core::cell::RefCell;
 
 use embassy_futures::select::{Either3, select3};
@@ -62,6 +68,7 @@ struct Exchange {
     /// Worker → transport: CCID `bStatus`/`bError` for the reply (`Secure` only).
     sec_status: u8,
     sec_error: u8,
+    prepare: bool,
     req_len: usize,
     req: [u8; REQ_CAP],
     resp_len: usize,
@@ -77,6 +84,7 @@ static EXCHANGE: Mutex<Cs, Exchange> = Mutex::new(Exchange {
     vendor_ok: false,
     sec_status: 0,
     sec_error: 0,
+    prepare: false,
     req_len: 0,
     req: [0; REQ_CAP],
     resp_len: 0,
@@ -197,7 +205,7 @@ fn complete_portal_work(job: rsk_device::transport_session::Job) {
     use rsk_device::transport_session::Job;
     match job {
         Job::Dispatch(ticket) => {
-            if session(|state| state.finish(ticket)) {
+            if session(|state| ccid::finish(state, ticket)) {
                 DONE.signal(());
             }
         }
@@ -210,7 +218,11 @@ fn complete_portal_work(job: rsk_device::transport_session::Job) {
 }
 
 pub fn revoke_transport() {
-    SESSION.lock(|state| state.borrow_mut().reset());
+    SESSION.lock(|state| {
+        let mut jobs = state.borrow_mut();
+        ccid::revoke(&mut jobs);
+        jobs.reset();
+    });
     REQ.signal(());
 }
 
@@ -247,23 +259,13 @@ pub unsafe extern "C" fn rsk_tz_submit_impl(
     if !crate::trustzone::usb::admitted() {
         return abi::PENDING;
     }
-    let Ok(mut ex) = EXCHANGE.try_lock() else {
-        return abi::PENDING;
-    };
-    let Some(ticket) = session(|state| state.submit()) else {
-        return abi::PENDING;
-    };
-    ex.kind = kind;
-    ex.cid = cid;
-    ex.vcmd = u8::try_from(tag >> 8).unwrap_or(0);
-    ex.req_len = length;
-    if length != 0 {
+    let request = if length == 0 {
+        &[]
+    } else {
         // SAFETY: the CMSE entry wrapper validated this complete NS-readable span.
-        let request = unsafe { core::slice::from_raw_parts(request, length) };
-        ex.req[..length].copy_from_slice(request);
-    }
-    REQ.signal(());
-    ticket
+        unsafe { core::slice::from_raw_parts(request, length) }
+    };
+    ccid::submit(kind, cid, u8::try_from(tag >> 8).unwrap_or(0), request)
 }
 
 #[unsafe(no_mangle)]
@@ -273,6 +275,14 @@ pub unsafe extern "C" fn rsk_tz_poll_impl(ticket: u32, response: *mut u8, capaci
     }
     crate::trustzone::usb::serialized(|| {
         use rsk_usb::worker_abi as abi;
+        let Ok(capacity) = usize::try_from(capacity) else {
+            return abi::INVALID;
+        };
+        // SAFETY: the CMSE entry wrapper validated this complete NS-writable span.
+        let response = unsafe { core::slice::from_raw_parts_mut(response, capacity) };
+        if let Some(n) = ccid::read(ticket, response) {
+            return n;
+        }
         match session(|state| state.poll(ticket)) {
             rsk_device::transport_session::Poll::Pending => return abi::PENDING,
             rsk_device::transport_session::Poll::Abandoned => return abi::ABANDONED,
@@ -281,14 +291,9 @@ pub unsafe extern "C" fn rsk_tz_poll_impl(ticket: u32, response: *mut u8, capaci
         let Ok(mut ex) = EXCHANGE.try_lock() else {
             return abi::PENDING;
         };
-        let Ok(capacity) = usize::try_from(capacity) else {
-            return abi::INVALID;
-        };
         if capacity < ex.resp_len + abi::REPLY_HEADER {
             return abi::INVALID;
         }
-        // SAFETY: the CMSE entry wrapper validated this complete NS-writable span.
-        let response = unsafe { core::slice::from_raw_parts_mut(response, capacity) };
         response[..abi::REPLY_HEADER].copy_from_slice(&[
             u8::from(ex.vendor_ok),
             ex.sec_status,
@@ -322,7 +327,7 @@ pub extern "C" fn rsk_tz_control_impl(action: u32, ticket: u32) -> u32 {
     }
     match action {
         abi::ABANDON => {
-            session(|state| state.abandon(ticket));
+            ccid::abandon(ticket);
             REQ.signal(());
             0
         }
@@ -396,6 +401,12 @@ impl<'a> Worker<'a> {
             .await
             {
                 Either3::First(_) => {
+                    if ccid::clear_tail() {
+                        self.ccid.reset_chaining();
+                    }
+                    if ccid::reset_due() {
+                        self.ccid.reset_card();
+                    }
                     while let Some(job) = session(|state| state.next_job()) {
                         self.handle_portal_work(job).await;
                         crate::sweep::dead_stack();
@@ -415,6 +426,7 @@ impl<'a> Worker<'a> {
                     }
                 }
                 Either3::Third(_) => {
+                    ccid::expire();
                     self.button_tick();
                     // One queued off-transport (the panel's firmware install, a TRNG fault in its
                     // draws) lands within a poll period, and the worker owns what `reboot` wipes.
@@ -495,7 +507,9 @@ impl<'a> Worker<'a> {
 
             let response_continuation =
                 ex.kind == Kind::Apdu && self.ccid.continues_response(&ex.req[..ex.req_len]);
-            if otp {
+            if ex.prepare {
+                ccid::prepare(&mut ex, self.rng);
+            } else if otp {
                 self.handle_otp_portal(&mut ex);
             } else if ex.kind == Kind::Secure {
                 self.handle_secure_req(&mut ex);
@@ -589,7 +603,10 @@ impl<'a> Worker<'a> {
             self.ctap.scrub_with(crate::sweep::wipe_bytes);
             self.ccid.scrub_with(crate::sweep::wipe_bytes);
 
-            if matches!(ex.kind, Kind::Apdu | Kind::Otp) && !response_continuation {
+            if ex.kind == Kind::Apdu && !ex.prepare {
+                ccid::selection(self.ccid.async_target());
+            }
+            if matches!(ex.kind, Kind::Apdu | Kind::Otp) && !ex.prepare && !response_continuation {
                 // Draining a prepared response cannot change OTP slots. Their public
                 // HID mirror was refreshed after the command that produced the answer.
                 publish_otp_status(self.ccid.otp_status_record());

@@ -80,6 +80,7 @@ CONSTANTS
     BugNoTouchRequired,           \* the presence gate on mc / ga
     BugStateResetAfterWipe,       \* reset.rs::wipe[// load_keydev…ctx.state.reset();] ctx.state.reset() ordering
     BugPanelCancelable,           \* the panel's half of request_cancel's scope test
+    BugUnscopedCcidCancel,        \* crates/rsk-device/src/presence.rs::cancel_ccid_wait[== SCOPE_CCID…cancel_requested.store(true]
     BugUnscopedOtpCancel,         \* crates/rsk-device/src/presence.rs::cancel_otp_wait[== SCOPE_OTP…cancel_requested.store(true]
     BugLocalPinKeepsToken,        \* crates/rsk-display/src/gates.rs::verify_local_pin[is_some_and]
     BugSetPinOverExisting,        \* clientpin.rs::set_pin[EF_PIN…}] setPIN over a live PIN
@@ -384,7 +385,7 @@ PressUp ==
 \* raises it; crates/rsk-device/src/presence.rs[fn request_cancel…}] is the scope check that decides
 \* whether it may end THIS wait. Only the CTAPHID transport can send one.
 \* E45's ruling in one line: request_cancel accepts ONLY while the wait it would
-\* end belongs to CTAPHID, so a host cancel is a no-op against a CCID ceremony,
+\* end belongs to CTAPHID, so CTAPHID_CANCEL cannot end a CCID ceremony,
 \* an OTP one, and an on-panel one -- "an on-panel ceremony is nobody's to
 \* cancel". BugPanelCancelable loosens exactly the panel half of that test, which
 \* is the narrow mistake somebody could make while keeping the CCID half.
@@ -506,6 +507,17 @@ OtpCancelWait ==
     /\ WaitOpen
     /\ OtpCancelGuard
     /\ pres' = [pres EXCEPT !.cancelReq = TRUE, !.cancelBy = Otp]
+    /\ UNCHANGED << pin, gate, store, lock, tok, plat, walk, sys, op, snap,
+                    upSpent, viol, ram >>
+
+\* The CCID worker accepts cancels only for its own transport. The channel
+\* authenticates v1 polls before they reach this flag. Transport revocation
+\* also uses this path and need not carry an operation ID.
+CcidCancelGuard == IF BugUnscopedCcidCancel THEN TRUE ELSE pres.scope = Ccid
+CcidCancelWait ==
+    /\ WaitOpen
+    /\ CcidCancelGuard
+    /\ pres' = [pres EXCEPT !.cancelReq = TRUE, !.cancelBy = Ccid]
     /\ UNCHANGED << pin, gate, store, lock, tok, plat, walk, sys, op, snap,
                     upSpent, viol, ram >>
 
@@ -1578,7 +1590,7 @@ WalkExpires ==
 
 Next ==
     \/ PressDown \/ PressUp \/ HostCancel \/ HostCancelLatched
-    \/ WalkExpires \/ OtpCancelWait \/ LocalCeremonyEnds
+    \/ WalkExpires \/ OtpCancelWait \/ CcidCancelWait \/ LocalCeremonyEnds
     \/ \E o \in {Otp, Panel} : LocalCeremonyStart(o)
     \/ LocalPinWrong \/ LocalPinOk
     \/ TouchConfirm \/ TouchCancel \/ TouchTimeout
@@ -1663,8 +1675,9 @@ OpAdvances ==
 \* every ceremony terminate, and it is the one the firmware most clearly owes.
 \*
 \* NOT fair, deliberately: PressDown, PressUp, HostCancel, HostCancelLatched,
-\* PowerCut, WarmReset, Tick and every *Start. Assuming a user eventually
-\* touches, a host eventually sends, or a device is eventually replugged would
+\* OtpCancelWait, CcidCancelWait, PowerCut, WarmReset, Tick and every *Start.
+\* Assuming a user eventually touches, a host eventually sends,
+\* or a device is eventually replugged would
 \* prove liveness the device does not have.
 \* Its OWN conjunct, not a disjunct of OpAdvances, and the difference is a
 \* counterexample rather than a preference. WF over a disjunction only promises
