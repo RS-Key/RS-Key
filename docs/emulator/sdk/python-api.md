@@ -264,7 +264,7 @@ restore() -> Status
 | Call | Effect |
 | --- | --- |
 | `key.disconnect()` then `key.connect()` | Detach and import again. [Reopen the client's handles](state.md#reopen-after-a-disconnect) on the new attachment |
-| `key.power_cycle()` | Restart the worker and refresh USB. Persistent state survives |
+| `key.power_cycle()` | Restart the key and refresh USB. A running Picoem key on USB/IP boots its current virtual flash |
 | `key.reset()` or `key.host_reset()` | Send `reset` or `host-reset`. Check advertised actions first. The current local owner can reject both |
 | `key.cycle(2, interval_ms=500, timeout=60)` | Two reconnects, 500 ms apart, one 60 s budget. Returns fresh status. Count 1–1000, interval 0–60000 ms, budget 1–86400 s |
 | `key.cancel_cycle()` | Ask to stop a running series from a second client. The first call can raise `cancelled`. Check progress before another batch |

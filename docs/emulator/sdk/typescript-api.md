@@ -610,7 +610,7 @@ restore(signal?: AbortSignal): Promise<Status>;
 | Call | What changes |
 | --- | --- |
 | `disconnect()` then `connect()` | Reimports a local device. Reopen handles after the attachment changes |
-| `powerCycle()` | Restarts the worker and refreshes USB. Device storage persists |
+| `powerCycle()` | Restart the key and refresh USB. A running Picoem key on USB/IP boots its current virtual flash |
 | `cycle(2, undefined, 500, 60)` | Two reconnects, no caller signal, 500 ms interval, total 60 s. Defaults 1, 0 ms and 3600 s. Limits 1–1000, 0–60000 ms and 1–86400 s |
 | `cancelCycle()` | Request cancellation from another client. The original call can reject with `cancelled`. Aborting a local signal alone does not stop the owner series |
 | `restore()` | Reboot a disposable key from its initial private state. Persistent keys require [saved restore](#saveddevice) |

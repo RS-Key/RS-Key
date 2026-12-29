@@ -188,7 +188,7 @@ rsk-emu stop alice
 <a id="what-survives-a-restart"></a>
 
 Reopen the host interfaces using the new `attachment` and paths. A
-disconnect keeps the owner alive. `restart` reboots the worker. `stop`
+disconnect keeps the owner alive. `restart` reboots the virtual key. `stop`
 ends the session and discards this temporary key's credentials.
 <a id="use-the-library"></a>To keep a registration, [create a saved
 key](library.md) before registering.

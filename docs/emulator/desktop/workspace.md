@@ -286,8 +286,8 @@ client instead.
 
 On Picoem, **Actions → Enter BOOTSEL** switches USB/IP to
 [PICOBOOT and mass storage](../backends.md#use-picotool-with-picoem).
-**Restart** boots virtual flash from BOOTSEL or restarts the worker
-when the firmware is running. After switching USB modes,
+**Restart** boots the current virtual flash in both BOOTSEL and
+firmware mode. After switching USB modes,
 [reopen the USB handles](../connections.md#compare-a-local-detach-and-reconnect).
 On a temporary key, **Actions → Restore initial state** discards your
 changes and starts over.

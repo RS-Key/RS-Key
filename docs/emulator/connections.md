@@ -159,7 +159,7 @@ A new owner can also report attachment 1.
 | --- | --- |
 | `disconnect`, then `connect` | The worker stays alive. Expect `disconnected`, then `connected` and a local `ready` event. The old prompt is cancelled. |
 | USB bus reset | The controller can reset the bus and cancel transfers while the device stays powered. A QEMU reset reaches the device through usbredir. A bus reset alone does not establish a new session or attachment. |
-| `restart` on a connected local key | The owner records `power-cycle`, replaces the worker and opens the store again. Look for `listening` and a fresh attachment in the same session. The export port can change. |
+| `restart` on a connected local key | The owner records `power-cycle`. A running Picoem worker boots virtual flash on the same USB/IP port. Native starts a new worker and the port can change. Look for `listening` and a fresh attachment in the same session. |
 | `stop` | The owner releases the key. A temporary store is discarded. A [saved key](library.md) retains its changes for the next start. |
 
 Try the last two operations with the same key. On macOS, both

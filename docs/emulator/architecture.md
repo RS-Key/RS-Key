@@ -27,8 +27,9 @@ USB exports. Opening a second view of a running key adds a client.
 The worker executes one [backend](backends.md). The owner starts it
 with the internal `raw` command. Private pipes carry commands, button
 input, screen data and events. With Native they also carry USB transfers.
-Restarting the device replaces the worker and reopens its state under
-the same owner.
+The owner survives a restart. A running Picoem worker on USB/IP reboots
+the same virtual board from flash. Native and fault recovery start a
+new worker and reopen the device state.
 
 ### What survives when a client exits
 

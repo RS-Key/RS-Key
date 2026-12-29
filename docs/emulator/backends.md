@@ -68,12 +68,15 @@ The [PICOBOOT test](protocol-tests.md#picoboot-through-usbip) releases
 the virtual storage driver before using picotool. Detaching during a
 disk read crashed our ARM64 Linux 6.18.59 guest.
 
-In the desktop, **Restart** boots the current virtual flash. A fresh
-worker loads the configured ELF again. Keep a separate copy of a test
-image if you need it after stopping the key.
+On a running Picoem key over USB/IP, **Restart** and `rsk-emu restart`
+boot the current virtual flash. The same worker keeps the firmware
+you wrote in BOOTSEL, even across repeated restarts. A new worker loads
+the configured ELF again. Keep a separate copy of the test image if you
+need it after stopping the key or recovering from a worker failure.
 
 With `--export-only`, detach the external USB/IP client before switching
-modes. Import `rsk-emu` on the same `export_port` after the switch.
+modes or restarting from firmware. Import `rsk-emu` on the same
+`export_port` after the switch.
 Run `picotool` on the importing host. After `picotool reboot`, detach
 the old import and wait for `bootloader: false` and `listening: true`
 before importing the firmware. A display key may first need
@@ -159,7 +162,7 @@ from ROM and runs the Secure and Non-secure halves of the firmware.
 | Button | Host presence logic can accept or refuse a pending prompt. | Firmware samples a board signal. A button can be pressed or left alone. |
 | Screen | Host code renders the device UI and receives input. | Firmware draws to a modeled panel and reads the touch controller. |
 | Persistent state | Virtual flash with the device's partition layout | Modeled flash and separate one-time programmable (OTP) memory |
-| Restart | A new host process reopens the store. | A new worker boots the image again with the saved device state. |
+| Restart | A new host process reopens the store. | A running USB/IP worker boots the current virtual flash on the same port. |
 
 For a touchscreen test, add `--board display` to a fresh launch. With
 Picoem, check `display_image` in `doctor` or provide matching display
