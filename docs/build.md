@@ -316,8 +316,10 @@ To find the USB identity a host will see, check these settings in order.
 3. At boot, stored `EF_PHY` settings take precedence for the fields they set,
    including which interfaces the host sees.
 
-An ordinary firmware update preserves `EF_PHY` with the rest of the
-store. To change a stored override, update the record through a
+An update that keeps the storage layout preserves `EF_PHY` with the rest
+of the store. On a 16 MB key provisioned before 0.4.8, the layout changed.
+[Check your recovery options](releases.md#update-an-existing-key) before
+updating. To change a stored override, update the record through a
 reachable interface. If storage cannot mount, the boot path selects
 CCID for recovery.
 

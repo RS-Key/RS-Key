@@ -15,6 +15,24 @@ rebuilds each image and signs the checksum manifest for the `v*` tag.
 > in both the [signature](#check-a-complete-download) and
 > [provenance](supply-chain.md#3-build-provenance-github-attestation).
 
+## Update an existing key
+
+**Updating a 16 MB key provisioned before 0.4.8 wipes its credentials.**
+Version 0.4.8 moved the store by one flash sector on 16 MB boards.
+That change did not affect 2 MB or 4 MB boards.
+
+1. While the old key still works, [register a second key](guides/backup-key.md)
+   on each important account. Unplug the first key and test the second.
+2. Check your [FIDO seed backup](guides/seed-backup.md). The seed can
+   restore non-resident FIDO credentials. It cannot restore resident
+   passkeys, PIV or OpenPGP keys, OATH accounts or OTP slots. Arrange
+   recovery for those separately before you update.
+3. Match the board, flash size and [storage layout](build.md#flash-size-and-the-memory-map)
+   to the running build. If the key uses Secure Boot, follow the
+   [signed update procedure](production.md#updating-a-provisioned-board). Otherwise,
+   [verify the download](#verify-a-download) and
+   [install the matching image](quickstart.md#install-the-firmware).
+
 ## What a release contains
 
 - **Sixteen firmware images**: `rs-key-<tag>-<flavor>.uf2`. Release builds keep
