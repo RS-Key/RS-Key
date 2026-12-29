@@ -67,6 +67,7 @@ RSK_MARKERS = ("RSK", "RS-Key")
 FW_VERSION_DEFAULT = "5.8.0"
 ENV_FW_VERSION = "FW_VERSION"
 FW_VERSION_HINT = "(an image built FW_VERSION=X.Y.Z needs the same value in the environment)"
+ENV_GLOBAL_COUNTER = "RSK_TEST_GLOBAL_COUNTER"
 
 _announced = None  # last announced path: poll loops call find() every 50 ms
 _announced_reader = None  # the reader twin: the warm-reboot helpers poll too
@@ -167,6 +168,15 @@ def fw_version():
     if not 1 <= len(parts) <= 3 or not all(p.isdigit() and int(p) <= 255 for p in parts):
         sys.exit(f"{ENV_FW_VERSION}={raw!r} must be X, X.Y or X.Y.Z with components 0..=255")
     return tuple(int(p) for p in parts) + (0,) * (3 - len(parts))
+
+
+def check_non_resident_counter(*got):
+    """Check consecutive counts. The optional firmware flag has no wire indicator."""
+    counts = os.environ.get(ENV_GLOBAL_COUNTER) == "1"
+    want = tuple(range(got[0], got[0] + len(got))) if counts else (0,) * len(got)
+    assert got == want, (
+        f"non-resident counter {' -> '.join(map(str, got))}, want {' -> '.join(map(str, want))} (set {ENV_GLOBAL_COUNTER}=1 "
+        f"for an image built with non-resident-keys-global-counter, and only for one)")
 
 
 def _pick(cands, ident):

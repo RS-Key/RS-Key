@@ -157,19 +157,16 @@ Existing U2F handles and compatible P-256 credentials retain their format.
 
 ## Signature counters
 
-Every assertion carries a signature counter, the tripwire a relying party watches
-for a cloned key. RS-Key keeps one **per resident credential**: a passkey starts at
-0 and only its own logins advance it, so colluding sites can't read a shared global
-counter to gauge how much you use the key elsewhere (WebAuthn §6.1.1). A non-resident
-second-factor credential stores nothing on the device, so it reports 0. Legacy U2F
-keeps the single monotonic counter that protocol expects, and a U2F registration
-asserted over CTAP2 (a site's `appid` login) reports and advances that same counter,
-as a YubiKey 5.8.0 does, so the site sees one rising sequence on both paths.
+A site can compare the signed `signCount` with its previous value to help
+detect a cloned key. Each resident passkey starts at 0 and counts its own
+logins. By default, non-resident FIDO2 credentials report 0 on every login.
+U2F registrations use the same device-wide sequence over U2F and CTAP2
+(including the `appid` extension).
 
-A counter the flash cannot serve is refused rather than reported as 0: an assertion
-the device could not count is not one it signs, so a read fault costs you the login
-instead of the tripwire. So is a counter the flash cannot advance: the login fails
-instead of signing a number the next one would repeat.
+If the key cannot read or advance a required counter, it refuses the
+operation. A failed operation can leave a gap if the key already saved
+the next number. A passkey whose next number reaches 4,294,967,295
+can no longer sign. Use a second sign-in method to register a replacement.
 
 Replacing a passkey resets its counter only after its new credential record
 commits. An interruption can leave the preceding passkey with its preceding
@@ -178,6 +175,34 @@ A completed replacement starts its next assertion at 1.
 
 Upgrading an existing key is forward-safe for passkeys: each seeds its counter from
 the old global value on first use, so the reported number never counts backwards.
+
+### Switching builds with the global counter
+
+Some sites require a rising counter for non-resident credentials.
+To support them, build from the repository root with the
+[optional feature](../build.md#cargo-features).
+
+```sh
+nix develop -c bash scripts/build.sh --features non-resident-keys-global-counter
+```
+
+This build shares the U2F sequence with non-resident FIDO2 credentials.
+Registration reports the current count. Each successful login advances
+the counter and costs a persistent write. If the next U2F value is 500,
+registration reports 499, the next FIDO2 login reports 500 and the next
+U2F login reports 501. The sequence can have gaps. At the maximum
+stored value this build refuses further use of the shared counter.
+
+Sites that compare counts can correlate activity on the same
+key. The [WebAuthn counter guidance](https://www.w3.org/TR/webauthn-3/#sctn-sign-counter)
+explains the trade-off. Resident passkeys keep individual counts.
+
+The published images leave the feature off. Switching back makes
+non-resident FIDO2 credentials report 0 again. A site that has already
+seen a positive count may reject the login. Verify another way to sign in
+before switching back. If necessary, use that access to register a new
+credential on the site. Resetting the key would invalidate the other
+credentials too.
 
 ## Advertised algorithms
 

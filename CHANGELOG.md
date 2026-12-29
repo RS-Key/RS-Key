@@ -70,8 +70,8 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ### Firmware
 
-- The `v0.5.1` build ran out of time before publication. This release
-  ships the same firmware. Eight runners now split the builds and
+- The `v0.5.1` build ran out of time before publication.
+  Eight runners now split the builds and
   compare each image with a second build before the checksum file is signed.
 
 - **bcdDevice → 0x0C12.** This build refactors display actions, theme
@@ -130,6 +130,17 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
   **bcdDevice → 0x0C00**.
 
 #### FIDO and PIV
+
+- Custom builds can enable `non-resident-keys-global-counter` for sites
+  that require a rising counter on non-resident FIDO2 credentials.
+  The shared sequence can reveal activity across sites. The 16 release
+  images keep the feature off. On all builds a resident passkey stops
+  signing before its own counter wraps. Thanks to @tmcqueen-materials for
+  [#190](https://github.com/RS-Key/RS-Key/pull/190). **bcdDevice → 0x0C13**.
+- **bcdDevice → 0x0C14.** The opt-in counter now keeps the U2F value
+  on disk compatible with older firmware. Registration reads the current
+  count without spending a number. Authentication reserves the next
+  count before signing.
 
 - **FIDO credentials self-attest by default.** Ordinary packed registrations
   return `{alg, sig}` signed by the credential key, with the exact selected COSE

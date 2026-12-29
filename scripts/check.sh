@@ -578,6 +578,11 @@ run_tests "test (largeblob-ext)"        cargo test -p rsk-fido --features largeb
 run "clippy (preview-sign fw)"    cargo clippy -p firmware --features preview-sign -- -D warnings
 run "clippy (preview-sign host)"  cargo clippy -p rsk-fido --features preview-sign --target "$HOST" --all-targets -- -D warnings
 run_tests "test (preview-sign)"         cargo test -p rsk-fido --features preview-sign --target "$HOST"
+# `non-resident-keys-global-counter` swaps what a non-resident assertion counts on; the
+# test that pins the default's 0 is cfg'd out for the one that pins the shared count.
+run "clippy (global-counter fw)"   cargo clippy -p firmware --features non-resident-keys-global-counter -- -D warnings
+run "clippy (global-counter host)" cargo clippy -p rsk-fido --features non-resident-keys-global-counter --target "$HOST" --all-targets -- -D warnings
+run_tests "test (global-counter)"        cargo test -p rsk-fido --features non-resident-keys-global-counter --target "$HOST"
 # largeBlob (CTAP 2.3 §12.4) and the previewSign draft share makeCredential's unsigned
 # outputs; the test of that sharing needs both features, which no row above sets.
 run_tests "test (preview-sign+largeblob-ext)" cargo test -p rsk-fido --features preview-sign,largeblob-ext --target "$HOST"
