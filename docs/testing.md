@@ -764,6 +764,30 @@ The CLI, TUI and SDK repositories test their own packages. The
 [emulator checks](https://github.com/RS-Key/rsk-emu/blob/main/.github/workflows/check.yml)
 exercise the Control API and snapshot lifecycle with both SDKs.
 
+### When a job can use an earlier result
+
+Each workflow selects checks from its own full change range. For a PR
+from this repository's `dev` to `main`, the build groups, Kani tiers,
+socket tests, USB tests and each firmware image suite can share a
+successful execution. The job still reports on the current commit.
+Its summary links to the original run, attempt and job.
+
+The push and test merge must have the same tree. On a merge into `main`,
+CI checks both parents and the tree against the merged PR. The workflow,
+tool versions, runner image, architecture and matrix row must match.
+The socket, USB and image suites use the raw device interface. They do
+not read the revision displayed by the emulator's profile commands.
+
+Between pushes to one PR, only edits to existing Markdown files directly
+under `docs/guides/` can qualify. CI checks every intervening commit
+against the previous successful run on the same base. A failed or
+cancelled run breaks that chain. Missing evidence, a rerun or an
+incomplete matrix sends the job through its usual commands.
+
+History scans, previews, mutations and the package tests run on their
+own inputs. In particular, the client builds embed the actual firmware
+revision. Nightly, manual and release runs never use PR job results.
+
 ## Reproducing a result
 
 Use [Reproducing the evidence](reproducing.md) to choose a tier. For a

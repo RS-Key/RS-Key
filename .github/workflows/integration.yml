@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      pair: ${{ steps.pair.outputs.key }}
       emulator: ${{ steps.scope.outputs.emulator }}
       image: ${{ steps.scope.outputs.image }}
       clients: ${{ steps.scope.outputs.clients }}
@@ -39,6 +40,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Two jobs may share a queue only for the same upstream dev tip.
+      - name: Identify the dev push and its PR
+        id: pair
+        if: >-
+          github.repository_id == '1266469959' && github.run_attempt == 1 &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/dev' && !github.event.forced) ||
+           (github.event_name == 'pull_request' && github.event.action != 'reopened' &&
+            github.event.pull_request.head.repo.id == github.event.repository.id &&
+            github.head_ref == 'dev' && github.base_ref == 'main'))
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "key=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       # The refs go through `env`, never through `${{ }}` inside the script: a
       # branch name is attacker-supplied on a fork PR, and the difference is a
@@ -58,6 +72,11 @@ jobs:
       github.ref_type != 'tag' && github.event.deleted != true && !cancelled() &&
       (needs.changes.result != 'success' || needs.changes.outputs.emulator != 'false')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-sockets-${{ needs.changes.outputs.pair || github.run_id }}
     timeout-minutes: 45
     steps:
       - name: Require a valid integration scope
@@ -67,6 +86,9 @@ jobs:
         run: test "$SCOPE/$EMULATOR" = success/true
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
@@ -91,7 +113,18 @@ jobs:
           ref: ${{ steps.emulator.outputs.revision }}
           path: target/rsk-emu-src
           persist-credentials: false
+      - name: Check for an equivalent successful job
+        id: reuse
+        if: >-
+          needs.changes.outputs.pair != '' ||
+          (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+           github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/evidence.py
+
       - name: Test this firmware over sockets
+        if: steps.reuse.outputs.hit != 'true'
         env:
           HOST_TARGET: x86_64-unknown-linux-gnu
           RSK_EMU_SOURCE: ${{ github.workspace }}/target/rsk-emu-src
@@ -111,10 +144,19 @@ jobs:
           find /tmp -name '*.log' -newermt '-45 minutes' -path '*/tmp.*' \
             -exec sh -c 'echo "--- $1"; tail -40 "$1"' _ {} \; 2>/dev/null || true
 
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"
+
   image:
     needs: changes
     if: github.ref_type != 'tag' && needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-image-${{ matrix.suite }}-${{ needs.changes.outputs.pair || github.run_id }}
     # RSA key generation and the TrustZone/OTP checks need independent budgets.
     timeout-minutes: 180
     strategy:
@@ -123,6 +165,9 @@ jobs:
         suite: [platform, operations-core, rsa-piv-4096, rsa-openpgp, rsa-openpgp-4096]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
@@ -136,14 +181,26 @@ jobs:
             image-${{ matrix.suite }}-${{ runner.os }}-
             image-${{ runner.os }}-
 
+      - name: Check for an equivalent successful job
+        id: reuse
+        if: >-
+          needs.changes.outputs.pair != '' ||
+          (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+           github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.suite }}
+        run: python3 scripts/ci/evidence.py
+
       - name: run the firmware image suite
+        if: steps.reuse.outputs.hit != 'true'
         run: nix develop -c ./scripts/testing/image-suites.sh target/image-assurance "$IMAGE_SUITE"
         env:
           HOST_TARGET: x86_64-unknown-linux-gnu
           IMAGE_SUITE: ${{ matrix.suite }}
 
       - name: image reports and logs
-        if: always()
+        if: always() && steps.reuse.outputs.hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-assurance-${{ matrix.suite }}
@@ -153,12 +210,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"
+
   usb:
     needs: changes
     if: >-
       github.ref_type != 'tag' && github.event.deleted != true && !cancelled() &&
       (needs.changes.result != 'success' || needs.changes.outputs.emulator != 'false')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-usb-${{ needs.changes.outputs.pair || github.run_id }}
     # The guest runs on TCG, so everything inside it is several times slower than
     # the same suites on metal. The budget is generous on purpose: a timeout here
     # would read as a device fault.
@@ -171,6 +237,9 @@ jobs:
         run: test "$SCOPE/$EMULATOR" = success/true
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
 
@@ -182,13 +251,24 @@ jobs:
             ~/.cargo/git/db
           key: usb-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.lock') }}
 
+      - name: Check for an equivalent successful job
+        id: reuse
+        if: >-
+          needs.changes.outputs.pair != '' ||
+          (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+           github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/evidence.py
+
       - name: the suites that need a real USB stack, in a QEMU guest
+        if: steps.reuse.outputs.hit != 'true'
         run: nix develop -c ./scripts/testing/usbip-suites.sh target/usbip-assurance
         env:
           HOST_TARGET: x86_64-unknown-linux-gnu
 
       - name: USB stack, PICOBOOT and MSC reports and logs
-        if: always()
+        if: always() && steps.reuse.outputs.hit != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: usbip-assurance
@@ -197,6 +277,10 @@ jobs:
             target/usbip-assurance/**/report.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"
 
   clients:
     needs: changes

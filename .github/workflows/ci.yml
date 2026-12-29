@@ -62,6 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      pair: ${{ steps.pair.outputs.key }}
       firmware: ${{ steps.scope.outputs.firmware }}
       knobs: ${{ steps.scope.outputs.knobs }}
       knob_groups: ${{ steps.scope.outputs.knob_groups }}
@@ -74,6 +75,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      # Two jobs may share a queue only for the same upstream dev tip.
+      - name: Identify the dev push and its PR
+        id: pair
+        if: >-
+          github.repository_id == '1266469959' && github.run_attempt == 1 &&
+          ((github.event_name == 'push' && github.ref == 'refs/heads/dev' && !github.event.forced) ||
+           (github.event_name == 'pull_request' && github.event.action != 'reopened' &&
+            github.event.pull_request.head.repo.id == github.event.repository.id &&
+            github.head_ref == 'dev' && github.base_ref == 'main'))
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "key=$HEAD_SHA" >> "$GITHUB_OUTPUT"
 
       # The refs go through `env`, never through `${{ }}` inside the script: a
       # branch name is attacker-supplied on a fork PR, and the difference is a
@@ -142,6 +156,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.proofs == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-proofs-${{ needs.changes.outputs.pair || github.run_id }}
     # Both tiers share this budget. Leave time for the fast tier and cold
     # builds before the state tier reaches its own per-harness cap.
     timeout-minutes: 150
@@ -150,6 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       # Same key the daily row writes, so a pull request restores the CBMC bundle
@@ -169,7 +189,19 @@ jobs:
           command -v cargo-kani >/dev/null || cargo install --locked kani-verifier --version "$KANI_VERSION"
           cargo kani setup
 
+      - name: Check for an equivalent successful job
+        id: reuse
+        if: >-
+          needs.changes.outputs.pair != '' ||
+          (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+           github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ needs.changes.outputs.proofs_state }}
+        run: python3 scripts/ci/evidence.py
+
       - name: prove the fast tier
+        if: steps.reuse.outputs.hit != 'true'
         run: ./scripts/testing/kani.sh pr
 
       # The expensive half, run only when the change reaches the state it is about
@@ -177,8 +209,12 @@ jobs:
       # install and compilation are most of the cost, and paying them
       # twice to skip twelve minutes of solving is the wrong trade.
       - name: prove the security-state crates
-        if: needs.changes.outputs.proofs_state == 'true'
+        if: needs.changes.outputs.proofs_state == 'true' && steps.reuse.outputs.hit != 'true'
         run: ./scripts/testing/kani.sh state
+
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"
 
   flavors:
     needs: changes
@@ -193,10 +229,16 @@ jobs:
       matrix:
         group: ${{ fromJSON(needs.changes.outputs.knob_groups) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-knob-builds-${{ matrix.group }}-${{ needs.changes.outputs.pair || github.run_id }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
@@ -210,10 +252,26 @@ jobs:
           key: cargo-knobs-${{ matrix.group }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.lock') }}
           restore-keys: cargo-knobs-${{ matrix.group }}-${{ runner.os }}-
 
+      - name: Check for an equivalent successful job
+        id: reuse
+        if: >-
+          needs.changes.outputs.pair != '' ||
+          (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+           github.event_name == 'push' && github.ref == 'refs/heads/main')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.group }}
+        run: python3 scripts/ci/evidence.py
+
       - name: knobs (${{ matrix.group }})
+        if: steps.reuse.outputs.hit != 'true'
         env:
           GROUP: ${{ matrix.group }}
         run: nix develop -c ./scripts/ci/ci-knobs.sh "$GROUP"
+
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"
 
   # The name `knobs` is a required status check on `main`, so it has to be
   # reported by *something* whatever the matrix above looks like. Splitting the
