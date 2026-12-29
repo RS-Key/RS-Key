@@ -161,7 +161,7 @@ command -v rsk-emu
 rsk-emu --version
 usbip version
 usbip port
-rsk-emu doctor
+rsk-emu doctor --json
 ```
 
 Keep the port list for comparison. An empty list is fine.
@@ -236,7 +236,7 @@ rsk-emu status alice
 usbip port
 ```
 
-Look for `"ready":true`, a FIDO path in `hid` and a new USB/IP port.
+Look for **Local USB ready** set to **yes**, a **FIDO HID** path and a new USB/IP port.
 The default key also reports `otp_hid`. The importing account can see
 the export URL ending in `/rsk-emu`. Other accounts may see only the port.
 
@@ -315,13 +315,13 @@ Stop the key with `rsk-emu stop alice` when finished.
 | Symptom | Next check |
 | --- | --- |
 | The executable will not start | Run `ldd "$(command -v rsk-emu)"` on your trusted binary. Install missing libraries. For a newer glibc requirement, build from source on this host. |
-| `doctor` reports `"host":false` | Read `diagnosis`. Check `usbip version` and `/sys/devices/platform/vhci_hcd.0` in the OS running the application. |
+| `doctor --json` reports `"host":false` | Read `diagnosis`. Check `usbip version` and `/sys/devices/platform/vhci_hcd.0` in the OS running the application. |
 | Import fails with a permission error | Check [USB/IP privileges](#connect-to-local-applications) for the account starting the key. |
 | The browser never offers the key | Check [HID access](#fix-hid-access), then try [GetInfo](../integrations.md#read-fido-capabilities) under the browser's account. |
 | Native works but Picoem is unavailable | Check `picoem`, `display_image` and `bootrom` in `doctor`. [Include the missing inputs](source.md#include-picoem) when rebuilding. |
 
 To test the executable alone, run `rsk-emu start --name trial --export-only`
-and `rsk-emu status trial`. Expect `"listening":true` and `"ready":false`.
+and `rsk-emu status trial --json`. Expect `"listening":true` and `"ready":false`.
 Stop it with `rsk-emu stop trial`. See [USB diagnostics](../troubleshooting.md)
 for connection failures.
 

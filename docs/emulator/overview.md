@@ -120,8 +120,8 @@ prompts and replies appear.
 
 <a id="work-in-a-terminal"></a>**From a terminal**
 
-Run `rsk-emu doctor` and look for `"host":true`. If it is false, read
-`diagnosis` and finish the USB setup for your OS. You can also
+Run `rsk-emu doctor` and check **USB/IP client**. If it needs attention,
+read the diagnostic and finish the USB setup for your OS. You can also
 [test a temporary connection](connections.md#test-usb-before-starting-a-key).
 Then start a key with an unused name.
 
@@ -130,7 +130,7 @@ rsk-emu start --name alice
 rsk-emu status alice
 ```
 
-Look for `"ready":true` and a value for `hid`. If either is missing,
+Look for **Local USB ready** set to **yes** and a **FIDO HID** value. If either is missing,
 [check the connection](troubleshooting.md). On Linux, follow the
 [USB permission instructions](install/linux.md) if attachment requires
 `--sudo-usbip`.

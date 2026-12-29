@@ -16,6 +16,14 @@ rsk-emu start --help
 rsk-emu snapshot create --help
 ```
 
+## Terminal output
+
+The terminal shows a summary by default. Use `--json` before or after
+a command for full records, including nested commands such as
+`rsk-emu profile list --json`. Set `NO_COLOR=1` or `TERM=dumb` to
+keep the summary without styling. For [scripts](#use-the-cli-in-a-script)
+the original output formats still apply.
+
 ## Select the target
 
 ```sh
@@ -105,7 +113,8 @@ rsk-emu status panel-test
 rsk-emu stop panel-test
 ```
 
-Check `backend`, `build.board` and `build.interfaces`. The top-level
+Check **Device** and **USB functions**. With `--json`, check
+`backend`, `build.board` and `build.interfaces`. The top-level
 `interfaces` list is empty on an export. For a build that changes
 Cargo features, [prepare the variant](../builds.md) before launching.
 
@@ -128,7 +137,7 @@ Cargo features, [prepare the variant](../builds.md) before launching.
 | `snapshot rename FROM TO`, `snapshot delete NAME --yes` | Rename or discard the selected snapshot |
 | `restore` | Reset a running disposable key to its initial state |
 | `restore DEVICE --snapshot NAME --yes` | Back up the stopped key, then restore the named snapshot |
-| `doctor [--build] [--json]` | Bare doctor prints JSON even when prerequisites are missing. With options check exit status. Defaults to both engines |
+| `doctor [--build] [--json]` | Bare doctor reports missing prerequisites and still exits 0. With options check exit status. Defaults to both engines |
 | `doctor --usb [--wait-pcsc] [--json]` | [Attach and remove a temporary USB key](../connections.md#test-usb-before-starting-a-key). Choose one backend. No saved device or profile |
 | `build [--source DIR]` | Resolve a trusted checkout, selected revision or bundled sources. `doctor --build` also takes `--source` |
 | `cache list`, `cache info ID`, `cache clean [ID] [--apply]` | Inspect prepared builds. Clean previews by default. All accept `--cache DIR` |
@@ -146,7 +155,7 @@ the CLI look it up. Bind it explicitly in automation.
 
 | Invocation | Effect |
 | --- | --- |
-| `prompt` | Current recognized prompt or null |
+| `prompt` | Current recognized prompt or **No pending request** (`null` in JSON) |
 | `claim`, `yield --lease TOKEN` | Reserve for 15 seconds or release. Renew with `claim --lease TOKEN` |
 | `take-control`, `resume` | Revoke competing control or continue a paused scenario |
 | `touch`, `deny` | Answer a pending button request. Denial requires Native or a supported screen prompt |
@@ -167,7 +176,7 @@ the CLI look it up. Bind it explicitly in automation.
 ### Answer a screen prompt
 
 Use a fresh display key with no profile to see onboarding. Wait for
-`input_ready` in `panel` and read `prompt` again if it returns `null`
+**Input ready** in `panel` and read `prompt` again if it shows **No pending request**
 during boot.
 
 ```sh
@@ -210,7 +219,7 @@ recording even after cancellation. Pass the returned `record` path to
 
 | Example | Command | Exit | Next step |
 | --- | --- | --- | --- |
-| JSON | `rsk-emu status demo` | `0` for a running key | Parse stdout. On a local key, check `ready` before launching a USB client. |
+| JSON | `rsk-emu status demo --json` | `0` for a running key | Parse stdout. On a local key, check `ready` before launching a USB client. |
 | Rejected | `rsk-emu connect demo` | `1` on an export-only key | Read stderr. Use the external importer or start a new local key without `--export-only`. |
 | Bad options | `rsk-emu start --auto --free-button` | `2` | Choose automatic presence or free button gestures. Retrying the same arguments will fail again. |
 
@@ -220,9 +229,14 @@ Use the [shell wrapper](../ci.md#a-reusable-shell-step) to keep
 your test’s exit code through cleanup. For parallel scripts, select
 the running key explicitly and [bind writes to a session](../control.md#bind-the-answer-to-the-prompt-you-inspected).
 
-- Check the exit code before reading stdout. Record commands print
-  JSON, `codegen` prints source text and diagnostics go to stderr.
-  A failed build can still print results for individual engines.
+- Pipes and redirected files keep JSON for record commands. A foreground
+  `serve` writes its startup record before waiting. Use `--json` for
+  scripts running under a pseudo-terminal. Diagnostics go to stderr.
+  `codegen` still prints source text and `raw` keeps its protocol.
+- Bare `doctor` writes JSON to a pipe or file. With options such as
+  `--build` or `--usb`, it keeps its original text output unless you pass
+  `--json`. With any option, including `--json`, missing prerequisites
+  can produce exit 1. A failed build can still print results for individual engines.
 - Inspect the JSON even on exit 0. For example, `doctor` can still
   report a missing prerequisite.
 - Some actions share an option parser. Use the flags in the rows

@@ -39,7 +39,7 @@ both HID interfaces on the default profile.
 rsk-emu start --name alice --wait-pcsc
 ```
 
-Run `rsk-emu status alice`. Look for `"ready":true` and the field your
+Run `rsk-emu status alice --json`. Look for `"ready":true` and the field your
 client needs. These values came from one Native key in a Linux VM.
 
 ```json

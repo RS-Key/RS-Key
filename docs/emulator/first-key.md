@@ -296,15 +296,15 @@ every command below. You can use the desktop throughout.
 
 ### In a second terminal
 
-Run `rsk-emu doctor` and check for `"host":true`. If it is false,
-read `diagnosis` and finish [USB setup](overview.md#start-here).
+Run `rsk-emu doctor` and check **USB/IP client**. If it needs attention,
+read the diagnostic and finish [USB setup](overview.md#start-here).
 
 ```sh
 rsk-emu start --name alice
 rsk-emu status alice
 ```
 
-Look for `"ready":true` and a value for `hid`. If the key is missing,
+Look for **Local USB ready** set to **yes** and a **FIDO HID** value. If the key is missing,
 [check local attachment](troubleshooting.md). On Linux you may need
 [`--sudo-usbip`](install/linux.md#set-up-usbip) on the start command.
 To follow the same key in the window, run `rsk-emu attach alice` in
@@ -441,7 +441,7 @@ rsk-emu status trial
 rsk-emu stop trial
 ```
 
-Before import, `listening` is true and `usb` is false. A local browser
+Before import, the key shows **Export only** and waits for a client. A local browser
 has no HID interface for this export. To use it elsewhere,
 [attach an external host](external-usb.md). To use your own project on
 this machine, install the host client and [run an existing test](existing-tests.md).

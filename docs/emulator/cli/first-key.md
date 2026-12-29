@@ -23,7 +23,9 @@ rsk-emu status alice
 ```
 
 The first command starts a background process and returns control to
-your shell. The second asks that process what the key can do.
+your shell. Look for **Export only** and **waiting for connection**.
+The transport line shows the local address of the USB/IP export.
+Run `rsk-emu status alice --json` to see the fields behind that summary.
 
 | Field | Expected value | What it tells you |
 | --- | --- | --- |
@@ -41,7 +43,7 @@ browser, [start a new session with local USB](#try-a-browser).
 rsk-emu prompt alice
 ```
 
-Expect `null`. Nothing has asked the key for a touch. When an application
+Expect **No pending request** (`null` in JSON). When an application
 does need your input, [the prompt](../control.md#answer-a-browser-request)
 lists the actions you can take.
 
@@ -52,12 +54,13 @@ rsk-emu step alice
 rsk-emu events alice --after 0
 ```
 
-On a fresh Native key, `step` prints `{"step":2}`. Look for an event
-with `"event":"step"` and `"seq":2` in the array. This marker lets you
+On a fresh Native key, `step` marks event 2. Look for **Step** with
+sequence number 2 in the table. This marker lets you
 separate setup from the events your test produces.
 
 To read only later events, pass the number you received. With the key
-idle, the next call waits one second and returns `[]`.
+idle, the next call waits one second and shows **No events to show**
+(`[]` in JSON).
 
 ```sh
 rsk-emu events alice --after 2 --timeout 1
@@ -70,7 +73,7 @@ rsk-emu stop alice
 rsk-emu list
 ```
 
-Look for `"state":"stopped"` in the first reply. The list should no
+Look for **Key stopped** in the first reply. The list should no
 longer include `alice`. Other running keys stay on the list.
 
 If a command cannot find `alice`, check `rsk-emu list` in the terminal
@@ -139,7 +142,7 @@ uses pytest and verifies a recording for each backend.
 ## Try a browser
 
 [Set up local USB](../overview.md#start-here), then start a fresh key
-without `--export-only`. Wait for `ready` to become `true`.
+without `--export-only`. Wait for **Local USB ready** to say **yes**.
 
 ```sh
 rsk-emu start --name alice

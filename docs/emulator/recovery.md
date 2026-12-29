@@ -254,7 +254,7 @@ rsk-emu create alice
 rsk-emu serve --device alice --export-only
 ```
 
-In the second, wait for `rsk-emu status alice` to report `listening: true`.
+In the second, wait for `rsk-emu status alice --json` to report `listening: true`.
 In the OS process manager, verify the command line and force quit only
 the test **serve** process. On Unix, Ctrl+C requests an orderly shutdown
 and normally skips the warning. Run `rsk-emu list` in the second terminal

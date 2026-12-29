@@ -3,7 +3,7 @@
 
 # Can my application open the key?
 
-<a id="read-the-connection-state"></a>Run `rsk-emu status alice`,
+<a id="read-the-connection-state"></a>Run `rsk-emu status alice --json`,
 substituting the name of your running key. Start with **host** to find
 out which machine should see the USB device.
 
@@ -36,7 +36,7 @@ in the diagram work without it.
 | `ready` is true on a managed key | The owner has discovered the local interfaces it was asked to watch. | Check `interfaces` and the corresponding OS drivers. |
 | The application can open the interface | Your process can use the current OS handle or reader name. | Reopen the current path, check permissions and close clients that still hold the device. |
 
-In `rsk-emu doctor`, `host` answers a different question. It checks
+In `rsk-emu doctor --json`, `host` answers a different question. It checks
 whether the local USB/IP tools are available. An application can
 still lack permission to open HID. Check the setup for [Linux](install/linux.md),
 [macOS](install/macos.md) or [Windows](install/windows.md).

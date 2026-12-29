@@ -11,9 +11,9 @@ check what the application did with the reply.
 
 | State | Command | Selected output | Meaning |
 | --- | --- | --- | --- |
-| Claimed | `rsk-emu status demo` | `{"controller":"client","control_epoch":1}` | A CLI client has claimed input. Reading status still works. |
+| Claimed | `rsk-emu status demo --json` | `{"controller":"client","control_epoch":1}` | A CLI client has claimed input. Reading status still works. |
 | Busy | `rsk-emu step demo` | `busy · input belongs to another controller` | A marker changes state. The command exits 1. Ask the holder to [release the lease](#reserve-input-for-a-short-operation). |
-| Released | `rsk-emu status demo` | `{"controller":null,"control_epoch":2}` | After the holder yields, a new controller can claim the key. Read the current prompt before answering. |
+| Released | `rsk-emu status demo --json` | `{"controller":null,"control_epoch":2}` | After the holder yields, a new controller can claim the key. Read the current prompt before answering. |
 
 </div>
 
@@ -34,12 +34,13 @@ rsk-emu start --name demo --export-only
 rsk-emu status demo
 ```
 
-Look for `state` set to `exported`, `listening` true and `host` false.
+Look for **Export only**. With `--json`, expect `state` set to
+`exported`, `listening` true and `host` false.
 Leave `demo` running. A local `connect` will fail because this key
 expects an [external USB consumer](external-usb.md).
 
 <details>
-<summary>Driverless CLI output</summary>
+<summary>Driverless CLI output in JSON mode</summary>
 
 [![A terminal shows a null prompt, step 2, an empty page and the expected rejection of connect on an export-only key.](../images/emulator/cli-demo.png)](../images/emulator/cli-demo.png)
 
@@ -56,8 +57,9 @@ rsk-emu inspect demo
 rsk-emu prompt demo
 ```
 
-`capabilities` returns the same record as `status`. Look at `actions` for
-what this configuration supports. `inspect` adds recent history and the
+`capabilities` groups the available actions by purpose. With `--json`,
+it returns the same record as `status`, including `actions`.
+`inspect` adds recent history and the
 prompt. A new request can arrive between those reads. For a live feed,
 start [the event watcher](api.md#follow-one-key) before the operation.
 
@@ -124,8 +126,8 @@ rsk-emu prompt alice
 ```
 
 Check the request in [Events](desktop/events.md). On a manual button
-key, look for `kind` of `presence` and `touch` in the prompt's `actions`.
-If `prompt` prints `null`, wait for the browser to ask for a touch
+key, look for **presence** and **touch** in the prompt.
+If you see **No pending request** (`null` in JSON), wait for the browser to ask for a touch
 and read it again. A `GetInfo` exchange alone needs no answer.
 
 For a manual check, run `rsk-emu touch alice` once. The CLI looks up the

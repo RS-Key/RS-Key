@@ -156,7 +156,7 @@ Skip this section if you already started a key in the window.
 
 ```sh
 command -v rsk-emu
-rsk-emu doctor
+rsk-emu doctor --json
 ```
 
 <a id="check-which-client-the-owner-will-launch"></a>Check the JSON even
@@ -175,7 +175,7 @@ Otherwise start one temporary key with an unused name.
 
 ```sh
 rsk-emu start --name alice
-rsk-emu status alice
+rsk-emu status alice --json
 ```
 
 Look for `"ready":true` and a value for `hid`. On macOS `hid` is a

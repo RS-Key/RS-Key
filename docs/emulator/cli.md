@@ -17,6 +17,17 @@ offers `touch` and `deny`. Try both on separate requests.
 [Try your first commands without a USB driver](cli/first-key.md) or
 [repeat the registration in your browser](control.md#answer-a-browser-request).
 
+## Choose the output
+
+In a terminal, `list` shows the keys side by side in a table. Use
+`status alice` to check the connection, `prompt alice` to see what the
+key needs and `inspect alice` to see its recent events. Set `NO_COLOR=1`
+for plain text.
+
+Use `rsk-emu status alice --json` for the full record. Pipes and files
+keep the [script formats and exit codes](reference/cli.md#use-the-cli-in-a-script).
+You can keep using `rsk-emu status alice | jq .ready`.
+
 ## Connect your application
 
 [Install the emulator](overview.md#start-here) and the USB/IP client for
@@ -28,9 +39,9 @@ rsk-emu start --name alice
 rsk-emu status alice
 ```
 
-Wait for `ready` to be `true`. For FIDO, check `hid`. For smart cards,
+Wait for **Local USB ready** to say **yes**. For FIDO, check **FIDO HID**. For smart cards,
 [start with `--wait-pcsc`](integrations.md#select-piv-with-pcsc) and check
-`reader`. Your application uses that device through the operating system.
+**PC/SC reader**. Your application uses that device through the operating system.
 
 In a second terminal, run [your usual test command](existing-tests.md).
 When it needs a touch, inspect the request from the first terminal.
