@@ -47,7 +47,13 @@ def test_linux_ci_runs_standalone_examples_with_installed_sdk(tmp_path, failure)
     workflow = (ROOT / ".github/workflows/integration.yml").read_text()
     linux = workflow.partition("\n  clients:\n")[2]
     program = ROOT / "tests/compat/guest-examples.sh"
-    assert "runner: [ubuntu-24.04, ubuntu-24.04-arm]" in linux
+    assert """client_mode == 'quick' && '["ubuntu-24.04"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]'""" in linux
+    common, *full = linux.split("if: needs.changes.outputs.client_mode == 'full'")
+    assert len(full) == 5
+    assert "python -I -m pip install --no-index" in common and "rs_key.__file__" in common
+    assert "rs-key-tests-vm" not in common and "rs-key-tests-smoke" not in common
+    for cmd in ("rs-key-tests-vm", "smoke.sh", "uv_check.py", "docker build", "guest-examples.sh"):
+        assert any(cmd in step for step in full)
     launcher = "$RUNNER_TEMP/launcher"
     assert f'nix build .#rsk-emu -o "{launcher}"' in linux and "rs-key-sdk^dist" in linux
     assert f'{launcher}/bin:' in linux.partition('cd "$work"')[2]

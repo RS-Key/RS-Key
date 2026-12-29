@@ -5,7 +5,9 @@
 set -euo pipefail
 
 for client in hello c-fido python-fido pcsc otp upgrade; do
-  python -I "$(dirname "${BASH_SOURCE[0]}")/usb_check.py" --docker-archive "$client.tar"
+  echo "::group::USB client $client"
+  time python -I "$(dirname "${BASH_SOURCE[0]}")/usb_check.py" --docker-archive "$client.tar"
+  echo "::endgroup::"
 done
 
-python -I -m pytest -v sdk --rskey-backend=both --basetemp="$PWD/runs/sdk-pytest"
+time python -I -m pytest -v sdk --rskey-backend=both --basetemp="$PWD/runs/sdk-pytest"

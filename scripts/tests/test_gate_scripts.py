@@ -40,6 +40,7 @@ previous run. 361 orphaned bases, 8.9 GB, inside one day.
 import ast
 import importlib
 import inspect
+import json
 import os
 import pathlib
 import re
@@ -194,6 +195,72 @@ def test_only_an_explicit_negative_can_skip_required_integration(name):
             assert (result.returncode == 0) == (scope == "success" and flag == "true")
 
 
+@pytest.mark.parametrize(("path", "knobs", "clients"), [
+    ("docs/testing.md", "off", "off"),
+    ("docs/build.md", "full", "off"),
+    ("crates/rsk-led/src/lib.rs", "quick", "quick"),
+    ("crates/rsk-device/src/async_apdu.rs", "quick", "full"),
+    ("crates/rsk-usb/src/lib.rs", "full", "full"),
+    ("firmware/src/main.rs", "full", "full"),
+    ("firmware/src/flash_storage/quad.rs", "full", "full"),
+    ("firmware/src/led.rs", "full", "full"),
+    ("firmware/src/trustzone/mod.rs", "full", "full"),
+    ("firmware/memory.x", "full", "full"),
+    ("crates/rsk-fido/src/consts.rs", "full", "full"),
+    ("crates/rsk-rescue/src/lib.rs", "quick", "full"),
+    ("crates/rsk-led/Cargo.toml", "full", "full"),
+    ("firmware/Cargo.toml", "full", "full"),
+    ("tests/compat/guest/examples/pcsc/Dockerfile", "off", "full"),
+    ("scripts/ci/ci-scope.sh", "full", "full"),
+    (".github/workflows/ci.yml", "full", "full"),
+    ("flake.lock", "full", "full"),
+    ("future/input", "full", "full"),
+])
+def test_matrix_scope_preserves_high_risk_paths(scope_history, path, knobs, clients):
+    git, commit, scope = scope_history
+    git("init", "-q")
+    base = commit("README.md")
+    git("update-ref", "refs/remotes/origin/main", base)
+    commit(path)
+    for result in (scope("pull_request", "refs/pull/42/merge", ""),
+                   scope("push", "refs/heads/dev", base)):
+        assert (result["knobs"], result["client_mode"]) == (knobs, clients)
+        assert json.loads(result["knob_groups"]) == {
+            "off": [], "quick": ["quick"],
+            "full": ["vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc"],
+        }[knobs]
+        assert result["clients"] == ("false" if clients == "off" else "true")
+    main = scope("push", "refs/heads/main", base)
+    if path.startswith("docs/"):
+        assert (main["knobs"], main["client_mode"]) == (knobs, clients)
+    else:
+        assert main["knobs"] == main["client_mode"] == "full"
+        assert json.loads(main["knob_groups"]) == ["vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc"]
+        assert main["clients"] == "true"
+    commit("crates/rsk-usb/src/descriptors.rs")
+    result = scope("pull_request", "refs/pull/42/merge", "")
+    assert result["knobs"] == result["client_mode"] == "full"
+
+
+def test_matrix_defaults_to_full_on_unknown_ranges_and_for_release(scope_history):
+    git, commit, scope = scope_history
+    git("init", "-q")
+    base = commit("README.md")
+    commit("crates/rsk-led/src/lib.rs")
+    for event, ref, before in [
+        ("push", "refs/heads/dev", "f" * 40),
+        ("push", "refs/heads/main", base),
+        ("push", "refs/tags/v1.2.3", base),
+        ("schedule", "refs/heads/main", base),
+        ("workflow_dispatch", "refs/heads/main", base),
+        ("pull_request", "refs/pull/1/merge", ""),
+    ]:
+        result = scope(event, ref, before)
+        assert result["knobs"] == result["client_mode"] == "full"
+        assert json.loads(result["knob_groups"]) == ["vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc"]
+        assert result["clients"] == "true"
+
+
 def test_client_scope_reaches_the_integration_job(scope_history):
     git, commit, scope = scope_history
     git("init", "-q")
@@ -207,8 +274,24 @@ def test_client_scope_reaches_the_integration_job(scope_history):
     assert "clients: ${{ steps.scope.outputs.clients }}" in workflow
     job = workflow.split("\n  clients:\n")[1]
     assert "github.event_name == 'pull_request' && needs.changes.outputs.clients == 'true'" in job
-    assert "github.event_name == 'push'" in job
+    assert "github.repository_id == '1266469959'" in job
+    assert "client_mode: ${{ steps.scope.outputs.client_mode }}" in workflow
+    for event in ("push", "schedule", "workflow_dispatch"):
+        assert f"github.event_name == '{event}'" in job
     assert 'tags: ["v*"]' in workflow
+
+
+@pytest.mark.parametrize("filename", ["ci.yml", "integration.yml"])
+def test_full_matrices_have_nightly_and_candidate_triggers(filename):
+    workflow = (ROOT / ".github/workflows" / filename).read_text()
+    events = workflow.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].splitlines()
+    for trigger in ("push", "pull_request", "schedule", "workflow_dispatch"):
+        assert f"  {trigger}:" in events
+    assert "    branches: [main, dev]" in events
+    assert any(line.startswith("    - cron:") for line in events)
+    # A nightly or manual run must not cancel the push for the same commit.
+    key = next(line for line in workflow.splitlines() if line.startswith("  group:"))
+    assert "${{ github.event_name }}" in key and "${{ github.ref }}" in key
 
 
 def test_mutants_scope_checks_the_old_name_of_a_moved_baseline(tmp_path):
@@ -678,24 +761,40 @@ run_tests() {
     assert not list(tmp_path.glob("tmp.*"))
 
 
-def test_knobs_allows_a_skip_only_when_scope_excludes_firmware():
+def test_knobs_checks_each_selected_group_and_the_result():
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+    matrix = workflow.split("\n  knob-builds:\n", 1)[1].split("\n  knobs:\n")[0]
+    assert "group: ${{ fromJSON(needs.changes.outputs.knob_groups) }}" in matrix
+    assert "if: needs.changes.outputs.knobs != 'off'" in matrix
+    assert "fail-fast: false" in matrix
     job = workflow.split("\n  knobs:\n", 1)[1].split("\n  assurance:\n", 1)[0]
+    assert "if: always()" in job
     assert "SCOPE: ${{ needs.changes.result }}" in job
-    assert "FIRMWARE: ${{ needs.changes.outputs.firmware }}" in job
+    assert "KNOBS: ${{ needs.changes.outputs.knobs }}" in job
+    assert "SELECTED: ${{ needs.changes.outputs.knob_groups }}" in job
     assert "RESULT: ${{ needs.knob-builds.result }}" in job
     script = textwrap.dedent(job.split("        run: |\n", 1)[1].split("\n  #", 1)[0])
-    for scope in ("success", "failure", "cancelled", "skipped"):
-        for firmware in ("true", "false", ""):
-            for result in ("success", "failure", "cancelled", "skipped", ""):
-                status = subprocess.run(
-                    ["bash", "-ec", script], capture_output=True,
-                    env=dict(os.environ, SCOPE=scope, FIRMWARE=firmware, RESULT=result),
-                )
-                expected = scope == "success" and (firmware, result) in {
-                    ("true", "success"), ("false", "skipped"),
-                }
-                assert (status.returncode == 0) == expected, (scope, firmware, result)
+
+    def check(mode, selected, status, scope="success"):
+        result = subprocess.run(
+            ["bash", "-ec", script], capture_output=True,
+            env=dict(os.environ, SCOPE=scope, KNOBS=mode, SELECTED=selected, RESULT=status),
+        )
+        return result.returncode == 0
+
+    groups = {"off": [], "quick": ["quick"],
+              "full": ["vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc"]}
+    for mode, names in groups.items():
+        selected = json.dumps(names, separators=(",", ":"))
+        for scope in ("success", "failure", "cancelled", "skipped"):
+            for status in ("success", "failure", "cancelled", "skipped", ""):
+                expected = scope == "success" and status == ("skipped" if not names else "success")
+                assert check(mode, selected, status, scope) == expected
+        for missing in names:
+            partial = json.dumps([n for n in names if n != missing], separators=(",", ":"))
+            assert not check(mode, partial, "success"), missing
+        assert not check(mode, "", "success")
+        assert not check("", selected, "success")
 
 
 @pytest.mark.parametrize("selection", ["assurance", "not assurance"])

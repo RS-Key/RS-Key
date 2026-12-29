@@ -13,15 +13,16 @@ on:
     branches: [main, dev]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
   schedule:
-    - cron: "20 4 * * *" # 04:20 UTC daily, clear of deep-checks at 05:17
+    - cron: "31 2 * * *" # Leave the two-hour guest jobs clear of deep-checks at 05:17.
 
 permissions:
   contents: read
 
 concurrency:
-  group: integration-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: integration-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' }}
 
 jobs:
   changes:
@@ -32,6 +33,7 @@ jobs:
       emulator: ${{ steps.scope.outputs.emulator }}
       image: ${{ steps.scope.outputs.image }}
       clients: ${{ steps.scope.outputs.clients }}
+      client_mode: ${{ steps.scope.outputs.client_mode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,6 +48,7 @@ jobs:
         shell: bash
         env:
           BASE: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: ./scripts/ci/ci-scope.sh --github | tee -a "$GITHUB_OUTPUT"
 
@@ -200,13 +203,20 @@ jobs:
     # Match the upstream repository across owner changes and skip fork pushes.
     if: >-
       (github.event_name == 'pull_request' && needs.changes.outputs.clients == 'true') ||
-      (github.event_name == 'push' && github.repository_id == '1266469959')
+      (github.repository_id == '1266469959' && needs.changes.outputs.clients == 'true' &&
+       (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'))
     strategy:
+      fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        runner: ${{ fromJSON(needs.changes.outputs.client_mode == 'quick' && '["ubuntu-24.04"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
+      - name: Check the client selection
+        env:
+          MODE: ${{ needs.changes.outputs.client_mode }}
+        run: test "$MODE" = full || test "$MODE" = quick
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -217,9 +227,8 @@ jobs:
       - name: Build the firmware under test with the pinned emulator
         run: nix build .#rsk-emu -o "$RUNNER_TEMP/launcher"
 
-      - name: Check USB fixtures and pinned client compatibility
+      - name: Check pinned client packages and contracts
         run: |
-          nix build .#rs-key-tests-smoke -o tests.tar
           system=$(nix eval --impure --raw --expr builtins.currentSystem)
           nix build ".#checks.$system.host-clients" --no-link
 
@@ -231,24 +240,56 @@ jobs:
           cp tests/compat/boards.mjs tests/compat/contracts/library.json "$work/"
           nix develop -c node "$work/boards.mjs" "$RUNNER_TEMP/launcher/bin/rsk-emu"
 
-      - name: Run standalone clients with the installed wheel
+      - name: Install the SDK wheel in an empty directory
         run: |
           work=$(mktemp -d)
-          git archive HEAD:tests/compat/guest/examples | tar -x -C "$work"
-          nix build .#rs-key-tests-vm -o "$work/resources.json"
           nix build '.#rs-key-sdk^dist' -o "$work/sdk-wheel"
           cd "$work"
           python3 -m venv venv
           export PATH="$PWD/venv/bin:$RUNNER_TEMP/launcher/bin:$PATH"
-          export RSK_TEST_VM="$PWD/resources.json"
           wheel=(sdk-wheel-dist/*.whl)
+          test "${#wheel[@]}" = 1
           python -I -m pip install --no-index "${wheel[0]}"
+          python -I -c 'from pathlib import Path; import sys, rs_key; from rs_key import Library, Emulator; assert Path(rs_key.__file__).resolve().is_relative_to(sys.prefix)'
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/launcher/bin" >> "$GITHUB_PATH"
+          echo "$work/venv/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare the guest VM and standalone examples
+        if: needs.changes.outputs.client_mode == 'full'
+        run: |
+          git archive HEAD:tests/compat/guest/examples | tar -x -C "$WORK"
+          nix build .#rs-key-tests-vm -o "$WORK/resources.json"
+          nix build .#rs-key-tests-smoke -o tests.tar
+          echo "RSK_TEST_VM=$WORK/resources.json" >> "$GITHUB_ENV"
+          cd "$WORK"
+          wheel=(sdk-wheel-dist/*.whl)
           python -I -m pip install "${wheel[0]}[pytest]"
+
+      - name: Exercise USB/IP and usbredir in the guest
+        if: needs.changes.outputs.client_mode == 'full'
+        run: |
+          cd "$WORK"
           bash "$GITHUB_WORKSPACE/tests/compat/smoke.sh" "$GITHUB_WORKSPACE/tests.tar"
+
+      - name: Verify guest user verification
+        if: needs.changes.outputs.client_mode == 'full'
+        run: |
+          cd "$WORK"
           python -I "$GITHUB_WORKSPACE/tests/compat/uv_check.py" "$GITHUB_WORKSPACE/tests.tar"
+
+      - name: Build and save the standalone client images
+        if: needs.changes.outputs.client_mode == 'full'
+        run: |
+          cd "$WORK"
           for file in */Dockerfile; do
             name=${file%/Dockerfile}
-            docker build -t "rsk-example:$name" "$name"
-            docker save -o "$name.tar" "rsk-example:$name"
+            time docker build -t "rsk-example:$name" "$name"
+            time docker save -o "$name.tar" "rsk-example:$name"
           done
+
+      - name: Run every guest example and the SDK tests on both backends
+        if: needs.changes.outputs.client_mode == 'full'
+        run: |
+          cd "$WORK"
           bash "$GITHUB_WORKSPACE/tests/compat/guest-examples.sh"
