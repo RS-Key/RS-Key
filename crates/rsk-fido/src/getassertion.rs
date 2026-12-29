@@ -6,8 +6,8 @@
 //! scanning resident credentials for the rp; sign authData ‖ clientDataHash
 //! with the credential key. A verified `pinUvAuthParam` sets the `uv` flag
 //! (`enforce_pin`); credProtect visibility is enforced in `Best::consider`.
-//! When resident discovery finds more than one credential, the sorted EF_CRED
-//! slots are saved so [`get_next_assertion`] can return the rest one at a time.
+//! Interactive discovery on a trusted display selects one credential. Other
+//! callers can walk the sorted EF_CRED slots with [`get_next_assertion`].
 
 // Host bytes: a panic here is a board that answers nothing until unplugged.
 #![deny(
@@ -48,6 +48,8 @@ use crate::previewsign;
 use crate::seed::{bump_sign_counter, report_sign_counter, set_cred_sign_counter};
 use crate::state::{AssertionState, MAX_ASSERTION_CREDS, PERM_GA};
 use crate::{Ctx, Rng};
+
+mod accounts;
 
 const MAX_ALLOW: usize = MAX_CREDENTIAL_LIST_LEN;
 /// Sized by the create-side ceiling so no creatable box is ever skipped
@@ -235,6 +237,7 @@ struct Best {
     display_len: usize,
     found: u32,
     any: bool,
+    user_selected: bool,
 }
 
 impl Best {
@@ -254,6 +257,7 @@ impl Best {
             display_len: 0,
             found: 0,
             any: false,
+            user_selected: false,
         }
     }
 
@@ -564,9 +568,8 @@ fn resolve_from_allowlist<S: Storage, R: Rng>(
     Ok(())
 }
 
-/// Resident discovery (no allowList): fold every stored credential for this rp
-/// into `best`, and — when more than one matches — arm getNextAssertion with the
-/// sorted EF_CRED slots so the rest can be walked one at a time.
+/// Only platform selection is limited by the getNextAssertion queue. Local
+/// selection must reach even the oldest eligible account (§6.2.2 step 12).
 fn resolve_by_discovery<S: Storage, R: Rng>(
     ctx: &mut Ctx<S, R>,
     req: &Request,
@@ -579,8 +582,8 @@ fn resolve_by_discovery<S: Storage, R: Rng>(
     let mut rec = [0u8; CRED_REC_MAX];
     let mut occupied = [false; MAX_RESIDENT_CREDENTIALS as usize];
     slot_map(ctx.fs, EF_CRED, &mut occupied);
-    // Collect the matching EF_CRED slots so getNextAssertion can walk them.
-    let mut cands: [(u16, u64); MAX_ASSERTION_CREDS] = [(0, 0); MAX_ASSERTION_CREDS];
+    let mut slots = [0u16; MAX_RESIDENT_CREDENTIALS as usize];
+    let mut dates = [0u64; MAX_RESIDENT_CREDENTIALS as usize];
     let mut ncand = 0usize;
     for (i, &live) in (0..MAX_RESIDENT_CREDENTIALS).zip(&occupied) {
         if !live {
@@ -603,22 +606,40 @@ fn resolve_by_discovery<S: Storage, R: Rng>(
                 &mut scratch,
             )
         {
-            if let Some(cand) = cands.get_mut(ncand) {
-                *cand = (i, created);
-                ncand += 1;
-            } else if let Some(oldest) = cands.iter_mut().min_by_key(|c| (c.1, c.0))
-                && created >= oldest.1
-            {
-                // Ascending slots make the new candidate win equal creation times.
-                *oldest = (i, created);
-            }
+            *dates.get_mut(usize::from(i)).ok_or(CtapError::Other)? = created;
+            // Slots arrive in ascending order, so a tie puts the new slot first.
+            let prefix = slots.get_mut(..ncand).ok_or(CtapError::Other)?;
+            let pos = prefix.partition_point(|&slot| {
+                dates
+                    .get(usize::from(slot))
+                    .is_some_and(|&date| date > created)
+            });
+            let tail = slots.get_mut(pos..=ncand).ok_or(CtapError::Other)?;
+            tail.rotate_right(1);
+            *tail.first_mut().ok_or(CtapError::Other)? = i;
+            ncand += 1;
         }
     }
-    // Arm getNextAssertion when more than one credential matched (newest first).
     if ncand > 1 {
+        let slots = slots.get_mut(..ncand).ok_or(CtapError::Other)?;
+        if req.up
+            && let Some(picker) = ctx.presence.account_picker()
+        {
+            return accounts::Discovery {
+                fs: ctx.fs,
+                rp_id_hash,
+                seed,
+                uv,
+                slots,
+                best,
+            }
+            .select(picker, req.rp_id);
+        }
         arm_get_next_assertion(
             &mut ctx.state.gna,
-            cands.get_mut(..ncand).ok_or(CtapError::Other)?,
+            slots
+                .get(..ncand.min(MAX_ASSERTION_CREDS))
+                .ok_or(CtapError::Other)?,
             req,
             rp_id_hash,
             uv,
@@ -629,20 +650,16 @@ fn resolve_by_discovery<S: Storage, R: Rng>(
     Ok(())
 }
 
-/// Arm getNextAssertion for a multi-credential resident discovery: sort the
-/// matching EF_CRED slots newest-first and stash them (with the request's uv/up
-/// and extension inputs) so [`get_next_assertion`] can return the rest one at a
-/// time. `cands` is the `(slot, created)` list; only its length matters after.
+/// Save the sorted slots and request inputs for [`get_next_assertion`].
 fn arm_get_next_assertion(
     gna: &mut AssertionState,
-    cands: &mut [(u16, u64)],
+    slots: &[u16],
     req: &Request,
     rp_id_hash: &[u8; 32],
     uv: bool,
     now_ms: u64,
     channel: u32,
 ) -> Result<(), CtapError> {
-    cands.sort_unstable_by_key(|c| core::cmp::Reverse((c.1, c.0)));
     gna.active = true;
     gna.channel = channel;
     gna.rp_id_hash = *rp_id_hash;
@@ -651,12 +668,13 @@ fn arm_get_next_assertion(
     // Carry the request's RAW `up` (not want_up) so every getNextAssertion leg emits
     // the same inert UP=0 as the Begin leg for an up:false pre-flight under strict-up.
     gna.up = req.up;
-    gna.total = u8::try_from(cands.len()).map_err(|_| CtapError::Other)?;
+    gna.total = u8::try_from(slots.len()).map_err(|_| CtapError::Other)?;
     gna.counter = 1;
     gna.started_ms = now_ms;
-    for (k, &(slot, _)) in cands.iter().enumerate() {
-        *gna.slots.get_mut(k).ok_or(CtapError::Other)? = slot;
-    }
+    gna.slots
+        .get_mut(..slots.len())
+        .ok_or(CtapError::Other)?
+        .copy_from_slice(slots);
     // Carry the request's extension inputs so getNextAssertion re-evaluates them
     // (hmac-secret included) per credential.
     gna.hmac_present = req.hmac_secret.present;
@@ -865,9 +883,8 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     let signed = ad.get(..ad_len + 32).ok_or(CtapError::Other)?;
     let signature = sign_assertion(&key, signed, ctx.rng, &mut sig)?;
 
-    // Response: { 1: {id,type}, 2: authData, 3: sig [, 4: user] [, 5: count]
-    // [, 7: largeBlobKey] [, 8: unsignedExtensionOutputs] }. Fields 7 and 8 are
-    // the two mutually exclusive large-blob designs, so at most one appears.
+    // Response: { 1: {id,type}, 2: authData, 3: sig [, 4: user]
+    // [, 5: count | 6: userSelected] [, 7: largeBlobKey | 8: unsignedExtensionOutputs] }.
     // A resident credential's id is its STORED 42-byte resident id (stable across
     // updateUserInformation); a non-resident's is the box itself.
     let cred_id: &[u8] = if best.resident {
@@ -878,18 +895,13 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     // numberOfCredentials and the full user identity are a resident-discovery
     // feature: with an allowList present, CTAP2.1 returns exactly one assertion
     // and no count. `multi` also gates name/displayName.
-    let multi = best.found > 1 && req.allow_len == 0;
-    let mut fields = 3u64;
-    if best.resident {
-        fields += 1; // user
-    }
-    if multi {
-        fields += 1; // numberOfCredentials
-    }
-    if large_blob_key.is_some() {
-        fields += 1; // largeBlobKey
-    }
-    fields += u64::from(large_blob.emits()); // unsignedExtensionOutputs
+    let multi = best.found > 1 && !req.allow_present;
+    let fields = 3
+        + u64::from(best.resident)
+        + u64::from(multi)
+        + u64::from(best.user_selected)
+        + u64::from(large_blob_key.is_some())
+        + u64::from(large_blob.emits());
 
     let auth_data = ad.get(..ad_len).ok_or(CtapError::Other)?;
     let mut enc = Encoder::new(Cursor::new(&mut *out));
@@ -937,6 +949,11 @@ fn get_assertion_inner<S: Storage, R: Rng>(
         let served = u32::try_from(MAX_ASSERTION_CREDS).unwrap_or(u32::MAX);
         enc.u8(5)
             .and_then(|e| e.u32(best.found.min(served)))
+            .map_err(|_| CtapError::Other)?;
+    }
+    if best.user_selected {
+        enc.u8(6)
+            .and_then(|e| e.bool(true))
             .map_err(|_| CtapError::Other)?;
     }
     if let Some(lbk) = large_blob_key {

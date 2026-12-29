@@ -6,6 +6,8 @@
 use super::gates::PinScope;
 use super::*;
 
+mod accounts;
+
 /// The on-screen presence backend — what the firmware's `presence::Presence`
 /// alias names on the `display` build. Holds the shared [`Ui`]; renders a
 /// trusted Approve/Deny prompt and block-waits a tap.
@@ -332,6 +334,10 @@ where
     // operation and no other — the CTAP 2.1 §6.6 exemption from the reset window.
     fn shows_confirm(&self) -> bool {
         true
+    }
+
+    fn account_picker(&mut self) -> Option<&mut dyn rsk_sdk::presence::AccountPicker> {
+        Some(self)
     }
 
     // The trusted display has an on-screen PIN pad, so built-in UV is available and

@@ -527,10 +527,20 @@ On every build, a resident assertion fails with `CTAP2_ERR_OTHER` if
 the slot or its initial value from the global record is `0xffffffff`.
 Zero marks an uninitialized slot, so a wrapped successor is invalid.
 
-Resident FIDO discovery returns at most 16 distinct credentials per
-getAssertion/getNextAssertion walk, newest first. Equal creation times use
-descending storage-slot order. With more than 16 visible matches, the queue
-retains the newest 16; the first reply is the first entry in that same queue.
+Resident FIDO discovery filters by RP, credential protection and verification
+before sorting matches newest first. Ties use descending storage-slot order.
+For interactive `getAssertion` without `allowList`, the trusted display
+offers all matching accounts when more than one remains. Selecting an
+account still requires sign-in approval. A successful response contains
+`userSelected` (key 6, true), omits `numberOfCredentials` (key 5) and
+leaves no `getNextAssertion` continuation. The user map contains only
+`id`. Declining or timing out at the picker returns `OPERATION_DENIED`
+(`0x27`). Host cancellation returns `KEEPALIVE_CANCEL` (`0x2D`).
+
+On button keys and for silent discovery (`up: false`), a
+`getAssertion`/`getNextAssertion` walk returns up to the newest 16 distinct
+credentials. These responses omit key 6, as do single matches and requests
+with an `allowList`.
 
 RS-Key implements:
 

@@ -587,8 +587,10 @@ firmware previews publish from a successful `ci` run. Diff results on
 the accepted survivor list.
 For `rsk-fido` the runner tests the default profile, then
 `composite-pqc,advertise-pqc,preview-sign`, then the same combination with
-`pqc-self-attestation,pqc-long-attestation`. A separate run enables
-`non-resident-keys-global-counter` alone. For `rsk-usb` it also runs
+`pqc-self-attestation,pqc-long-attestation`. Two more runs enable
+`non-resident-keys-global-counter` and `largeblob-ext` separately. The latter
+checks the response map when an assertion includes unsigned extension outputs.
+For `rsk-usb` the runner also enables
 `pqc-long-attestation` to exercise extended replies.
 The IBM Plex tables are compared with fresh generator output by `check.sh`;
 cargo-mutants excludes that generated file.

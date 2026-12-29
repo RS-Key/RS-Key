@@ -26,6 +26,7 @@ pub mod settings_store;
 pub mod theme;
 pub mod touch;
 pub use glyph::Glyph;
+pub use render::{ACCOUNT_CANCEL_RECT, render_account_picker};
 pub use render::{
     KEY_ACTION, PIN_TITLE_BAND, SEED_WORDS_PER_PAGE, STATUS_ARC_START, TabState, TabView,
     pin_title_overflows, render, render_add_passkey, render_apps, render_audit_log,

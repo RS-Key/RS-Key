@@ -131,6 +131,10 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 #### FIDO and PIV
 
+- When a site asks the key to find a passkey, the touchscreen now lets
+  you choose from all matching accounts before you approve the sign-in.
+  Button keys keep the browser's account list. **bcdDevice → 0x0C15**
+
 - Custom builds can enable `non-resident-keys-global-counter` for sites
   that require a rising counter on non-resident FIDO2 credentials.
   The shared sequence can reveal activity across sites. The 16 release

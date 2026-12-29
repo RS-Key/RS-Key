@@ -1146,6 +1146,10 @@ fn census_full_frames(label: crate::Label) {
     retained_frame_fits("render_service", |scene| {
         crate::render_service(scene, &label, true, &account_rows, u16::MAX - 1, u16::MAX)
     });
+    retained_frame_fits("render_account_picker", |scene| {
+        let rows = [(label, 256); crate::PK_ROWS_MAX];
+        crate::render_account_picker(scene, &label, &rows, 49, 256)
+    });
     retained_frame_fits("render_identity", |scene| {
         crate::render_identity(scene, label.as_str())
     });
@@ -1417,6 +1421,7 @@ fn every_full_frame_renderer_fits_with_maximum_dynamic_text() {
 
 const FULL_FRAME_RENDERERS: &[&str] = &[
     "render",
+    "render_account_picker",
     "render_add_passkey",
     "render_apps",
     "render_audit_log",

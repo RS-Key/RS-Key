@@ -108,10 +108,16 @@ the account at login without sending a list of credential IDs. Look
 for **Add passkey** in the account security settings. If the site only
 offers the key after a password, [check the second-factor flow](#second-factor-registrations-non-resident).
 
-When a site has several discoverable passkeys, login returns the newest first.
-One discovery walk serves up to 16 distinct passkeys, including when creation
-times coincide; a larger matching set keeps the newest 16. This does not change
-the device's 256-passkey storage capacity.
+If the site asks the key to find a passkey and several accounts match,
+the touchscreen shows **Choose account**. Check the site above the list.
+The newest passkeys come first. Use the arrows to see older ones.
+The number beside each name distinguishes accounts with identical labels.
+Tap an account, lift your finger, then check the sign-in prompt and hold
+to approve. Tap **Cancel** if you're unsure which account to use.
+
+The key sends only the account you approve. A single match goes straight
+to the sign-in prompt. On a button key the browser can offer the newest
+16 matches. The site can also send a list of credential IDs to use.
 
 Capacity: **256** resident passkeys (and 256 relying parties), flash-bound. When
 the store is full, makeCredential returns `KEY_STORE_FULL` (`0x28`) and the
