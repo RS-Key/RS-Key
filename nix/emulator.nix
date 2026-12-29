@@ -22,10 +22,27 @@ let
     hash = "sha256-pu3j/6RN5iYqqfg8r6nRn6ymfXK0G6F0Xfxy1zXWNrE=";
   };
   # Path overrides have no source field. Keep the rest of the locked graph intact.
-  localLock = lib.concatStringsSep "\n" (
-    lib.filter (line: !(lib.hasPrefix "source = \"git+https://github.com/RS-Key/RS-Key?" line))
-      (lib.splitString "\n" (builtins.readFile (emulatorSource + "/Cargo.lock")))
+  pathLock = lib.concatStringsSep "\n" (
+    lib.filter (line: !(lib.hasPrefix "source = \"git+https://github.com/RS-Key/RS-Key?" line)) (
+      lib.splitString "\n" (builtins.readFile (emulatorSource + "/Cargo.lock"))
+    )
   );
+  # The emulator pin predates the rsk-device dependency on rsk-secret.
+  # As a path dependency, rsk-device brings only its regular dependencies.
+  deviceManifest = builtins.fromTOML (builtins.readFile ../crates/rsk-device/Cargo.toml);
+  localLock = lib.concatMapStringsSep "[[package]]" (
+    entry:
+    if lib.hasPrefix "\nname = \"rsk-device\"\n" entry then
+      ''
+
+        name = "rsk-device"
+        version = "${deviceManifest.package.version}"
+        dependencies = ${builtins.toJSON (builtins.attrNames deviceManifest.dependencies)}
+
+      ''
+    else
+      entry
+  ) (lib.splitString "[[package]]" pathLock);
   vendor = pkgs.rustPlatform.importCargoLock {
     lockFileContents = localLock;
     outputHashes = {
