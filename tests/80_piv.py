@@ -303,6 +303,10 @@ def test_rsa(piv):
     resp, _ = piv.apdu(INS_AUTH, ALGO_RSA2048, SLOT_9C, body, le=True)
     sig = parse_tlv(parse_tlv(resp)[0x7C])[0x82]
     pub.verify(sig, msg, padding.PKCS1v15(), hashes.SHA256())
+    # The default 9C policy requires a fresh VERIFY for every signature.
+    again, _ = piv.apdu(INS_AUTH, ALGO_RSA2048, SLOT_9C, body, want=0x6982, le=True)
+    if again:
+        fail("a second 9C signature returned data without a fresh PIN")
     print("  slot 9C RSA-2048: generate + sign + verify OK")
 
 

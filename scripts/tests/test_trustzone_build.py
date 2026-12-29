@@ -334,6 +334,90 @@ def firmware_build_script(tmp_path_factory):
     return out
 
 
+@pytest.fixture(scope="module")
+def version_build_script(tmp_path_factory):
+    out = tmp_path_factory.mktemp("version-build-script") / "build"
+    subprocess.run(["rustc", "--edition=2024", ROOT / "crates/rsk-sdk/build.rs", "-o", out],
+                   check=True)
+    return out
+
+
+def resolve_knobs(script, out, error=None, **settings):
+    env = {"PATH": os.environ["PATH"], "OUT_DIR": str(out), "RSK_TZ_STAGE": "import",
+           "RSK_TZ_IMPLIB": str(out / "import"), "RSK_TZ_SECURE_MEMORY": str(out / "memory"),
+           "RSK_TZ_NS_MEMORY": str(out / "ns-memory")}
+    result = subprocess.run([script], cwd=ROOT / "firmware", env={**env, **settings},
+                            capture_output=True, text=True)
+    if error is not None:
+        assert result.returncode != 0 and error in result.stderr, result.stderr
+        return {}
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    for setting in settings:
+        assert f"cargo:rerun-if-env-changed={setting}" in lines
+    return dict(line.removeprefix("cargo:rustc-env=").split("=", 1)
+                for line in lines if line.startswith("cargo:rustc-env="))
+
+
+@pytest.mark.parametrize("preset,vid,pid", [
+    (None, 0x1209, 0xF1D2), ("RSKey", 0x1209, 0xF1D2),
+    ("Yubikey5", 0x1050, 0x0407), ("YubikeyNeo", 0x1050, 0x0116),
+    ("YubiHSM", 0x1050, 0x0030), ("NitroHSM", 0x20A0, 0x4230),
+    ("NitroFIDO2", 0x20A0, 0x42B1), ("NitroStart", 0x20A0, 0x4211),
+    ("NitroPro", 0x20A0, 0x4108), ("Nitro3", 0x20A0, 0x42B2),
+    ("Gnuk", 0x234B, 0x0000), ("GnuPG", 0x1209, 0x2440),
+    ("Pico", 0x2E8A, 0x10FD), ("Dev", 0xFEFF, 0xFCFD),
+])
+def test_knob_presets(firmware_build_script, tmp_path, preset, vid, pid):
+    knobs = {} if preset is None else {"VIDPID": preset}
+    output = resolve_knobs(firmware_build_script, tmp_path, **knobs)
+    assert (output["PK_USB_VID"], output["PK_USB_PID"]) == (str(vid), str(pid))
+    assert output["PK_USB_MANUFACTURER"] == ("Yubico" if vid == 0x1050 else "RS-Key")
+    product = "YubiKey RSK OTP+FIDO+CCID" if vid == 0x1050 else "RS-Key Security Key"
+    assert output["PK_USB_PRODUCT"] == product
+    assert output["PK_XOSC_DELAY_MULT"] == "128"
+    assert not {"PK_FAKE_MKEK", "PK_FAKE_DEVK"} & output.keys()
+
+
+def test_knob_overrides_follow_the_effective_vid(firmware_build_script, tmp_path):
+    output = resolve_knobs(firmware_build_script, tmp_path, VIDPID="Dev",
+                           USB_VID="0x1050", USB_PID="65535", XOSC_DELAY_MULT="512")
+    assert output["PK_USB_MANUFACTURER"] == "Yubico"
+    assert (output["PK_USB_VID"], output["PK_USB_PID"]) == ("4176", "65535")
+    assert output["PK_XOSC_DELAY_MULT"] == "512"
+    output = resolve_knobs(firmware_build_script, tmp_path, VIDPID="Yubikey5", USB_VID="0",
+                           USB_MANUFACTURER="Lab", USB_PRODUCT="Test", XOSC_DELAY_MULT="1024",
+                           FAKE_DEVK="CD" * 32, FAKE_MKEK="AB" * 32)
+    assert output["PK_USB_MANUFACTURER"] == "Lab" and output["PK_USB_PRODUCT"] == "Test"
+    assert output["PK_FAKE_MKEK"] == "ab" * 32 and output["PK_FAKE_DEVK"] == "cd" * 32
+    assert output["PK_XOSC_DELAY_MULT"] == "1024"
+
+
+@pytest.mark.parametrize("name,value,error", [
+    ("VIDPID", "unknown", "unknown VIDPID preset"),
+    ("USB_VID", "-1", "decimal number"), ("USB_PID", "0x10000", "exceeds 16 bits"),
+    ("XOSC_DELAY_MULT", "0", "out of range"), ("XOSC_DELAY_MULT", "1025", "out of range"),
+    ("FAKE_MKEK", "a" * 63, "exactly 64 hex"), ("FAKE_DEVK", "gg" * 32, "exactly 64 hex"),
+])
+def test_knob_invalid_inputs(firmware_build_script, tmp_path, name, value, error):
+    resolve_knobs(firmware_build_script, tmp_path, error, **{name: value})
+
+
+@pytest.mark.parametrize("version,expected", [
+    (None, ("5", "8", "0")), ("1", ("1", "0", "0")), ("1.4", ("1", "4", "0")),
+    ("1.4.0", ("1", "4", "0")), ("0.255.7", ("0", "255", "7")),
+])
+def test_knob_version(version_build_script, tmp_path, version, expected):
+    options = {} if version is None else {"FW_VERSION": version}
+    output = resolve_knobs(version_build_script, tmp_path, **options)
+    assert tuple(output["PK_FW_VERSION_" + k] for k in ("MAJOR", "MINOR", "PATCH")) == expected
+
+
+def test_knob_invalid_version(version_build_script, tmp_path):
+    resolve_knobs(version_build_script, tmp_path, "0..=255", FW_VERSION="256.0")
+    resolve_knobs(version_build_script, tmp_path, "must be X", FW_VERSION="1.2.3.4")
+
+
 @pytest.mark.parametrize("knobs,expected", [
     ({}, "RS-Key requires Secure + Non-secure firmware"),
     ({"RSK_TRUSTZONE_PROTOTYPE": "0"}, "RS-Key requires Secure + Non-secure firmware"),

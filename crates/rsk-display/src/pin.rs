@@ -351,6 +351,7 @@ where
     ) -> rsk_sdk::PinEntry {
         let saved = self.hooks.led_status();
         self.hooks.set_led_status(rsk_led::STATUS_TOUCH);
+        self.hooks.prompt_kind(rsk_device::async_apdu::Prompt::Pin);
         self.hooks.set_up_pending(true);
 
         let start = Instant::now();
@@ -494,6 +495,14 @@ where
         };
 
         self.hooks.set_up_pending(false);
+        use rsk_device::async_apdu::Outcome as Completion;
+        use rsk_sdk::PinEntry;
+        self.hooks.prompt_outcome(match outcome {
+            PinEntry::Declined => Completion::Declined,
+            PinEntry::Timeout => Completion::TimedOut,
+            PinEntry::Cancelled => Completion::Cancelled,
+            PinEntry::Entered(_) | PinEntry::Unsupported => Completion::Completed,
+        });
         self.hooks.set_cancel_requested(false);
         AMBIENT_QUIET_UNTIL_MS.store(
             (Instant::now().as_millis() as u32).wrapping_add(AMBIENT_QUIET_MS),

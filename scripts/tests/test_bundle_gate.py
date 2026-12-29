@@ -981,9 +981,9 @@ def test_a_disposed_inverse_kill_is_admitted_and_counted_apart(tmp_path, disposi
 @pytest.mark.parametrize(
     "key,old,new",
     [("gate_registry", "kani=4", "kani=99"),
-     ("gate_registry", "cfgs=50", "cfgs=51"),
+     ("gate_registry", "cfgs=51", "cfgs=52"),
      ("gate_ledger", "walk=4", "walk=5"),
-     ("gate_assumption", "FALSE=91", "FALSE=90"),
+     ("gate_assumption", "FALSE=93", "FALSE=92"),
      ("gate_ghost", "24 route(s)", "25 route(s)"),
      ("gate_matrix", "42 build configurations", "38 build configurations"),
      ("gate_matrix", "1595 gap", "1434 gap"),
@@ -1270,9 +1270,9 @@ def test_a_count_whose_noun_the_gate_never_wrote_is_the_row_s_own(tmp_path):
     "old,new,says",
     [("PowerOnClearsScratch2 TRUE=11 FALSE=4", "PowerOnClearsScratch2 TRUE=2 FALSE=13",
       "`PowerOnClearsScratch2 TRUE=2` and the gate derives `TRUE=11`"),
-     ("AlwaysUvShipped TRUE=5 FALSE=91", "AlwaysUvShipped TRUE=5 FALSE=93",
-      "`AlwaysUvShipped FALSE=93` and the gate derives `FALSE=91`"),
-     ("WidePerms TRUE=3 FALSE=93", "WidePerms TRUE=11 FALSE=93",
+     ("AlwaysUvShipped TRUE=5 FALSE=93", "AlwaysUvShipped TRUE=5 FALSE=95",
+      "`AlwaysUvShipped FALSE=95` and the gate derives `FALSE=93`"),
+     ("WidePerms TRUE=3 FALSE=95", "WidePerms TRUE=11 FALSE=95",
       "`WidePerms TRUE=11` and the gate derives `TRUE=3`")],
 )
 def test_a_transcribed_pair_whose_name_repeats_belongs_to_its_own_constant(
@@ -1392,7 +1392,7 @@ def test_a_lowercase_word_of_a_derived_line_is_the_gate_s_prose(tmp_path):
     "old,new,says",
     [("NoAuthorizationBypass                    BOUNDED",
       "NoAuthorizationBypass                    MODELLED-ONLY", "carries the verdict"),
-     ('gate_registry = "SEC-FIDO-001   ', 'gate_registry = "SEC-FIDO-50   ', "drops `SEC-FIDO-001`")],
+     ('gate_registry = "SEC-FIDO-001   ', 'gate_registry = "SEC-FIDO-51   ', "drops `SEC-FIDO-001`")],
 )
 def test_the_registry_row_transcribed_is_named_and_answered_by_this_property_s(
     tmp_path, old, new, says
@@ -1407,7 +1407,7 @@ def test_the_registry_row_transcribed_is_named_and_answered_by_this_property_s(
     today, and the roster is where the alternatives come from rather than a list
     here.
 
-    `50` is `cfgs=50` off the row's own line, so the id swap is answered by this
+    `51` is `cfgs=51` off the row's own line, so the id swap is answered by this
     clause and not by the bare-integer rule."""
     root = tree(tmp_path)
     edit(root, old, new)

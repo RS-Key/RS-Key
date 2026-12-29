@@ -120,6 +120,13 @@ For operator approval on writes, build and flash **`firmware-strict-config`**.
 It restores the presence/PIN checks and refuses ungated transport writes
 ([build.md](build.md)). The runtime flash flag `EF_HARDENED` is separate.
 
+[Async APDU](async-apdu.md) identifiers correlate commands and results.
+They grant no applet permissions. Code with access to the reader can
+observe identifiers, interrupt a prompt or reset the card. Protect the
+PC/SC connection and keep raw exchanges out of logs. Expiry limits how
+long the worker retains an unclaimed reply. It cannot revoke bytes
+already visible to the host.
+
 #### FIDO access over HID and CCID <span id="TM-HOST-TWO-TRANSPORTS"></span>
 
 CTAP2 and U2F run over CTAPHID and [CTAP over CCID](protocol.md#53-ctap-over-ccid).

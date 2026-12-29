@@ -92,6 +92,24 @@ can read its metadata. If startup reports `incompatible store or build`,
 reopen the key with the [matching build](builds.md#pin-the-result).
 Restoring a snapshot also requires a compatible build.
 
+### Reopen a key created with an external ELF
+
+Keep the original combined ELF. When you [supply a Picoem image](builds.md#pin-the-result)
+with `--image`, the library saves its SHA-256. Pass the file again each
+time you start the key or a copy of its snapshot.
+
+```sh
+rsk-emu create lab --backend picoem --image combined.elf
+rsk-emu start lab --image combined.elf --export-only
+rsk-emu stop lab
+rsk-emu snapshot create lab baseline
+rsk-emu start --snapshot baseline --name trial --image combined.elf --export-only
+rsk-emu stop trial
+```
+
+You can move the file. If its contents change, the emulator refuses to
+open the saved state. Omit `--image` for Native and cached builds.
+
 ### Reopen a key with its previous build
 
 Keep a backup before updating. For keys created with a bundled build, set

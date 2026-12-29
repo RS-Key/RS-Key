@@ -3,6 +3,68 @@
 
 use super::*;
 
+struct Interrupted(crate::Presence);
+
+impl crate::UserPresence for Interrupted {
+    fn request(&mut self, _: crate::Confirm<'_>) -> crate::Presence {
+        unreachable!("a token request needs a ceremony")
+    }
+
+    fn request_ceremony(&mut self, confirm: crate::Confirm<'_>) -> crate::Presence {
+        assert!(matches!(
+            confirm.kind,
+            crate::ConfirmKind::Permission { .. }
+        ));
+        self.0
+    }
+
+    fn shows_confirm(&self) -> bool {
+        true
+    }
+
+    fn uv_available(&self) -> bool {
+        true
+    }
+
+    fn collect_pin(&mut self, _: usize, _: &mut [u8]) -> PinEntry {
+        unreachable!("the pad cannot precede consent")
+    }
+}
+
+#[test]
+fn interrupted_consent_preserves_the_transport_cancel_on_both_token_paths() {
+    for (outcome, want) in [
+        (crate::Presence::Timeout, CtapError::OperationDenied),
+        (crate::Presence::Declined, CtapError::OperationDenied),
+        (crate::Presence::Cancelled, CtapError::KeepAliveCancel),
+    ] {
+        for builtin in [false, true] {
+            let (mut fs, mut rng, mut state, plat) = setup_with_pin(PIN);
+            let request = if builtin {
+                plat.get_uv_token_req(PERM_GA as u64)
+            } else {
+                plat.get_token_perms_req(WRONG_PIN, PERM_GA as u64)
+            };
+            let mut out = [0x55; 256];
+            assert_eq!(
+                run_with(
+                    &mut Interrupted(outcome),
+                    &mut fs,
+                    &mut rng,
+                    &mut state,
+                    &request,
+                    &mut out
+                ),
+                Err(want),
+                "builtin={builtin}, consent={outcome:?}"
+            );
+            assert_eq!(ef_pin_retries(&mut fs), MAX_PIN_RETRIES);
+            assert!(!state.paut.in_use);
+            assert_eq!(out, [0x55; 256]);
+        }
+    }
+}
+
 #[test]
 fn interrupted_builtin_uv_never_spends_a_retry_or_issues_a_token() {
     for (outcome, want) in [

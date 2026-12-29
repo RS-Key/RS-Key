@@ -42,8 +42,13 @@ and virtual flash stay with the same key.
 
 In BOOTSEL, **Focus** and **Workbench** keep the board at the same
 zoom. You can rotate it or inspect the back. The display stays blank
-and the board accepts no button or touch input. **Restart firmware** appears once a restart
-is available. Detach an external USB/IP client before restarting.
+and the board accepts no button or touch input. Detach an external
+USB/IP client before choosing **Restart firmware**.
+
+In a [recording](recordings.md), **Restart firmware** and
+`rsk-emu restart` both produce a `power-cycle` event. If you reboot
+through the boot ROM with `picotool`, the event is `bootloader-reboot`.
+In both cases, look for `listening` on the same USB/IP port.
 
 For a local USB connection, use a test key and disconnect physical
 boards in BOOTSEL first. The key name selects the emulator session.
@@ -73,7 +78,8 @@ Run `picotool` on the importing host. After `picotool reboot`, detach
 the old import and wait for `bootloader: false` and `listening: true`
 before importing the firmware. A display key may first need
 [onboarding](desktop/input.md#touchscreen). Native and usbredir have
-no BOOTSEL action.
+no BOOTSEL action. A **Restore** can start a new worker. Read
+`export_port` again before connecting to the restored key.
 
 ## Ask both keys the same question
 

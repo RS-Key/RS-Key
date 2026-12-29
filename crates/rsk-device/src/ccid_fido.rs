@@ -23,13 +23,13 @@ use rsk_sdk::{Apdu, Applet, ResBuf, Sw};
 use rsk_sdk::apdu::CLA_PROPRIETARY;
 
 /// `NFCCTAP_MSG`: one CTAP2 command in the data field, its response in the body.
-const INS_CTAP_MSG: u8 = 0x10;
+pub(crate) const INS_CTAP_MSG: u8 = 0x10;
 /// `NFCCTAP_GETRESPONSE`: the poll a host issues after a `91 00`, and at
-/// `P1 = 0x11` the cancel. This device never answers `91 00` — see `process` below.
-const INS_CTAP_GETRESPONSE: u8 = 0x11;
+/// `P1 = 0x11` the cancel. Active polls terminate at the transport.
+pub(crate) const INS_CTAP_GETRESPONSE: u8 = 0x11;
 /// `NFCCTAP_CONTROL` (CTAP 2.3 §11.3.4). A YubiKey 5.8.0 takes `P1 01` (end of
 /// session) with `P2 00` alone.
-const INS_CTAP_CONTROL: u8 = 0x12;
+pub(crate) const INS_CTAP_CONTROL: u8 = 0x12;
 /// END: the applet stops serving FIDO until it is selected again.
 const P1_CONTROL_END: u8 = 0x01;
 
@@ -65,6 +65,10 @@ pub struct FidoCcidApplet<'a, R: rsk_sdk::Rng + 'static> {
 }
 
 impl<'a, R: rsk_sdk::Rng + 'static> FidoCcidApplet<'a, R> {
+    pub(crate) fn ended(&self) -> bool {
+        self.ended
+    }
+
     pub fn new<PR: rsk_sdk::UserPresence + 'static>(
         state: &'a RefCell<rsk_fido::FidoState>,
         rng: &'a RefCell<R>,
@@ -149,12 +153,8 @@ impl<S: Storage, R: rsk_sdk::Rng + 'static> Applet<Fs<S>> for FidoCcidApplet<'_,
     /// under `00` alone, which is how a YubiKey 5.8.0 answers them. Over CCID no
     /// other class gets here; called directly, one goes to U2F and is refused there.
     ///
-    /// **No `91 00` keep-alive is ever returned**, so the host's GETRESPONSE poll
-    /// loop never runs. A touch wait blocks inside this call while the CCID
-    /// transport streams T=1 time extensions on its own task — the same thing an
-    /// OATH `PROP_TOUCH` calculate and an OpenPGP UIF signature already do, and the
-    /// reason those need no keep-alive of their own either. A poll or a cancel is
-    /// still answered, because a host that gave up on a wait sends one regardless.
+    /// The transport owns keep-alives. Only a poll or cancel with no active
+    /// operation can reach this synchronous dispatcher.
     fn process(&mut self, apdu: &Apdu, fs: &mut Fs<S>, res: &mut ResBuf) -> Sw {
         match (apdu.is_basic_class(), apdu.ins) {
             // Ahead of every other arm: a YubiKey refuses U2F under `80` `6986` here too.
@@ -174,9 +174,7 @@ impl<S: Storage, R: rsk_sdk::Rng + 'static> Applet<Fs<S>> for FidoCcidApplet<'_,
                 res.commit(n);
                 Sw::OK
             }
-            // Nothing is ever pending, so a poll has nothing to report and a cancel
-            // nothing to stop; a YubiKey 5.8.0 answers either, whatever its P1-P2,
-            // with the status of a wait that ran out.
+            // An idle poll or cancel returns the same timeout as a YubiKey 5.8.0.
             (true, INS_CTAP_GETRESPONSE) => {
                 res.push(CtapError::UserActionTimeout.as_u8());
                 Sw::OK

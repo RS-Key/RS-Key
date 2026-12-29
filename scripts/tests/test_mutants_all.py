@@ -502,7 +502,9 @@ def test_attestation_mutations_must_pass_the_feature_build(tree, build_only, pac
 
 
 @pytest.mark.parametrize("build_only", ["", "yes"])
-@pytest.mark.parametrize("feature", ["composite-pqc", "non-resident-keys-global-counter"])
+@pytest.mark.parametrize("feature", [
+    "composite-pqc", "non-resident-keys-global-counter", "largeblob-ext",
+])
 def test_fido_mutations_must_pass_feature_builds(tree, build_only, feature):
     tree.accept("[control] the feature build must catch the mutation\n")
     (tree.fake / "doc-only-mutant").write_text(f"{F}\n")

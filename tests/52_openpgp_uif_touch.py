@@ -8,13 +8,13 @@
     nix develop -c python tests/52_openpgp_uif_touch.py
 
 Imports a P-256 SIG key, enables the SIG User-Interaction-Flag DO (0xD6 = on),
-then drives PSO:CDS. With firmware built `--features up-button` the card blocks
+then drives PSO:CDS. With default button firmware the card blocks
 until BOOTSEL is pressed (the CCID transport streams T=1 time-extensions
 meanwhile, so pcsc doesn't time out); a missed touch → 0x6600
 (SECURE_MESSAGE_EXEC_ERROR). The same applies to DECIPHER (0xD7) and INTERNAL
 AUTHENTICATE (0xD8); SIG is the cleanest single-shot demo.
 
-On the default build (no feature) the touch is auto-confirmed instantly, so this
+On a no-touch test build the touch is auto-confirmed instantly, so this
 is a no-op and the OpenPGP suites are unaffected. The tool restores UIF=off on
 exit, leaving the card clean.
 """
@@ -88,6 +88,11 @@ def main():
             fail(f"{what}: want {expect[0]:02X}{expect[1]:02X}, got {sw1:02X}{sw2:02X}")
         return data, sw1, sw2
 
+    def signature_count():
+        data, _, _ = tx([0x00, 0xCA, 0x00, 0x7A, 0], "GET signature counter")
+        assert bytes(data[:-3]) == bytes.fromhex("7a059303") and len(data) == 7
+        return int.from_bytes(bytes(data[-3:]), "big")
+
     tx(SELECT, "SELECT OpenPGP AID")
     tx(apdu(INS_VERIFY, 0x00, MODE_PW3, PW3_DEFAULT), "VERIFY PW3 (admin)")
 
@@ -99,6 +104,7 @@ def main():
     tx(apdu(INS_PUT_DATA, 0x00, UIF_SIG_DO, bytes([0x01, 0x20])), "PUT UIF_SIG = on")
 
     try:
+        before = signature_count()
         msg = b"UIF-gated signature"
         digest = hashlib.sha256(msg).digest()
         print("\nPSO:CDS — 👉 press the BOOTSEL button now (within 30s)...")
@@ -121,11 +127,11 @@ def main():
             )
         except InvalidSignature:
             fail("signature did not verify")
+        assert signature_count() == before + 1, "one PSO:CDS must increment the signature counter once"
         print(f"  signature VERIFIED after {dt:.1f}s")
         if dt < 0.5:
             print(
-                "\n⚠ returned instantly — firmware built WITHOUT --features up-button "
-                "(UIF auto-confirmed, no touch required)."
+                "\nSignature completed in under half a second. Check for a no-touch build."
             )
         else:
             print("\nPASS — UIF touch gated PSO:CDS.")

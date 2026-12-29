@@ -7,7 +7,9 @@
 //! CTAPHID/CCID and must never panic.
 
 use libfuzzer_sys::fuzz_target;
+mod async_exchange;
 
 fuzz_target!(|data: &[u8]| {
     let _ = rsk_sdk::Apdu::parse(data);
+    async_exchange::check(data);
 });

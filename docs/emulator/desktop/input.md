@@ -26,8 +26,12 @@ spinning until you grab it again. The **…** beside **Rotate** opens
 While rotating, choose **Lock** or press **Escape** to return to the
 front. If you selected **Back**, choose **Board view → Front**. You
 can answer a request once the front is locked in place.
-Turn off **Interface animations and rotation inertia** in **Settings →
-Appearance** to stop the model when you release it and keep the desktop lights steady.
+In **Settings → Appearance**, turn off **Interface animations and
+rotation inertia** to stop the model as soon as you release it. This
+also stops interface transitions. The desktop still shows the key's
+LED changes and the frames the firmware draws on the display. The app
+checks the system's reduced motion preference when the window gains
+focus.
 
 ## Button
 
@@ -147,9 +151,17 @@ The three debug pads read CLK, GND and DIO from left to right.
 The edge pin numbers are on the front.
 
 <details>
-<summary>An unlocked Token2 Pico</summary>
+<summary>The same request during rotation and after Lock</summary>
 
-[![Token2 Pico unlocked for inspection](../../images/emulator/token2-rotate.png)](../../images/emulator/token2-rotate.png)
+While you rotate the board, **Input locked** replaces the prompt.
+Pressing **Space** has no effect.
+
+[![Token2 Pico tilted with input locked](../../images/emulator/token2-rotate.png)](../../images/emulator/token2-rotate.png)
+
+Choose **Lock** or press **Escape**. If the key is still waiting,
+check the request again before you press **BOOT** or **Space**.
+
+[![Token2 Pico facing forward with BOOT highlighted and Space on the confirmation button](../../images/emulator/token2-locked.png)](../../images/emulator/token2-locked.png)
 
 </details>
 

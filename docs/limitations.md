@@ -286,6 +286,11 @@ See [Build options](build.md#flash-size-and-the-memory-map).
   ordinary APDUs. Access still depends on the command's PIN and presence
   policy.
 
+- **Async APDU cannot identify a host process.** Processes sharing one
+  PC/SC reader use the same slot. Hold an exclusive transaction for
+  [the whole exchange](async-apdu.md). Cancellation can stop a prompt.
+  A completed write survives a lost reply.
+
 ## Operational
 
 - **A logical deletion can leave old flash bytes.** Superseded records

@@ -40,7 +40,7 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 <!-- Add changes for the next release here. -->
 
-## [0.5.2] - 2026-12-28
+## [0.5.2] - 2026-12-29
 
 > **Upgrading a 16 MB key provisioned before 0.4.8 wipes its credentials.**
 > The storage location changed in 0.4.8. Before upgrading, register a
@@ -131,6 +131,16 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 #### FIDO and PIV
 
+- PC/SC clients can opt into [Async APDU v1](https://github.com/RS-Key/RS-Key/blob/v0.5.2/docs/async-apdu.md)
+  to follow a command and cancel a prompt on any of the eight applets.
+  Existing clients can keep using ordinary APDUs.
+- FIDO clients can request progress and cancellation over CCID with
+  NFCCTAP polling. Cancelling a permission prompt now returns
+  `KEEPALIVE_CANCEL`. Declining it or letting it time out still returns
+  `OPERATION_DENIED`. **bcdDevice → 0x0C16**.
+- When a site asks the key to find a passkey, the touchscreen now lets
+  you choose from all matching accounts before you approve the sign-in.
+  Button keys keep the browser's account list. **bcdDevice → 0x0C15**.
 - Custom builds can enable `non-resident-keys-global-counter` for sites
   that require a rising counter on non-resident FIDO2 credentials.
   The shared sequence can reveal activity across sites. The 16 release

@@ -192,7 +192,7 @@ fn deselect_slot<C>(applets: &mut [&mut dyn Applet<C>], c: usize, ctx: &mut C) {
 ///
 /// Matched by *shape*, never by INS alone: `0xA4` is also YKOATH's CALCULATE ALL
 /// (P1 `0x00`), so a blanket intercept on the instruction byte would break OATH.
-fn is_select(apdu: &Apdu) -> bool {
+pub fn is_select(apdu: &Apdu) -> bool {
     apdu.ins == 0xA4 && apdu.p1 == 0x04 && (apdu.p2 == 0x00 || apdu.p2 == 0x04)
 }
 

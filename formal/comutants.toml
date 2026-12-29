@@ -2,7 +2,7 @@
 # Copyright (C) 2026 RS-Key contributors
 #
 # Co-refutation: every model mutant, re-made as the code defect it models.
-# The model's 28 Bug* switches each rebuild a real RS-Key defect and MUST go
+# The model's Bug* switches each rebuild a real RS-Key defect and MUST go
 # RED in TLC — that is measured weekly. This file asks the other half of the
 # question: does the SAME defect, injected into the production Rust, go red
 # at the code level too? A mutant the model catches and the code level does
@@ -29,12 +29,9 @@
 # matrix about who catches what.
 
 pending_floor = 0
-# 28 until the token-less makeCredential bridge, and 31 now. The count is an
-# EQUALITY and not a floor, so it moves only with the `Mut_*` roster itself — the
-# three additions are BugUvNotRqdIgnoresRk and BugTokenlessIgnoresAlwaysUv
-# (batch 6) and BugForceChangeIgnored (batch 7). The arithmetic is stated because
-# an earlier version of this comment named two additions beside a count of 31.
-phase2_count = 31
+# The count must equal the Mut_* roster. CCID has its own cancellation
+# guard, independent of the CTAPHID and OTP sites.
+phase2_count = 32
 
 # ---- batch 1: the token/PIN family and the two write orders -----------------
 
@@ -173,6 +170,21 @@ replace = """
 slice = ["cargo", "test", "-p", "rsk-device"]
 expect = "killed"
 note = "a CTAPHID cancel lands whatever transport owns the touch."
+
+[comutant.BugUnscopedCcidCancel]
+status = "patch"
+file = "crates/rsk-device/src/presence.rs"
+find = """
+        if self.wait_scope.load(Ordering::Acquire) == SCOPE_CCID {
+            self.cancel_requested.store(true, Ordering::Release);
+        }
+"""
+replace = """
+        self.cancel_requested.store(true, Ordering::Release);
+"""
+slice = ["cargo", "test", "-p", "rsk-device"]
+expect = "killed"
+note = "a CCID cancellation reaches another transport's wait."
 
 [comutant.BugUnscopedOtpCancel]
 status = "patch"

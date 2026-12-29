@@ -109,6 +109,14 @@ fn dispatch_get_info_ok() {
 }
 
 #[test]
+#[cfg(feature = "largeblob-ext")]
+fn large_blob_extension_withdraws_the_storage_command() {
+    let mut out = [0; 64];
+    let n = dispatch(&[consts::CTAP_LARGE_BLOBS, 0xa2, 1, 1, 3, 0], &mut out);
+    assert_eq!(&out[..n], &[CtapError::InvalidCommand.as_u8()]);
+}
+
+#[test]
 fn dispatch_unknown_command() {
     let mut out = [0u8; 64];
     let n = dispatch(&[0xEE], &mut out);

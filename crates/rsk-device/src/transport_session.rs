@@ -60,13 +60,29 @@ impl Session {
         self.reset_pending || self.state == State::Resetting
     }
 
-    pub fn submit(&mut self) -> Option<u32> {
-        if self.state != State::Idle || self.reset_pending || self.next_ticket >= self.ticket_limit
-        {
+    pub fn discarding_dispatch(&self) -> bool {
+        matches!(self.state, State::DiscardRunning(_))
+    }
+
+    pub fn idle(&self) -> bool {
+        self.state == State::Idle && !self.reset_pending
+    }
+
+    /// Inline CCID replies need their own routing tickets while the worker is busy.
+    pub fn reserve_ticket(&mut self) -> Option<u32> {
+        if self.is_revoked() || self.next_ticket >= self.ticket_limit {
             return None;
         }
         let ticket = self.next_ticket;
         self.next_ticket += 1;
+        Some(ticket)
+    }
+
+    pub fn submit(&mut self) -> Option<u32> {
+        if !self.idle() {
+            return None;
+        }
+        let ticket = self.reserve_ticket()?;
         self.state = State::Queued(ticket);
         Some(ticket)
     }

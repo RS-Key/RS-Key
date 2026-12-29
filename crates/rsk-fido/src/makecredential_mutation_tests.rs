@@ -116,6 +116,20 @@ fn check_truncated_prefix(prefix_len: usize) {
 }
 
 #[test]
+#[cfg(feature = "largeblob-ext")]
+fn large_blob_extension_ignores_the_old_key_and_checks_support() {
+    let mut request = build_request(false);
+    request[0] += 1;
+    request.extend_from_slice(b"\x06\xa1\x6clargeBlobKey\xf6");
+    assert!(!run(&request).0.is_empty());
+
+    let mut request = build_request(false);
+    request[0] += 1;
+    request.extend_from_slice(b"\x06\xa1\x69largeBlob\xa0");
+    assert_eq!(run_err(&request), CtapError::InvalidCbor);
+}
+
+#[test]
 #[cfg(not(feature = "largeblob-ext"))]
 fn the_unadvertised_large_blob_extension_is_skipped_at_any_type() {
     let mut request = build_request(false);

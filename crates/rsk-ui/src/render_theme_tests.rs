@@ -5,6 +5,95 @@ use super::*;
 use crate::theme::Theme;
 
 #[test]
+fn account_picker_reserves_cancel_and_clamps_the_last_page() {
+    assert_eq!(ACCOUNT_CANCEL_RECT, Rect::new(14, NAV_TOP, 212, 32));
+    let rp = Label::clamp(b"example.org");
+    let names = [(Label::clamp(b"Alex"), 1)];
+    for palette in [Theme::Dark, Theme::Light] {
+        palette.with(|| {
+            for (page, total, last) in [(0, 1, None), (2, 6, Some(1))] {
+                let mut panel = Rec::new();
+                render_account_picker(&mut panel, &rp, &names, page, total).unwrap();
+                let mut expected = Rec::new();
+                expected.clear(theme::color(BG)).unwrap();
+                if let Some(last) = last {
+                    render_pager(&mut expected, last, 2).unwrap();
+                }
+                for y in PAGER_PREV_RECT.y..NAV_TOP {
+                    for x in 0..PANEL_W {
+                        assert_eq!(panel.at(x, y), expected.at(x, y), "{palette:?} ({x},{y})");
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[test]
+fn account_picker_keeps_the_domain_suffix_and_separates_duplicate_names() {
+    let rp =
+        Label::clamp_domain(b"login.this-is-a-long-subdomain-for-a-padded-lookalike.example.org");
+    let names = [
+        (Label::clamp(&[b'W'; 70]), 256),
+        (Label::clamp(&[b'W'; 70]), 1),
+    ];
+    for palette in [Theme::Dark, Theme::Light] {
+        let mut panel = Rec::new();
+        palette
+            .with(|| render_account_picker(&mut panel, &rp, &names, 0, 6))
+            .unwrap();
+        assert!(!panel.oob);
+        let mut expected = Rec::new();
+        palette.with(|| {
+            for (i, label) in ["256", "1"].iter().enumerate() {
+                let row = crate::row_rect(PK_LIST_TOP, i as u16);
+                font::right(
+                    &mut expected,
+                    label,
+                    EgPoint::new(208, i32::from(row.y + row.h / 2)),
+                    Role::Body,
+                    theme::ACCENT,
+                    theme::ROW_BG,
+                )
+                .unwrap();
+            }
+            render_pager(&mut expected, 0, 2).unwrap();
+        });
+        for (i, written) in expected.writes.iter().enumerate() {
+            if *written {
+                assert_eq!(panel.px[i], expected.px[i], "{palette:?} pixel {i}");
+            }
+        }
+        assert!(has_color(
+            &panel,
+            ACCOUNT_CANCEL_RECT,
+            palette.color(theme::DANGER)
+        ));
+        let mut title = Rec::new();
+        palette
+            .with(|| {
+                title_bar_to(
+                    &mut title,
+                    rp.as_str(),
+                    theme::TEXT,
+                    false,
+                    PANEL_W - 13,
+                    true,
+                    true,
+                )
+            })
+            .unwrap();
+        for y in STATUS_BAR_H..CONTENT_TOP {
+            for x in 0..PANEL_W {
+                if title.at(x, y) == palette.color(theme::TEXT) {
+                    assert_eq!(panel.at(x, y), palette.color(theme::TEXT));
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn onboarding_lock_has_a_tinted_background_only_in_light_mode() {
     for (palette, disc) in [
         (Theme::Dark, theme::SURFACE),

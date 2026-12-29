@@ -42,6 +42,8 @@ pub const CCID_POWER_OFF: u8 = 0x63;
 pub const CCID_ABORT: u8 = 0x72;
 pub const ABORT_REQUEST: u8 = 0x01;
 pub const CMD_ABORTED: u8 = 0xff;
+/// CCID 1.1 table 6.2-2: a second command reached a busy slot.
+pub const CMD_SLOT_BUSY: u8 = 0xe0;
 pub const ERR_BAD_SEQUENCE: u8 = 6;
 const CCID_SLOT_STATUS: u8 = 0x65;
 const CCID_GET_PARAMS: u8 = 0x6C;

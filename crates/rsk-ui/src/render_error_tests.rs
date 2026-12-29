@@ -160,6 +160,7 @@ fn passkey_lists_details_and_rename_propagate_every_panel_error() {
     }];
     for total in [1, 7] {
         every_draw_failure(|d| render_passkeys_list(d, &rows, 0, total));
+        every_draw_failure(|d| render_account_picker(d, &rp, &[(label, 256)], 0, total));
         every_draw_failure(|d| render_passkeys_page(d, &[], 0, 0, &rows, 0, total));
         for title_is_rp in [false, true] {
             every_draw_failure(|d| render_service(d, &rp, title_is_rp, &accounts, 0, total));

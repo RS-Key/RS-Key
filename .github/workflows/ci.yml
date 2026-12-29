@@ -28,11 +28,8 @@
 #   flavors — eight firmware previews. The same builder runs all board and
 #             feature combinations on its nightly schedule.
 #   knob-builds — build smokes for the compile-time env knobs (docs/build.md),
-#             five parallel rows over `scripts/ci/ci-knobs.sh`: all VIDPID presets,
-#             FW_VERSION, XOSC_DELAY_MULT, FAKE_* test keys, and a check that the
-#             default build bakes this project's own RS-Key identity while the
-#             opt-in Yubico flavor bakes Yubico's (the vendor-mimicking ids are
-#             local interop only, never shipped).
+#             all build-script resolvers plus default and opt-in USB images.
+#             Run all five groups for build inputs, nightly and before release.
 #   knobs   — the aggregate of those rows, and the name `main`'s ruleset requires.
 #             A required check has to be reported by a fixed name; a matrix
 #             reports one per row.
@@ -49,13 +46,16 @@ on:
   push:
     branches: [main, dev]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "11 1 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' }}
 
 jobs:
   changes:
@@ -63,6 +63,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       firmware: ${{ steps.scope.outputs.firmware }}
+      knobs: ${{ steps.scope.outputs.knobs }}
+      knob_groups: ${{ steps.scope.outputs.knob_groups }}
       docs_only: ${{ steps.scope.outputs.docs_only }}
       guides_only: ${{ steps.scope.outputs.guides_only }}
       proofs: ${{ steps.scope.outputs.proofs }}
@@ -81,6 +83,7 @@ jobs:
         shell: bash
         env:
           BASE: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BEFORE: ${{ github.event.before }}
         run: ./scripts/ci/ci-scope.sh --github | tee -a "$GITHUB_OUTPUT"
 
@@ -179,20 +182,16 @@ jobs:
 
   flavors:
     needs: changes
-    if: needs.changes.outputs.firmware == 'true'
+    if: github.event_name != 'schedule' && needs.changes.outputs.firmware == 'true'
     uses: ./.github/workflows/firmware.yml
 
   knob-builds:
     needs: changes
-    if: needs.changes.outputs.firmware == 'true'
+    if: needs.changes.outputs.knobs != 'off'
     strategy:
       fail-fast: false
       matrix:
-        # `scripts/ci/ci-knobs.sh --groups` is the list; keep the two in step, since
-        # a group nobody names is a smoke nobody runs. Grouped rather than one row
-        # per preset: a public repo gets 20 concurrent runners and `flavors`
-        # already wants 24, so past that more rows buy queue time, not wall-clock.
-        group: [vidpid-1, vidpid-2, vidpid-3, identity, misc]
+        group: ${{ fromJSON(needs.changes.outputs.knob_groups) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -212,7 +211,9 @@ jobs:
           restore-keys: cargo-knobs-${{ matrix.group }}-${{ runner.os }}-
 
       - name: knobs (${{ matrix.group }})
-        run: nix develop -c ./scripts/ci/ci-knobs.sh ${{ matrix.group }}
+        env:
+          GROUP: ${{ matrix.group }}
+        run: nix develop -c ./scripts/ci/ci-knobs.sh "$GROUP"
 
   # The name `knobs` is a required status check on `main`, so it has to be
   # reported by *something* whatever the matrix above looks like. Splitting the
@@ -232,12 +233,16 @@ jobs:
       - name: the knob builds all passed (or had nothing to build)
         env:
           SCOPE: ${{ needs.changes.result }}
-          FIRMWARE: ${{ needs.changes.outputs.firmware }}
+          KNOBS: ${{ needs.changes.outputs.knobs }}
+          SELECTED: ${{ needs.changes.outputs.knob_groups }}
           RESULT: ${{ needs.knob-builds.result }}
         run: |
-          echo "scope: $SCOPE, firmware: $FIRMWARE, knob builds: $RESULT"
-          case "$SCOPE/$FIRMWARE/$RESULT" in
-            success/true/success | success/false/skipped) exit 0 ;;
+          echo "scope: $SCOPE, knobs: $KNOBS $SELECTED, builds: $RESULT"
+          test "$SCOPE" = success
+          case "$KNOBS/$RESULT" in
+            full/success) test "$SELECTED" = '["vidpid-1","vidpid-2","vidpid-3","identity","misc"]' ;;
+            quick/success) test "$SELECTED" = '["quick"]' ;;
+            off/skipped) test "$SELECTED" = '[]' ;;
             *) exit 1 ;;
           esac
 

@@ -18,7 +18,7 @@ BUGS=(BugResetGatesFirst BugCredBeforeRp BugTokenSurvivesPinChange
       BugCmWalkIgnoresChannel BugDeleteRpBeforeCred BugBackupSealedNotAGate
       BugConsumeKeepsMcGa BugNoDropStaleCancelAtEntry BugWrongPinKeepsToken
       BugSeedDoesNotLead BugNoTouchRequired BugStateResetAfterWipe
-      BugPanelCancelable BugUnscopedOtpCancel BugLocalPinKeepsToken
+      BugPanelCancelable BugUnscopedOtpCancel BugUnscopedCcidCancel BugLocalPinKeepsToken
       BugSetPinOverExisting BugHostPreemptsLocalWait BugLocalPinIgnoresBudget
       BugPpuatIsAGate BugPinWriteBeforeRevoke
       BugUvNotRqdIgnoresRk BugTokenlessIgnoresAlwaysUv
@@ -64,6 +64,7 @@ target_inv() {
     BugStateResetAfterWipe)     echo ResetNeverWeakensSurvivingState ;;
     BugPanelCancelable)         echo NoCrossTransportTouchConsumption ;;
     BugUnscopedOtpCancel)       echo NoCrossTransportTouchConsumption ;;
+    BugUnscopedCcidCancel)      echo NoCrossTransportTouchConsumption ;;
     BugLocalPinKeepsToken)      echo NoTokenAfterInvalidation ;;
     BugSetPinOverExisting)      echo NoAuthorizationBypass ;;
     BugHostPreemptsLocalWait)   echo NoAuthorizationBypass ;;

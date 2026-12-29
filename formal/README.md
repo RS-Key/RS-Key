@@ -171,6 +171,7 @@ reachable when a second guard independently prevents the defect.
 | `BugLocalPinIgnoresBudget` | the pad honouring the exhausted `EF_PIN` counter (`crates/rsk-display/src/gates.rs::verify_local_pin[device_pin_retries_left…pin_retries_left(&mut fs), };]`) | `NoAuthorizationBypass` |
 | `BugPpuatIsAGate` | `eab4b5c` — `EF_PAUTHTOKEN` back in the deferred phase, where a torn wipe strands a grant with no PIN | `NoAccessibleSecretWithoutGate` |
 | `BugPinWriteBeforeRevoke` | `clientpin.rs::set_pin[// No PIN…let res]` / `crates/rsk-fido/src/clientpin.rs::change_pin[// power cut…let res]` — the new verifier landing before the persistent grant is revoked, at both PIN flows | `NoTokenAfterInvalidation` |
+| `BugUnscopedCcidCancel` | `cancel_ccid_wait` lets CCID cancel a different transport's wait | `NoCrossTransportTouchConsumption` |
 | `BugUnscopedOtpCancel` | `cancel_otp_wait`'s own scope test (`crates/rsk-device/src/presence.rs::cancel_otp_wait[// command reads…}]`) — the second writer of the same cancel flag | `NoCrossTransportTouchConsumption` |
 | `BugLocalPinKeepsToken` | `ends_host_token` (`crates/rsk-display/src/gates.rs::verify_local_pin[Secret…is_some_and]`) — E66, the panel's PIN pad as a fourth door | `NoTokenAfterInvalidation` |
 | `BugSetPinOverExisting` | `clientpin.rs::set_pin[EF_PIN…}]` — setPIN refusing to overwrite a live PIN | `NoAuthorizationBypass` |

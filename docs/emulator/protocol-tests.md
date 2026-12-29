@@ -88,6 +88,22 @@ answer at the terminal. To keep state between runs, `raw --store PATH`
 takes a flash **file**. The managed `start` and `serve` commands take a
 private **directory**. Keep the two formats separate.
 
+### Check APDU progress
+
+Use a fresh virtual key with the default applications enabled. From the
+same shell run the [Async APDU example](../async-apdu.md#try-a-read).
+
+```sh
+python tests/emu.py tests/44_async_apdu.py
+```
+
+The test expects v1 on all eight applets. It checks a successful read,
+an applet error, and ownership of a multi-part FIDO response. An older
+Native adapter can still serve blocking APDUs. To test the firmware
+independently, [boot the combined ELF](#boot-a-combined-elf) and repeat
+the command. Use the [USB tests](#usb-tests) for driver transactions
+and PIN entry.
+
 ### If the default ports are busy
 
 Choose two free loopback ports. Start a new server in the first terminal.
@@ -140,6 +156,19 @@ The native key sends `UPNEEDED` while it waits. A CTAPHID CANCEL on the
 active channel can end the operation before approval. The automatic
 reset window still applies. Use only one of `--auto-touch-ms`, `--touch`
 and `--display`. Run `rsk-emu raw --help` for the complete option list.
+
+To check which channel can cancel a prompt, start a fresh virtual key
+with `rsk-emu raw --touch`. From the firmware checkout, run the following
+command without pressing the button.
+
+```sh
+python tests/emu.py tests/50_user_presence_button.py --cancel
+```
+
+The test sends CANCEL on a second channel. The original channel must
+keep asking for a press. It then cancels on the original channel and
+expects `KEEPALIVE_CANCEL` (`2D`). Use a button image with presence
+enabled for Picoem.
 
 ### Wire formats
 
@@ -198,6 +227,20 @@ export HOST_TARGET=$(rustc --print host-tuple)
 This covers USB enumeration, third-party FIDO clients, PC/SC and OTP
 keyboard reports. A visible HID device with a missing PC/SC reader
 can indicate a missing libccid device entry. See [Linux setup](../linux.md).
+
+To check cancellation through pcsc-lite and libccid, attach one virtual
+display key over USB/IP. Set `RSK_TEST_READER` to its unique reader name.
+Run each command separately, enter one digit on the display and tap Cancel.
+
+```sh
+nix develop -c python tests/53_ccid_pinpad.py --cancel
+nix develop -c python tests/53_ccid_pinpad.py --applet piv --cancel
+```
+
+The test checks that the PIN retry count stays unchanged. It expects
+libccid to report `64 01` for the cancelled secure PIN entry. Other
+drivers may return a PC/SC error instead. This test needs
+`FEATURE_VERIFY_PIN_DIRECT` and cannot run over the raw TCP listener.
 
 ### Import a raw key on Linux
 

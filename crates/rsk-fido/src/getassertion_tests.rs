@@ -23,6 +23,9 @@ mod mutation;
 #[path = "getassertion_discovery_tests.rs"]
 mod discovery;
 
+#[path = "getassertion_selection_tests.rs"]
+mod selection;
+
 struct SeqRng(u64);
 impl Rng for SeqRng {
     fn fill(&mut self, buf: &mut [u8]) {

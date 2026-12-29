@@ -7,6 +7,38 @@
 
 use crate::Confirm;
 
+/// One eligible passkey. Only the trusted display may read these labels.
+pub struct Account<'a> {
+    pub name: &'a [u8],
+    pub display_name: &'a [u8],
+    /// Persistent local slot, to distinguish equal or empty labels.
+    pub slot: u16,
+}
+
+/// Read labels on demand so the device never holds a store's worth of names.
+pub trait Accounts {
+    fn account(&mut self, index: u16) -> Option<Account<'_>>;
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AccountChoice {
+    Selected(u16),
+    Declined,
+    Timeout,
+    Cancelled,
+    Unavailable,
+}
+
+/// Selection precedes the separate approval of the sign-in.
+pub trait AccountPicker {
+    fn select_account(
+        &mut self,
+        rp_id: &str,
+        count: u16,
+        accounts: &mut dyn Accounts,
+    ) -> AccountChoice;
+}
+
 /// Outcome of asking for physical user presence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Presence {
@@ -52,6 +84,11 @@ pub enum PinEntry {
 /// [`request_ceremony`](Self::request_ceremony); the rest defaults to "this
 /// build has no screen", which is what a screenless key is.
 pub trait UserPresence {
+    /// A terminal can print a prompt without offering trusted account selection.
+    fn account_picker(&mut self) -> Option<&mut dyn AccountPicker> {
+        None
+    }
+
     /// Ask for presence on a smartcard touch policy — OpenPGP UIF, a PIV slot,
     /// an OATH/OTP credential, a management/rescue/vendor write. `confirm`
     /// describes the pending operation for a trusted on-screen Approve/Deny

@@ -28,6 +28,7 @@ use alloc::boxed::Box;
 
 use rsk_fido::state::PinLock;
 
+pub mod async_apdu;
 mod ccid;
 mod ccid_fido;
 pub mod click;

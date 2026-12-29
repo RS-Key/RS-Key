@@ -52,10 +52,14 @@ def main():
             f"version={r[20]}.{r[21]}.{r[22]} caps={r[23]:#04x}"
         )
 
+        # An idle CANCEL has no response and cannot poison the next message.
+        write(dev, newcid + b"\x91\x00\x00")
+
         # ---- CTAPHID_PING (single frame) ----
         payload = b"rs-key transport ping"
         write(dev, newcid + b"\x81" + bytes([len(payload) >> 8, len(payload) & 0xFF]) + payload)
         r = read(dev)
+        assert r[:4] == newcid, "PING response arrived on the wrong channel"
         bcnt = (r[5] << 8) | r[6]
         got = r[7 : 7 + bcnt]
         assert r[4] == 0x81, f"PING cmd mismatch: {r[4]:#x}"

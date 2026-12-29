@@ -2047,6 +2047,7 @@ dependencies = [
  "rsk-rescue",
  "rsk-rsa",
  "rsk-sdk",
+ "rsk-secret",
  "rsk-usb",
  "rsk-vendor",
  "zeroize",

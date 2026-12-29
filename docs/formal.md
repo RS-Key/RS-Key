@@ -36,6 +36,33 @@ the required measurement.
 
 <!-- transport-bounds -->
 
+## Cancellation during an APDU
+
+In `RSKeySecurityState`, CTAPHID, CCID and OTP can each cancel a wait
+they own. A local panel operation owns its own wait. The
+`BugUnscopedCcidCancel` negative control removes the CCID scope check.
+`NoCrossTransportTouchConsumption` must then fail on a cancellation
+attributed to the wrong transport. The matching Rust test removes the
+guard in `Arbiter::cancel_ccid_wait`.
+
+[Async APDU](async-apdu.md) uses a separate operation ID within CCID.
+The transport model covers CTAPHID framing. It does not check this ID,
+the APDU lease or when a response fragment is consumed. The applet
+models still apply to the inner command. Discovery and status queries
+never call an applet. EXECUTE reaches the ordinary dispatcher, including
+its PIN, touch, applet enablement and retry checks. Revoking delivery
+cannot undo a completed write.
+
+The Rust tests exercise the channel and worker session together. They
+try every order of a completion, a read, a cancellation, a duplicate
+EXECUTE, a foreign cancellation, a probe and a revocation. They run
+once with a reset and once with lease expiry. They check that each
+response is delivered at most once and that the next command can run.
+Kani checks fragment bounds, rejection of late completion and the
+prompt required for a cancellation. These results assume time advances,
+the worker returns from the applet and cleanup gets a turn. They give
+no wall-clock bound for USB or flash operations.
+
 ## Refinement pilots
 
 The [token pilot](token-refinement.md) compares a projection of

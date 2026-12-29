@@ -166,6 +166,14 @@ See [RS-Key Emulator](emulator/overview.md) for desktop and OS tests,
 image inspection, [USB export](emulator/external-usb.md) for external
 hosts and [firmware builds](emulator/firmware-tests.md) for attestation.
 
+For [Async APDU](async-apdu.md), the socket suite compares blocking
+and wrapped reads on all eight applets. An older Native adapter may
+support only blocking reads on all eight. A mix is a failure. The
+combined image must support v1, reject stale operations and advance
+the test HOTP counter exactly once. Run the
+[standalone test](emulator/protocol-tests.md#check-apdu-progress)
+to require v1 on either backend.
+
 ### picoem model tests
 
 The [picoem fork](https://github.com/RS-Key/picoem) supplies the RP2350
@@ -587,8 +595,10 @@ firmware previews publish from a successful `ci` run. Diff results on
 the accepted survivor list.
 For `rsk-fido` the runner tests the default profile, then
 `composite-pqc,advertise-pqc,preview-sign`, then the same combination with
-`pqc-self-attestation,pqc-long-attestation`. A separate run enables
-`non-resident-keys-global-counter` alone. For `rsk-usb` it also runs
+`pqc-self-attestation,pqc-long-attestation`. Two more runs enable
+`non-resident-keys-global-counter` and `largeblob-ext` separately. The latter
+checks the response map when an assertion includes unsigned extension outputs.
+For `rsk-usb` the runner also enables
 `pqc-long-attestation` to exercise extended replies.
 The IBM Plex tables are compared with fresh generator output by `check.sh`;
 cargo-mutants excludes that generated file.
@@ -733,9 +743,23 @@ and constant-time and owner-binding checks on the built code. Read
 and [`deep-checks.yml`](https://github.com/RS-Key/RS-Key/blob/main/.github/workflows/deep-checks.yml)
 for the current triggers and profiles.
 
+For ordinary firmware changes, `knob-builds` runs the real build scripts
+over all 13 USB presets, checks overrides and rejected values, then links
+the default and Yubikey5 images. Changes to the resolver, USB identity,
+build tools or [build guide](build.md) run all five groups (19 builds).
+The required `knobs` check verifies the selected groups and their result.
+
 The `clients` job builds this firmware with the pinned emulator on Linux
-x86-64 and ARM64. It checks SDK board startup, USB/IP, usbredir and the
-guest examples on relevant PRs, pushes to `main` and `dev`, and `v*` tags.
+x86-64. It checks the package contracts, TypeScript board startup and a
+wheel installed in an empty directory. Transport, client and guest changes
+also run ARM64 and the full guest suite on both architectures, including
+USB/IP, usbredir, all six standalone examples and SDK tests with both
+backends. A `v*` tag runs the full client suite.
+
+Both workflows run their full matrices on code pushes to `main`, nightly,
+on manual dispatch and when the change range is unknown. Before tagging,
+verify both runs against the exact release commit. Docs-only changes keep
+the book checks. The build guide also triggers the full build matrix.
 The CLI, TUI and SDK repositories test their own packages. The
 [emulator checks](https://github.com/RS-Key/rsk-emu/blob/main/.github/workflows/check.yml)
 exercise the Control API and snapshot lifecycle with both SDKs.

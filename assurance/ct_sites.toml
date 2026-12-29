@@ -33,6 +33,78 @@ statement = "The canonical comparator's inlined copies lower to a loop whose onl
 # in the list for the same reason: they are frames the chains name.
 
 [[caller]]
+symbol = "<firmware::worker::Worker>::handle_portal_work::{closure#0}"
+surface = "CCID dispatch of a continuation with an existing operation ID"
+
+[[caller]]
+symbol = "<firmware::worker::Worker>::handle_transport::{closure#0}"
+surface = "CCID transport handling for a continuation"
+
+[[caller]]
+symbol = "<firmware::worker::Worker>::run::{closure#0}"
+surface = "CCID continuation in the secure worker loop"
+
+[[caller]]
+symbol = "<rsk_device::async_apdu::Channel>::auth"
+surface = "Async APDU operation ID comparison"
+
+[[caller]]
+symbol = "<rsk_device::async_apdu::Channel>::prepare"
+surface = "Async APDU CONTINUE ownership check"
+
+[[caller]]
+symbol = "<rsk_device::async_apdu::Channel>::route"
+surface = "Async APDU routing of EXECUTE, POLL and CANCEL"
+
+[[caller]]
+symbol = "<rsk_device::async_apdu::Channel>::route_checked"
+surface = "Async APDU operation ID check before execution, readout or cancellation"
+
+[[caller]]
+symbol = "firmware::__worker_task_task::__worker_task_task_inner_function::{closure#0}"
+surface = "CCID continuation in the secure worker task"
+
+[[caller]]
+symbol = "firmware::trustzone::usb::serialized::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::session<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}>::{closure#0}>"
+surface = "serialization of the CCID session during CONTINUE"
+
+[[caller]]
+symbol = "firmware::trustzone::usb::serialized::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::session<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}>::{closure#0}>::{closure#0}"
+surface = "serialized CCID session access during CONTINUE"
+
+[[caller]]
+symbol = "firmware::worker::ccid::prepare"
+surface = "CCID preparation of a follow-up APDU"
+
+[[caller]]
+symbol = "firmware::worker::ccid::prepare::{closure#0}"
+surface = "CCID session check before renewing the operation ID"
+
+[[caller]]
+symbol = "firmware::worker::ccid::prepare::{closure#0}::{closure#0}"
+surface = "CCID slot check before renewing the operation ID"
+
+[[caller]]
+symbol = "firmware::worker::ccid::slot::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}::{closure#0}>"
+surface = "CCID CONTINUE access to the shared slot"
+
+[[caller]]
+symbol = "firmware::worker::ccid::slot::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}::{closure#0}>::{closure#0}"
+surface = "CCID CONTINUE validation under the slot lock"
+
+[[caller]]
+symbol = "firmware::worker::session::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}>"
+surface = "CCID CONTINUE access to the transport session"
+
+[[caller]]
+symbol = "firmware::worker::session::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}>::{closure#0}"
+surface = "CCID CONTINUE inside the transport session"
+
+[[caller]]
+symbol = "firmware::worker::session::<core::result::Result<(), rsk_sdk::sw::Sw>, firmware::worker::ccid::prepare::{closure#0}>::{closure#0}::{closure#0}"
+surface = "CCID CONTINUE at the session revocation check"
+
+[[caller]]
 symbol = "<rsk_oath::OathApplet>::cmd_set_code::<firmware::flash_storage::FlashStorage>"
 surface = "OATH SET CODE"
 
@@ -139,6 +211,10 @@ surface = "storage v2 counter checkpoint publication and full-set digest validat
 [[caller]]
 symbol = "<rsk_store::authenticated::counter_bank::CounterBank<firmware::flash_storage::SharedFlash>>::write_snapshot::<<rsk_store::authenticated::counters::Counters<firmware::flash_storage::SharedFlash>>::resolve_uncached::{closure#2}>"
 surface = "storage v2 counter checkpoint publication and full-set digest validation"
+
+[[caller]]
+symbol = "<rsk_store::authenticated::counter_bank::CounterBank<firmware::flash_storage::SharedFlash>>::write_snapshot::<<rsk_store::authenticated::counters::Counters<firmware::flash_storage::SharedFlash>>::rekey::{closure#0}>"
+surface = "storage v2 counter checkpoint publication and full-set digest validation during rekey"
 
 [[caller]]
 symbol = "<rsk_store::authenticated::counter_bank::CounterBank<firmware::flash_storage::SharedFlash>>::write_snapshot::<<rsk_store::authenticated::counters::Counters<firmware::flash_storage::SharedFlash>>::write::{closure#1}>"

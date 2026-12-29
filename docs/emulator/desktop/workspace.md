@@ -16,6 +16,18 @@ fits your task. All three views follow the selected key.
 
 </div>
 
+Choose **Shortcuts** in the status bar or press **F1** to see all
+bindings. Close the list with **Escape** before answering a prompt.
+While the list is open, **Space** cannot confirm a request. If shortcuts
+are off, the status bar still opens the list.
+
+<details>
+<summary>Keyboard shortcuts in an empty library</summary>
+
+[![Keyboard shortcuts for navigation, device input and the application](../../images/emulator/shortcuts.png)](../../images/emulator/shortcuts.png)
+
+</details>
+
 When the desktop opens, it selects your last saved key if it is still
 running, otherwise the first running key. To open a specific key
 from a terminal, run `rsk-emu attach alice`. Reopening the window
