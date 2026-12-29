@@ -213,11 +213,8 @@ rsk-emu show-report original
 rsk-emu show-trace original
 ```
 
-To review the recording without a running key, open its `index.html`.
-For the desktop Timeline, start a temporary key with
-`rsk-emu start --name review --export-only`. Open the desktop in the
-same account, then choose **Timeline → Open recording**. Enter
-the path to `original` or select its `report.json` or `trace.zip`.
+Leave the key stopped. In the desktop, choose **Timeline → Open recording**.
+Enter the path to `original` or select its `report.json` or `trace.zip`.
 Choose **Open**. In the read-only Timeline, type `denied` into
 **Find event**. Select **Denied** under **Events**. In **Event details**,
 `waiting` changed from true to false and the pending request cleared.
@@ -232,7 +229,7 @@ Choose **Open**. In the read-only Timeline, type `denied` into
 Select **FIDO · GetAssertion · 27** to see what the client received.
 For the matching request, clear the filter and open **CTAPHID log**.
 A successful preliminary exchange can precede the request that needs
-confirmation. Stop the temporary key with `rsk-emu stop review`.
+confirmation.
 
 In the HTML report, filter for `usb-response`
 and check `request_seq` and `status_code`. In this separate capture,

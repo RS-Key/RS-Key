@@ -32,11 +32,15 @@ what the application sent and how the key replied.
 [Install the desktop and USB client](overview.md#start-here). Launch
 **RS-Key Emulator** or run `rsk-emu` without arguments.
 
-1. Choose **New virtual key** in Focus. Name your key `alice`.
+1. Choose **New virtual key** in Focus. Name your key `alice` and leave **Temporary key** on.
 2. Select **RP2350-One** and **Native**. Leave automatic confirmation
    and **Export only** off so your browser can ask you for a touch.
-3. Choose **Start key**. Wait for **Connected** and **Ready for requests**.
-   If the USB client is unavailable, [check the connection](connections.md).
+3. Choose **Start temporary key**. Wait for **Connected** and **Ready for requests**.
+
+If the local USB/IP client is unavailable, the desktop starts the key
+in **Export only** mode. You can inspect the board and use its controls.
+For a local browser test, [set up the USB client](connections.md),
+recheck it in **Settings → USB/IP**, then start the key again.
 
 Already started `alice` from the [CLI](cli.md)? Run `rsk-emu attach alice`
 to open it in the desktop. Both interfaces control the same key.
@@ -47,11 +51,11 @@ to open it in the desktop. Both interfaces control the same key.
 | --- | --- |
 | [Focus](desktop/input.md) | Check the selected key, site and pending action before answering. |
 | [Workbench](desktop/events.md) | Match `MakeCredential` for registration or `GetAssertion` for sign-in to its response. |
-| [Timeline](recordings.md) | Review the order of events after a failure. A recorded prompt is read-only. |
+| [Timeline](recordings.md#record-a-running-key) | Choose **Start recording** before a test. **Stop recording** opens the saved events for playback. |
 
 When you finish, [stop the key](desktop/workspace.md#leave-the-key-running-or-stop-it).
 Closing the window can leave the key running. To reuse a registration,
-choose [Keep in library](library.md) when you create the key.
+turn off [Temporary key](library.md) when you create the key.
 
 ## Work with a test
 

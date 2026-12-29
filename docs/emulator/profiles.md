@@ -19,6 +19,10 @@ profile or **Edit a copy** next to a built-in template. Enter a
 **Profile name** such as `trial`. The selection in **Board & USB**
 determines which board and interfaces a new key will use.
 
+Choose **RP2350 Button only** for RP2350-One or Token2 Pico.
+**Touch** selects the 2.8″ LCD board. **Touch V2** selects the second
+hardware revision and requires Picoem.
+
 <details>
 <summary>Board and interfaces in the trial profile</summary>
 
@@ -41,6 +45,36 @@ values out of the profile.
 | Update a library entry | Choose **Edit**. Existing keys keep their state |
 | Write a separate TOML file | Choose **Export**, enter an unused path and choose **Export .toml** |
 | Import or remove a profile | Open **Manage library** |
+
+In **Library → Profiles**, expand a row to see the board, USB interfaces
+and setup. **Configure new key** opens the creation form. **Start temporary
+copy** runs the profile directly. Choose **Edit / export** to change the
+profile or write a TOML file. **More** contains **Validate profile**,
+**Rename** and **Delete**. To add a file, choose **Import…**, select the
+TOML file and enter a library name. **Validate file** checks it before import.
+
+### Compare a key with its profile
+
+When you edit a library profile, keys created from it keep their settings.
+In Focus or Workbench, choose **Profile updated → View changes** to open
+**Key settings**. For a stopped key, expand its row in **Library → Devices**.
+The table lists only the settings that differ between **At creation** and
+**Current profile**. Edits on the key itself stay out of this comparison.
+
+For example, if you add OTP to a FIDO-only profile, the original key still
+offers only FIDO after **Restart**. Create a new key to use both interfaces.
+Undo the profile edit and the label disappears.
+
+The desktop tracks temporary and saved keys created from a library profile
+with this version. Older keys, keys created from a TOML path and copies
+restored from snapshots have no link to a profile. Renaming a profile
+preserves the link. Deleting it ends the comparison.
+
+The table hides chip IDs, serial numbers and credentials. It can flag a
+change to a secret reference without reading the secrets file. It does
+not compare secret values.
+
+### Built-in templates
 
 The desktop and `--profile` accept the same four read-only templates.
 
@@ -115,7 +149,7 @@ accept a touch alone.
 ### In the desktop
 
 1. In **New key → Device**, choose **Create profile**. Keep the
-   RP2350-One board and all three USB interfaces. Leave the profile
+   **RP2350 Button only** option and all three USB interfaces. Leave the profile
    name empty for this file-only example.
 2. Open **PINs & secrets**. Enable **FIDO Client PIN**, leave
    **From file** clear and enter `04829071`. The editor masks the
@@ -148,9 +182,9 @@ beside **Device profile** in the new key form to select it instead.
 Choose **Preview** in the form to check the selected profile before
 starting the key.
 
-Name the key `trial`. Leave **State & build → Keep in library** off
-for a temporary key. To [keep the device](library.md) for another
-session, turn it on now. Choose **Start key**.
+Name the key `trial`. Leave **Device → Temporary key** on and choose
+**Start temporary key**. To [keep the key](library.md) for another
+session, turn off **Temporary key** and choose **Create and start**.
 
 ### In a terminal
 

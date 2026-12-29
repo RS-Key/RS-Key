@@ -10,8 +10,16 @@ host worker or a combined firmware ELF for Picoem. Keep your installed
 
 [![Build from bundled sources, a checkout or a Git revision. At launch select a bundled build, cached artifact or external Picoem ELF](../images/emulator/builds.svg)](../images/emulator/builds.svg)
 
-**Build** prepares the device code and puts it in the cache. **Start**
-opens an existing build. A working default key needs no compiler.
+A default key needs no compiler. When a new key needs a different set
+of features, the desktop looks for a matching build in the cache. If
+none matches, it builds the device from the bundled sources and continues
+automatically. This works in **New key** and in **Library → Profiles →
+Start temporary copy**. After editing a profile, you can start a temporary
+copy to try the new settings without changing a saved key.
+
+In a terminal, run `rsk-emu build` before `rsk-emu start` for a new
+combination of features.
+
 If you are building the desktop application itself, use
 [Build from source](install/source.md).
 
@@ -45,11 +53,18 @@ features = ["strict-up"]
    to check the selection and any required features. For a reusable
    file, enter `strict.toml` under **Export to** and click **Export .toml**.
 3. Wait for **Saved locally** and choose **Done**. In **New key**, check
-   the profile and select a backend on **Device**. In **State & build**,
-   expand **Device version & build**. Scroll down to the build controls.
-   Choose **Check prerequisites**, then **Build from source**.
-   A successful build fills **Build ID**. Start the key and check
-   **Device & build**.
+   the profile and select a backend on **Device**. Choose **Start temporary key**
+   or **Create and start**. The first build can take a few minutes.
+   Check **Key settings → Device & build** once the key starts.
+
+**Create** also prepares the build when you save a key without starting
+it. To check your tools first, open **State & build → Device version &
+build** and choose **Check prerequisites**. Enable **Offline build**
+to use only dependencies already on this computer.
+
+For a local checkout or a new Git revision, choose **Build from source**
+explicitly. A successful build fills **Build ID**. If you select a
+specific ID, the emulator requires that exact build.
 
 <details>
 <summary>Filters in the firmware editor</summary>
@@ -135,8 +150,8 @@ rsk-emu status trial
 rsk-emu stop trial
 ```
 
-Before stopping, open the key in the desktop. In **Key settings**,
-choose **Device & build**. Compare the **Build** column with the
+Before stopping, open **Key settings** on the desktop. Under
+**Device & build**, expand **Build details**. Compare the fields with the
 `build` object in `status`. For a browser test, omit `--export-only`
 and [attach locally](connections.md).
 

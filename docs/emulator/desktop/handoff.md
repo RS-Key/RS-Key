@@ -41,8 +41,8 @@ name throughout if you already have an `alice`.
 rsk-emu start --name alice --export-only
 ```
 
-Open `rsk-emu`, choose **Workbench** and select `alice`. Expand the
-inspector to open **Events**. Leave the window open. With the
+Open `rsk-emu`, choose **Workbench** and select `alice`. Choose **Events**
+in the sidebar. Leave the window open. With the
 [Python SDK](../sdk/python.md) installed,
 save this as <a href="#handoff-py" data-example="handoff-py">handoff.py</a> and run `python handoff.py` in terminal B.
 Use an interactive shell with `CI` unset.

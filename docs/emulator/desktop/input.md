@@ -17,21 +17,25 @@ If the board ignores your input, check for **Return to live**.
 
 </div>
 
-Button boards start face up. The display faces you. Both start locked
-in position so a click goes to the key. To inspect the hardware, choose
-**Rotate** or press **R**. Drag to turn the model. A flick keeps it
-spinning until you grab it again. The **…** beside **Rotate** opens
-**Board view**, where you can inspect the back or change the zoom.
+All three boards start upright, facing you. Drag the case or the
+background to turn a board. It stops as soon as you let go. A gesture
+that starts on the touchscreen or **BOOT** stays with the key.
 
-While rotating, choose **Lock** or press **Escape** to return to the
-front. If you selected **Back**, choose **Board view → Front**. You
-can answer a request once the front is locked in place.
-In **Settings → Appearance**, turn off **Interface animations and
-rotation inertia** to stop the model as soon as you release it. This
-also stops interface transitions. The desktop still shows the key's
-LED changes and the frames the firmware draws on the display. The app
-checks the system's reduced motion preference when the window gains
-focus.
+To drag from anywhere on the board, choose **Rotate** or press **R**.
+Once you enter rotation mode, input to the key is locked. Choose
+**Lock** or press **Escape** to return to the front and resume input.
+The board stays fixed even if you drag the case or background.
+Choose **Rotate** or press **R** to turn it again.
+
+The **…** beside **Rotate** opens **Board view**, where you can change
+the zoom or select **Back**. On the Touch LCD, **Back** shows the ribbon
+cables and connector labels. The live image stays on the front as you
+turn the board. Choose **Board view → Front** to resume input.
+
+In **Settings → Appearance**, turn off **Interface animations** to
+stop interface transitions. The desktop still shows LED changes and
+the frames the firmware draws on the display. The app checks the
+system's reduced motion preference when the window gains focus.
 
 ## Button
 
@@ -58,8 +62,11 @@ the operation and relying party.
 
 To confirm, click the outlined BOOT switch or choose **Press BOOT**.
 For the **Space** shortcut, enable shortcuts and keep the live board
-visible in **Focus** or **Workbench → Board**. In **Device & build**
-or **Events**, use the button in the request banner.
+visible in **Focus**, **Workbench** or **Board only**.
+In **Board only**, the response buttons appear below the board for
+the current request. Press **Escape** to inspect the request in the
+full window. In **Events**, use the button in the request banner.
+From **Key settings**, choose **Back to board** to answer.
 
 Answer once and wait for the application. To test a refusal on Native,
 choose **Deny** and
@@ -83,16 +90,17 @@ separate verification. A touch alone need not set UV. Check the
 
 ## Click, double-click and hold
 
-To test the switch between requests, open **New key → Input & USB**.
-Leave automatic confirmation off and select **Enable physical button
-gestures**. You can also start a temporary key from the terminal.
+The desktop enables gestures by default on button keys with manual
+confirmation. To turn them off, clear **Enable physical button gestures**
+in **New key → Input & USB**. The CLI requires `--free-button`.
 Use an unused name and a local USB connection.
 
 ```sh
 rsk-emu start --name alice --free-button
 ```
 
-In **Focus** or **Workbench → Board**, try **Click BOOT** or **Hold**.
+Choose **Timeline → Start recording** before the first gesture.
+In **Focus** or **Workbench**, try **Click BOOT** or **Hold**.
 A presence request replaces these controls with the prompt. For a
 precise interval between clicks or a specific hold time, use the CLI.
 
@@ -102,7 +110,7 @@ rsk-emu button click --name alice --count 2 --interval 200
 rsk-emu button hold --name alice --duration 1500
 ```
 
-Open **Timeline → Events**. Each press and release produces two
+Choose **Timeline → Stop recording**. Each press and release produces two
 **Button** rows. Select the last row to see `down` change from
 `true` to `false` in **Event details → Fields**.
 
@@ -136,7 +144,8 @@ practice key with `rsk-emu stop alice`.
 On a waiting key you can press the highlighted BOOT switch on the
 model. **Space** answers a matching presence request on the selected
 button key when shortcuts are enabled and the desktop has focus.
-A free button gesture requires **Enable physical button gestures**.
+Between requests, click BOOT on the model to send a short press if
+gestures are enabled.
 
 Choose **Board view → Token2 Pico** for the narrow board with a
 white indicator. The back identifies the white LED on GPIO25 and
@@ -182,7 +191,7 @@ with CCID enabled.
 
 Choose **Touch LCD 2.8″** in **New key → Device**. The preview shows
 the firmware splash until the first complete, interactive frame. What you see in
-**Focus** or **Workbench → Board** is the 240 × 320 firmware
+**Focus** or **Workbench** is the 240 × 320 firmware
 framebuffer. Select **Screen only** to hide the housing. The desktop maps
 each touch to a pixel in the displayed frame and sends it on pointer down.
 Keep the pointer inside the screen to hold that point. Leaving the screen,

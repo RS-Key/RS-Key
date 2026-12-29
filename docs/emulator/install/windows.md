@@ -131,10 +131,9 @@ Double-click `rsk-emu.exe` or run `rsk-emu` without arguments.
 1. Open **Settings → USB/IP → Open**. **USB client detected** means
    the app found `usbip.exe`. The next steps test the driver.
 2. Select **New virtual key** in Focus, or **New key** on the toolbar. In **Device**, keep the name `default`, choose
-   **RP2350-One** and select **Native**. Turn off **Keep in library**
-   in **State & build**.
+   **RP2350-One** and select **Native**. Leave **Temporary key** on.
 3. Under **Input & USB**, turn off **Confirm presence automatically**
-   and **Export only (USB/IP)**. Click **Start key**.
+   and **Export only (USB/IP)**. Click **Start temporary key**.
 
 <details>
 <summary>Board selection in a narrow window</summary>
@@ -144,12 +143,13 @@ Double-click `rsk-emu.exe` or run `rsk-emu` without arguments.
 </details>
 
 In **Focus**, wait for **Connected** next to `default`. Open **Workbench**
-and select **Device & build** from the **…** menu. Look for **FIDO** in
-**USB interfaces** and a **FIDO HID** path. If startup times out,
+and choose **Key settings**. Look for **FIDO** in **USB interfaces** under
+**Device & build** and expand **Device details** to find the **FIDO HID** path.
+If startup times out,
 [check USB discovery](#slow-usb-discovery) before starting a second key.
 
 Windows may query the smart card before you open a browser. In
-**Timeline → CCID**, select a PIV SELECT reply and look for `9000`.
+**Workbench → Events**, select a PIV SELECT reply and look for `9000`.
 A subsequent **Power off** event belongs to the card. Check the key's
 connection separately in **Focus** or
 [Device Manager](../../images/emulator/windows-device-manager.png).
@@ -160,7 +160,8 @@ Windows prompt and confirm the request in the emulator.
 
 **Disconnect** removes the USB device while the key keeps running.
 Use **Connect** to plug it back in. **Workbench → … → Stop** ends the session
-and discards this temporary key. Closing the window keeps the key running.
+and discards this temporary key. To keep it running, close the window
+and choose **Keep in background**.
 
 ## Start a key in PowerShell
 

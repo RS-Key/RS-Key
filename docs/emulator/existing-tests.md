@@ -40,7 +40,7 @@ rsk-emu status alice
 ```
 
 For a smart card test, start with `rsk-emu start --name alice --wait-pcsc`
-instead. The desktop equivalent is **New key → Input & USB → Wait for PC/SC → Start key**.
+instead. The desktop equivalent is **New key → Input & USB → Wait for PC/SC → Start temporary key**.
 Leave **Export only** off for a local application.
 
 Wait for `"ready":true` and look for the specific interface your test

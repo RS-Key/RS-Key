@@ -39,7 +39,8 @@ alone cannot tell you whether the process is still running.
 
 ## The window or USB connection disappeared
 
-Closing the desktop leaves the owner running. For a live `alice`,
+Closing the desktop leaves a saved key running. For temporary keys,
+choose **Keep in background** to do the same. For a live `alice`,
 compare `session` with the one your test used.
 
 ```sh
@@ -134,8 +135,8 @@ Here the owner returned the following fields after its worker exited.
 }
 ```
 
-When `actions` includes `power-cycle`, choose **Restart** next to
-**Record** or run the commands below. This boots a new worker from
+When `actions` includes `power-cycle`, choose **Restart** in
+**Workbench** or run the commands below. This boots a new worker from
 the current store. It keeps the owner session and discards pending
 input.
 
@@ -157,6 +158,19 @@ For a touchscreen, finish any startup prompt. For a local application,
 wait for a fresh [USB attachment](connections.md#compare-a-local-detach-and-reconnect)
 before reopening the device.
 
+## Temporary state cleanup
+
+A temporary key runs in a separate process. If that process dies or
+the machine restarts, the session ends. Starting a new key with the
+same name won't recover its credentials.
+
+After an abrupt shutdown, files can remain in the system's temporary
+directory. The next desktop or key startup checks the emulator's private
+temporary folder for the same user and library. It removes marked
+working copies and initial states only when it can acquire their locks.
+Running keys, saved devices, explicit stores and unmarked folders from
+older versions are left alone.
+
 ## Preserve an interrupted key
 
 When a saved key's owner disappears without closing the session,
@@ -167,10 +181,10 @@ write. Preserve them before starting the original.
    Under **Devices**, choose **Refresh** and select `alice`.
    Verify its ID and the **Previous session interrupted** warning.
    If the key is still **In use**, wait for the owner to release it.
-2. Enter `after-interruption` under **Name** and choose **Save snapshot**.
+2. Choose **Save snapshot**, enter `after-interruption` under **Name** and confirm.
    Use an unused name for each incident.
-3. Open **Related snapshots** and select the new entry. Check **Copied
-   from** against the original key ID.
+3. Open **Related snapshots** and expand the new entry. Check
+   `source_id` in **Technical details** against the original key ID.
 
 <details>
 <summary>Interrupted session warning</summary>

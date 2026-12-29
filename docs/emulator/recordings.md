@@ -20,15 +20,51 @@ If you already have a recording, start in Timeline.
 | Measure repeated disconnects | [Run a reconnect test](#measure-two-reconnects) |
 | Repeat a sign-in with the same credential | [Save the starting state before recording](reproduction.md#prepare-a-registered-key) |
 
+## Record a running key
+
+The desktop starts a key with recording off. **Workbench → Events**
+shows recent activity even when **Timeline** says **Not recording**.
+
+1. Select the key in **Timeline** and choose **Start recording**.
+   The recording starts with the key’s current state. Earlier events
+   stay in Workbench.
+2. Choose **Return to live** to answer prompts in Focus. Switch views
+   as needed. The key keeps recording.
+3. In **Timeline**, choose **Stop recording**. The saved session opens
+   for playback and the key stays running. Click the line below
+   **Recorded session** to copy the path. Close the recording to start
+   another one on the same key.
+
+Each run gets a new folder under `recordings` in the
+[emulator library](library.md#where-the-files-live). To save elsewhere,
+set **Report directory** in **Workbench → Tests** and start the recording
+there. To capture startup itself, use [`--record`](#record-a-marker-without-usb).
+
 ## Inspect a recording in Timeline
 
-With all keys stopped, open the recording’s `index.html` in a browser
-or run `rsk-emu show-trace <directory>`.
+Open **Workbench → Recordings**. **Saved recordings** lists sessions in
+the library’s `recordings` folder, most recently updated first. Choose
+**Open in Timeline** next to a session. Use **Refresh** to pick up new
+recordings while the page is open.
 
-With a running key, choose **Workbench → Recordings** or **Timeline →
-Open recording**. USB can stay disconnected. Select the session directory,
-`report.json` or `trace.zip`. Use **Previous** and **Next** for individual
-observations. **Play** follows their timestamps at 0.5×, 1× or 2×.
+For a report someone sent you or one saved elsewhere, choose **Open file…**
+for `report.json` or `trace.zip`, or **Open folder…** for the session folder.
+You can also paste a path and choose **Open**. Playback works with all keys
+stopped and USB disconnected.
+
+In **Timeline** (`3`), choose **Open recording** or drop the file or
+session folder onto the empty view.
+
+Choose **Play** to follow the recorded timestamps at 0.5×, 1× or 2×.
+Use **Pause**, **Previous** and **Next** to inspect individual events.
+Switching views pauses playback. Choose **Recorded session** in Workbench
+to pick up where you left off. **Open recording** lets you replace the
+current recording. **Close recording** returns to the selected key’s
+Timeline if a key is running.
+
+You can also open the recording’s `index.html` in a browser or run
+`rsk-emu show-trace <directory>` in a terminal.
+
 Selecting a marker opens the corresponding event. Narrow the view to
 CTAPHID, CCID or OTP HID, or pick an applet from **All applets**.
 
@@ -140,8 +176,8 @@ leaves attachment to the external consumer.
 ### In the desktop
 
 1. Select a connected key in **Workbench** and click **Tests** in the
-   sidebar. In **Tests & recordings**, type a new **Report directory**
-   or use **Browse…**. Set **Cycles** to `2`,
+   sidebar. Leave **Report directory** empty to use the library or
+   choose a folder with **Browse…**. Set **Cycles** to `2`,
    **Interval (ms)** to `3000` and **Time limit (seconds)** to `120`.
 
 <details>
@@ -153,7 +189,7 @@ leaves attachment to the external consumer.
 
 2. Click **Start recording**, then **Run reconnect test**.
    The blue bar shows **Recording · Reconnect 1 / 2** during the pause.
-   **Finish recording** is unavailable until the test stops.
+   **Stop recording** is unavailable until the test stops.
    **Cancel reconnects** ends the series early.
 
 <details>
@@ -164,7 +200,7 @@ leaves attachment to the external consumer.
 </details>
 
 3. Wait for `cycle-finished` and read `completed`. Click the recording
-   path to copy it, then choose **Finish recording**. In this run the
+   path to copy it, then choose **Stop recording**. In this run the
    series took 4557 ms including the three-second interval. **Idle**
    means the reconnect test has stopped. The blue **Recording** bar
    stays visible until you finish the recording.
@@ -172,7 +208,7 @@ leaves attachment to the external consumer.
 <details>
 <summary>Two completed reconnects</summary>
 
-[![The reconnect test is idle after two cycles. Finish recording is available again.](../images/emulator/cycles.png)](../images/emulator/cycles.png)
+[![The reconnect test is idle after two cycles. You can now stop the recording.](../images/emulator/cycles.png)](../images/emulator/cycles.png)
 
 </details>
 

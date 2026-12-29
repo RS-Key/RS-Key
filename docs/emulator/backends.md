@@ -177,7 +177,7 @@ to measure physical latency, power or electrical behavior.
 
 ## Identify the code you tested
 
-Open **Device & build** or keep the `build` object from each status
+Open **Key settings → Device & build** or keep the `build` object from each status
 reply. The launcher version can be identical across different device
 builds.
 

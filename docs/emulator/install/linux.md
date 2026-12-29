@@ -182,8 +182,7 @@ open its window.
 1. Run `rsk-emu` and open **Settings → USB/IP → Open**.
    **USB client detected** means the emulator found the USB/IP client and controller.
 2. Select **New virtual key** in Focus, or **New key** on the toolbar. Enter `trial` as the **Key name**. Choose
-   **RP2350-One** and **Native**. Turn off **Keep in library** under
-   **State & build** for a temporary key.
+   **RP2350-One** and **Native**. Leave **Temporary key** on under **Device**.
 3. In **Input & USB**, leave **Confirm presence automatically** and
    **Export only (USB/IP)** off. Linux will import the device locally
    and you will answer each request yourself.
@@ -195,7 +194,7 @@ open its window.
 
 </details>
 
-Click **Start key**. In **Focus**, look for **Connected** and **Ready
+Click **Start temporary key**. In **Focus**, look for **Connected** and **Ready
 for requests**. If the key stays at **Starting** but appears in
 `usbip port`, [check access to both HID nodes](#fix-hid-access).
 
@@ -212,8 +211,8 @@ and choose **Inspect events**. Select the **FIDO · GetInfo** reply
 to find the request and decoded response together.
 
 [Try a browser sign-in](../first-key.md#start-the-sample-site) with the
-key already running. Choose **Workbench → … → Stop** when finished. Closing
-the window leaves the key running.
+key already running. Choose **Workbench → … → Stop** when finished.
+To keep the temporary key running, close the window and choose **Keep in background**.
 
 ### Start a key in a terminal
 

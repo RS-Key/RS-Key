@@ -5,7 +5,8 @@
 
 A [running key](control.md) has two connections. A test can control
 the key from one process while your application talks to it through
-USB. Closing the desktop window leaves both connections running.
+USB. To leave both connections running when closing the desktop,
+choose **Keep in background** if prompted about temporary keys.
 
 - **From the top**, follow a button press. The desktop, CLI or SDK
   asks the owner of the running key to deliver input to its worker.
