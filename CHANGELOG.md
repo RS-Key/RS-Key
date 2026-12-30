@@ -38,14 +38,27 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-31
+
+> **Upgrading a 16 MB key provisioned before 0.4.8 wipes its credentials.**
+> The storage location changed in 0.4.8. Before upgrading, register a
+> [second key](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/backup-key.md)
+> and check your [FIDO seed backup](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/seed-backup.md).
+> The seed cannot restore resident passkeys, PIV or OpenPGP keys, OATH
+> accounts or OTP slots. This layout change does not affect 2 MB or 4 MB keys.
+
 ### Added
 
 - OpenPGP keys can sign and authenticate with Ed448 and decrypt with
   X448. Choose **Ed448 + X448** on the display or configure individual
-  slots with GnuPG. Existing keys and flash partitions stay in place.
+  slots with GnuPG. You can generate keys on the device or import them.
+  The flash layout is unchanged. Firmware 0.5.2
+  cannot use the new curves. Check your [OpenPGP client](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/openpgp.md)
+  before changing a slot.
 - FIDO2 accepts Ed448 when a client explicitly requests COSE `-53`.
   The advertised algorithm list and the Ed25519 identifiers stay the
-  same. **bcdDevice → 0x0C19**.
+  same. Some [WebAuthn clients](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/fido2.md#algorithms-available-on-request)
+  filter out Ed448 before contacting the key. **bcdDevice → 0x0C19**.
 - If an upgrade stops in storage recovery, `rsk storage status` with
   CLI 0.3.65 shows which step failed. This read leaves the store intact.
   The migration rules are unchanged. [#192](https://github.com/RS-Key/RS-Key/issues/192)
@@ -58,6 +71,29 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
   the Secure stack. **bcdDevice → 0x0C17**.
 - The display saves a theme before showing the new colors, so pressing
   RESET immediately keeps the selection. **bcdDevice → 0x0C18**.
+
+### Compatibility
+
+- If a key exposes only Rescue after an upgrade, keep the contents intact.
+  Read [storage status](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/cli.md#storage-initialization-and-upgrades)
+  before taking any recovery action. The new status can identify the
+  failed step. The cause on the TenStar board in #192 is still under
+  investigation.
+- OpenPGP and FIDO2 use [cx448 0.2.0](https://docs.rs/crate/cx448/0.2.0)
+  for Ed448. Only OpenPGP uses X448. The library authors report no
+  independent audit. PIV's algorithm list is unchanged.
+- P-521 key agreement took about 10% longer in the emulator after
+  tuning the firmware for size. We have no timing measurement on
+  a physical board for this change.
+
+### Tools
+
+- Preview builds now use [flash.rskey.dev](https://flash.rskey.dev/preview)
+  for the catalog and firmware downloads. The [Playground](https://demo.rskey.dev/)
+  reads preview images from the same service.
+- Scheduled checks no longer share a cancellation group with full
+  mutation runs. The Rekor monitor keeps its place across runs so
+  an interruption leaves the next unchecked entry in the queue.
 
 ## [0.5.2] - 2026-12-29
 
@@ -17240,7 +17276,8 @@ family that keeps the "enterprise" features in the open tree.
   signature of it, and a CycloneDX SBOM. See
   [docs/releases.md](docs/releases.md) to verify a download.
 
-[Unreleased]: https://github.com/RS-Key/RS-Key/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/RS-Key/RS-Key/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/RS-Key/RS-Key/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/RS-Key/RS-Key/compare/v0.5.0...v0.5.2
 [0.5.0]: https://github.com/TheMaxMur/RS-Key/compare/v0.4.11...v0.5.0
 [0.4.11]: https://github.com/TheMaxMur/RS-Key/compare/v0.4.10...v0.4.11
