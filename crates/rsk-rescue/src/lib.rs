@@ -373,11 +373,14 @@ impl<'a> RescueApplet<'a> {
                 Sw::OK
             }
             0x08 => {
-                if apdu.p2 != 0 {
+                if apdu.p2 > 1 {
                     return Sw::INCORRECT_P1P2;
                 }
                 let ready = fs.storage_state() == rsk_fs::storage::StorageState::Ready;
                 res.extend(&[2, u8::from(ready)]);
+                if apdu.p2 == 1 {
+                    res.extend(&[fs.recovery_stage() as u8]);
+                }
                 Sw::OK
             }
             0x09 => {

@@ -100,6 +100,27 @@ storage automatically during boot, before ordinary applets or seed/PIN
 provisioning run. Firmware upgrades require no storage command or physical
 confirmation. Use `rsk storage status` to read the resulting state.
 
+If an upgrade leaves only the Rescue applet available, run
+`rsk storage status` before attempting any recovery command.
+With CLI 0.3.65 and firmware 0.5.3 or later you may see
+
+```text
+storage v2: recovery required
+recovery stage: legacy counter pages
+```
+
+The second line goes to standard error. In this example the key stopped
+while checking the old counter partition. A read failure and unexpected
+page contents can both stop that check. The query reads the saved step
+without changing the device. Firmware 0.5.0 through 0.5.2 reports only
+the first line. See [Rescue status codes](../protocol.md#7-rescue-applet-rs-key-configuration-conduit)
+for all steps.
+
+Keep the key and any existing backup intact. Report the two versions,
+board, flash size, image name and status lines. Keep flash contents,
+private keys and PINs out of public reports. Do not initialize the key
+or import a legacy store just to diagnose the failure.
+
 Migration preserves readable routed values and existing keys, needs temporary
 main-partition space for its manifest and counter backups, and refuses before
 counter erasure if those backups cannot be verified. An interrupted migration
@@ -114,8 +135,8 @@ storage to turn it into a fresh device. The attended `rsk storage initialize`
 and `rsk storage import-legacy` commands remain recovery tools, with physical
 confirmation; normal initialization and upgrades do not need them.
 
-If both commands return `6581`, check `rsk storage status` and preserve
-the flash image. Both commands check for an interrupted import first.
+If a setup attempt returned `6581`, preserve the flash image.
+Both commands check for an interrupted import first.
 A damaged page marker can stop that check before either command writes.
 Older firmware can also report an unreadable OTP key in this state, even
 when the key is readable.

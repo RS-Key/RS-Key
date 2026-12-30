@@ -30,7 +30,7 @@ class CalendarCard(Card):
         if ins == 0x1E:
             if data:
                 status = 0x6700
-            elif p1 in (0, 5, 9, 255) or p1 == 8 and p2 != 0 or p1 == 4 and p2 not in (1, 2):
+            elif p1 in (0, 5, 255) or p1 == 8 and p2 > 1 or p1 == 4 and p2 not in (1, 2):
                 status = 0x6A86
             elif p1 == 4 and self.seconds is None:
                 status = 0x6985
@@ -48,6 +48,10 @@ class CalendarCard(Card):
                     value = b"\x00\x00\x30"
             elif p1 == 7:
                 value = b"\xff\xff"
+            elif p1 == 8 and p2 == 1:
+                value = b"\x02\x01\x03" if self.defect == "stale-stage" else b"\x02\x01\x00"
+            elif p1 == 9:
+                value = b"\x01\x01\xff\xff"
             else:
                 return super().transfer(wire, deadline, observe)
         elif ins == 0x1C and p1 == 2:
@@ -88,6 +92,7 @@ class CalendarCard(Card):
 
 
 @pytest.mark.parametrize("defect,expected", [(None, None), ("civil-noop", "preserves advancing RTC"),
+                                           ("stale-stage", "active storage has no failure stage"),
                                            ("bad-write-clears-clock", "preserves advancing RTC"),
                                            ("bad-flash-totals", "flash usage accounting"), ("ticks-at-boundary", None)])
 def test_complete_calendar_vectors_through_suite_dispatch(tmp_path, defect, expected):

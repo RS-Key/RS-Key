@@ -2,6 +2,7 @@
 // Copyright (C) 2026 RS-Key contributors
 
 use super::*;
+use rsk_fs::storage::RecoveryStage;
 
 #[test]
 fn boot_automatically_migrates_legacy_without_administration() {
@@ -10,6 +11,7 @@ fn boot_automatically_migrates_legacy_without_administration() {
     fs.scan();
     assert_eq!(fs.try_read(CRED, &mut [0; 32]), Err(Error::MemoryFatal));
     fs.boot_storage([0x4B; 16]).unwrap();
+    assert_eq!(fs.recovery_stage(), RecoveryStage::Unavailable);
     assert_imported(&mut fs.into_storage());
     assert_imported(&mut managed(&flash, source()));
 }
@@ -65,6 +67,9 @@ fn automatic_import_read_faults_refuse_before_any_mutation() {
         let mut store = unmounted(&flash);
         assert!(store.boot([0x4B; 16]).is_err(), "read {skip}");
         assert_eq!(store.state(), StorageState::Recovery);
+        if skip == 0 {
+            assert_eq!(store.recovery_stage(), RecoveryStage::Witnesses);
+        }
         assert_eq!(flash.hits(), [1]);
         assert_eq!(
             *flash.inner.bytes.borrow(),
@@ -97,6 +102,7 @@ fn automatic_boot_never_imports_missing_or_damaged_v2_authority() {
         let mut reboot = unmounted(&flash);
         assert_eq!(reboot.boot([0x5A; 16]), Err(Error::MemoryFatal));
         assert_eq!(reboot.state(), StorageState::Recovery);
+        assert_eq!(reboot.recovery_stage(), RecoveryStage::Authority);
         assert_eq!(*flash.inner.bytes.borrow(), damaged);
         assert!(flash.events().iter().all(|event| event.0 == Io::Read));
     }
@@ -148,11 +154,21 @@ fn automatic_import_rejects_nonlegacy_pages_without_repairing_them() {
             drop(media);
             let saved = flash.inner.bytes.borrow().clone();
             flash.arm(&[]);
+            let mut store = unmounted(&flash);
             assert_eq!(
-                unmounted(&flash).boot([0x4B; 16]),
+                store.boot([0x4B; 16]),
                 Err(Error::MemoryFatal),
                 "{partition:?} {damage}"
             );
+            // A closed tail with no start marker breaks the initial manifest lookup.
+            let expected = match (partition == MAIN, damage) {
+                (true, 2) => RecoveryStage::Witnesses,
+                (true, _) => RecoveryStage::LegacyMain,
+                (false, _) => RecoveryStage::LegacyCounters,
+            };
+            let reads = flash.events().len();
+            assert_eq!(store.recovery_stage(), expected);
+            assert_eq!(flash.events().len(), reads);
             assert_eq!(*flash.inner.bytes.borrow(), saved);
             assert!(flash.events().iter().all(|event| event.0 == Io::Read));
         }
@@ -203,6 +219,24 @@ fn a_legacy_counter_ring_with_one_partial_page_and_no_erased_page_still_migrates
 }
 
 #[test]
+fn import_failure_stage_is_cleared_after_recovery() {
+    let flash = provision_legacy();
+    let mut store = unmounted(&flash);
+    flash.arm(&[Rule {
+        io: Io::Program,
+        skip: 0,
+        effect: Effect::Refuse,
+        latched: true,
+    }]);
+    assert!(store.boot([0x4B; 16]).is_err());
+    assert_eq!(store.recovery_stage(), RecoveryStage::PrepareImport);
+    flash.arm(&[]);
+    store.boot([0x5A; 16]).unwrap();
+    assert_eq!(store.recovery_stage(), RecoveryStage::Unavailable);
+    assert_imported(&mut store);
+}
+
+#[test]
 fn activation_without_a_readable_manifest_reports_damage_before_legacy_fallback() {
     let flash = provision_legacy();
     let counters = flash.inner.bytes.borrow()[MAIN.end as usize..].to_vec();
@@ -212,7 +246,9 @@ fn activation_without_a_readable_manifest_reports_damage_before_legacy_fallback(
         effect: Effect::Refuse,
         latched: true,
     }]);
-    assert!(unmounted(&flash).boot([0x4B; 16]).is_err());
+    let mut store = unmounted(&flash);
+    assert!(store.boot([0x4B; 16]).is_err());
+    assert_eq!(store.recovery_stage(), RecoveryStage::ResumeImport);
     assert!(flash.hits()[0] > 0);
     assert_eq!(&flash.inner.bytes.borrow()[MAIN.end as usize..], counters);
     assert!(

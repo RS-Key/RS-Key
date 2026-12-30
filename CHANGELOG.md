@@ -46,6 +46,10 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 - FIDO2 accepts Ed448 when a client explicitly requests COSE `-53`.
   The advertised algorithm list and the Ed25519 identifiers stay the
   same. **bcdDevice → 0x0C19**.
+- If an upgrade stops in storage recovery, `rsk storage status` with
+  CLI 0.3.65 shows which step failed. This read leaves the store intact.
+  The migration rules are unchanged. [#192](https://github.com/RS-Key/RS-Key/issues/192)
+  **bcdDevice → 0x0C1A**.
 
 ### Fixed
 

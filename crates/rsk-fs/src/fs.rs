@@ -193,6 +193,10 @@ impl<S: Storage> Fs<S> {
         self.storage.state()
     }
 
+    pub fn recovery_stage(&self) -> crate::storage::RecoveryStage {
+        self.storage.recovery_stage()
+    }
+
     pub fn storage_root_closed(&self) -> bool {
         self.storage.root_closed()
     }

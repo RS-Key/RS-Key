@@ -1217,6 +1217,7 @@ every selector is supported. Probe read-only selectors individually.
 | `1F` | `00` | `00` | — | — | REBOOT (warm; device drops off bus) |
 | `1F` | `01` | `00` | — | — | REBOOT to BOOTSEL bootloader |
 | `1E` | `08` | `00` | — | `format(1) ‖ ready(1)` | Storage state: `02 01` means active v2 authority; `02 00` means recovery required |
+| `1E` | `08` | `01` | — | `format(1) ‖ ready(1) ‖ stage(1)` | Since 0.5.3. The same two bytes followed by the last failed storage step. Older v2 firmware returns `6A86` |
 | `20` | `00` | `00` | `"INITV2"` | — | Initialize wholly erased storage; physical confirmation required, occupied/active media refused; success queues a warm restart |
 | `20` | `01` | `00` | `"IMPORTV2"` | — | Explicitly trust and import readable legacy records; physical confirmation required; success queues a warm restart |
 
@@ -1238,6 +1239,21 @@ signed image. Rescue `1B/48` only sets that flag and checks that Secure Boot
 is enabled. It does not inspect the running image's rollback metadata.
 An already-set flag returns `9000` without another burn or touch. Follow the
 [production sequence](production.md) for image signing and provisioning.
+
+The extended status read (`80 1E 08 01 00`) returns a step cached in RAM.
+It performs no flash or OTP access. The step identifies the operation that
+stopped. A read error and invalid data can stop the same operation.
+
+| Stage | Operation |
+|---|---|
+| `00` | Storage ready, or no step available if the ready byte is zero |
+| `01` | Set up storage and select its root |
+| `02` | Look for a migration manifest, activation record or authenticated bank headers |
+| `03` | Check the legacy main pages |
+| `04` | Check the legacy counter pages, including the E10 padding check |
+| `05` | Prepare the import, including the directory and counter backups |
+| `06` | Resume the import or finish cleanup |
+| `07` | Open or maintain authenticated storage |
 
 Storage recovery mode exposes CCID with the Rescue AID only. It permits READ
 selectors `03`, `04`, `06`, `07`, `08`, `09`, reboot and storage setup.

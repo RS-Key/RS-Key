@@ -341,6 +341,8 @@ Boot initializes blank media or imports a readable legacy store.
 Import verifies its backups before it erases the old counter
 partition and can resume after interruption. Read faults, damaged
 authority and malformed legacy layouts take the CCID rescue path.
+The backend keeps the failed step in RAM. Rescue can report it even
+when the store cannot be read. A successful mount clears the step.
 See [storage initialization and upgrades](guides/cli.md#storage-initialization-and-upgrades)
 for attended recovery.
 

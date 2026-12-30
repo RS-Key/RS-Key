@@ -4,7 +4,7 @@
 use core::ops::Range;
 use embedded_storage_async::nor_flash::{MultiwriteNorFlash, NorFlash};
 use rsk_fs::Storage;
-use rsk_fs::storage::{StorageAction, StorageState};
+use rsk_fs::storage::{RecoveryStage, StorageAction, StorageState};
 use rsk_sdk::error::{Error, Result};
 use sequential_storage::PageState;
 use sequential_storage::cache::CacheImpl;
@@ -21,6 +21,7 @@ pub struct Managed<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> 
     counter_range: Range<u32>,
     source: Option<KeySource>,
     ready: bool,
+    stage: RecoveryStage,
     last_error: bool,
 }
 
@@ -47,6 +48,7 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Managed<F, C> 
             counter_range,
             source: None,
             ready: false,
+            stage: RecoveryStage::Unavailable,
             last_error: false,
         }
     }
@@ -146,6 +148,7 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Managed<F, C> 
             main_range,
             counter_range,
             source: Some(source),
+            stage: RecoveryStage::Unavailable,
             last_error: false,
         }
     }
@@ -230,6 +233,7 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Managed<F, C> 
 
     fn mount_inner(&mut self) -> Result<()> {
         self.ready = false;
+        self.stage = RecoveryStage::Authority;
         let mut import = Import::new(
             self.flash.clone(),
             self.main_range.clone(),
@@ -244,18 +248,22 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Managed<F, C> 
                 if !import.has_manifest()? {
                     return Err(Error::MemoryFatal);
                 }
+                self.stage = RecoveryStage::ResumeImport;
                 self.check_import_progress()?;
                 import.resume(self.active.as_mut().ok_or(Error::MemoryFatal)?)?
             }
         }
         if import.has_manifest()? {
+            self.stage = RecoveryStage::ResumeImport;
             import.cleanup()?;
             self.open_authority()?;
         }
+        self.stage = RecoveryStage::Authority;
         let active = self.active.as_mut().ok_or(Error::MemoryFatal)?;
         active.repair_activation()?;
         active.close_pre_otp()?;
         active.checkpoint_history()?;
+        self.stage = RecoveryStage::Unavailable;
         self.ready = true;
         self.last_error = false;
         Ok(())
@@ -332,9 +340,14 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Managed<F, C> 
 
     fn check_legacy_pages(&mut self) -> Result<()> {
         let sector = u32::try_from(F::ERASE_SIZE).map_err(|_| Error::MemoryFatal)?;
+        self.stage = RecoveryStage::LegacyCounters;
         let padding =
             super::legacy::read_e10_padding(self.flash.clone(), self.counter_range.clone())?;
-        for range in [self.main_range.clone(), self.counter_range.clone()] {
+        for (range, stage) in [
+            (self.main_range.clone(), RecoveryStage::LegacyMain),
+            (self.counter_range.clone(), RecoveryStage::LegacyCounters),
+        ] {
+            self.stage = stage;
             let mut at = range.start;
             let mut partial = 0;
             let mut open = false;
@@ -367,6 +380,7 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Storage for Ma
     }
     fn boot(&mut self, epoch: [u8; 16]) -> Result<()> {
         self.ready = false;
+        self.stage = RecoveryStage::Root;
         let mut import = Import::new(
             self.flash.clone(),
             self.main_range.clone(),
@@ -374,6 +388,7 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Storage for Ma
             self.key_source()?,
         )?;
         self.key_source()?.current_arm()?;
+        self.stage = RecoveryStage::Witnesses;
         if import.has_manifest()?
             || import.has_activation()?
             || self.headers()?.iter().any(Option::is_some)
@@ -382,7 +397,11 @@ impl<F: NorFlash + MultiwriteNorFlash + Clone, C: CacheImpl<u16>> Storage for Ma
         }
         // Reject raw v2 banks and incomplete legacy erasures before any map repair.
         self.check_legacy_pages()?;
+        self.stage = RecoveryStage::PrepareImport;
         self.administer(StorageAction::ImportLegacy, epoch)
+    }
+    fn recovery_stage(&self) -> RecoveryStage {
+        self.stage
     }
     fn root_closed(&self) -> bool {
         Managed::root_closed(self)

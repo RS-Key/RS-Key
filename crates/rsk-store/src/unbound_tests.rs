@@ -63,6 +63,7 @@ fn an_unbound_store_refuses_all_admission_without_flash_io() {
     let mut out = [0xA5; 36];
     assert_eq!(store.mount(), Err(Error::MemoryFatal));
     assert_eq!(store.boot([0x5A; 16]), Err(Error::MemoryFatal));
+    assert_eq!(store.recovery_stage(), rsk_fs::storage::RecoveryStage::Root);
     assert_eq!(
         store.administer(StorageAction::Initialize, [0x5A; 16]),
         Err(Error::MemoryFatal)
