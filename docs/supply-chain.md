@@ -116,6 +116,12 @@ secure boot, [seal a verified image with your own key](production.md).
 for each covered dependency. An exemption records a gap in review.
 The separate TUI workspace uses `cargo-deny` and Dependabot.
 
+OpenPGP and FIDO2 use `cx448` 0.2.0 with only its `zeroize` feature.
+The [review records](https://github.com/RS-Key/RS-Key/blob/main/supply-chain/audits.toml)
+for this crate, `shake` and `sponge-cursor` describe automated source reviews
+for Cargo Vet. The [crate authors](https://docs.rs/crate/cx448/0.2.0)
+report no independent audit. Treat that as a limitation when choosing a curve.
+
 See the [toolchain inventory](build-evidence.md#the-toolchain-that-builds-it)
 and [release commands](build-evidence.md#the-release-procedure-command-by-command)
 for the pinned inputs, checks and their limits.

@@ -65,6 +65,7 @@ mechanics in [Build options](build.md)):
 | | Default | `--features advertise-pqc` | `--features fips-profile` |
 |---|---|---|---|
 | FIDO signature algorithms (COSE) | ES256 (−7), ES384 (−35), ES512 (−36), ES256K (−47), EdDSA / Ed25519 (−8) | ML-DSA-87 (−50), ML-DSA-65 (−49) and ML-DSA-44 (−48) prepended to the getInfo `algorithms` list | ES256K (−47) removed from the menu |
+| Ed448 (−53) | available on request, omitted from getInfo | same | same |
 | Post-quantum | all three ML-DSA sets negotiable from `pubKeyCredParams` (capability always on); not advertised | advertised in getInfo | same as default |
 | Minimum PIN length | 4 | 4 | 6 |
 | Vendor seed export | allowed | allowed | refused |

@@ -218,6 +218,24 @@ audit or a proof of constant-time code generation. The existing 4.1.3 exemption
 remains the explicitly unaudited base; tests and target checks are separate.
 """
 
+[[audits.cx448]]
+who = "OpenAI Codex (automated source review, 2026-12-30)"
+criteria = "safe-to-deploy"
+version = "0.2.0"
+notes = """
+Checked the published crate against Cargo.lock. No build script. The no_std
+library denies unsafe code apart from the x86_64 AVX2 module. Its private
+token requires CPU and OS feature detection. The packed values and scratch
+storage originate from that token or existing packed values. Target-feature
+calls operate on fixed arrays. The device uses the 32-bit backend. File
+reads for Wycheproof fixtures are test-only.
+Reviewed RS-Key's zeroize-only integration with fixed-width signing keys,
+static secrets and shared secrets. The caller rejects a non-contributory
+result before returning bytes. Optional encoding, allocation and RNG APIs
+are disabled. This review covers the cargo-vet criterion. No independent
+cryptographic audit or timing assurance is claimed.
+"""
+
 [[audits.des]]
 who = "OpenAI Codex (automated integration delta review, 2026-11-29)"
 criteria = "safe-to-deploy"
@@ -393,6 +411,34 @@ this review; those feature flags stay disabled. This automated integration delta
 review is not a full-crate or human audit or a constant-time proof. The existing
 0.10.6 exemption remains the explicitly unaudited base; independent vectors and
 old firmware-store upgrade checks are separate integration evidence.
+"""
+
+[[audits.shake]]
+who = "OpenAI Codex (automated source review, 2026-12-30)"
+criteria = "safe-to-deploy"
+version = "0.1.0"
+notes = """
+Checked the published crate against Cargo.lock. No build script or ambient
+I/O. The no_std library forbids unsafe code. Reviewed both fixed rates,
+the cursor used for padding and reads, and the zeroize feature enabled by
+cx448. The hasher and reader wipe the state and cursor on drop. Keccak and
+the cursor are separate dependencies. This is a cargo-vet source review,
+without independent cryptographic or timing assurance.
+"""
+
+[[audits.sponge-cursor]]
+who = "OpenAI Codex (automated source review, 2026-12-30)"
+criteria = "safe-to-deploy"
+version = "0.1.0"
+notes = """
+Checked the published crate against Cargo.lock. No build script or ambient
+I/O. Reviewed both unreachable_unchecked sites. The private position starts
+at zero or a checked value below RATE. All updates check the bound and u8
+conversion. Full blocks leave only a strict remainder. Reviewed all three
+little-endian casts to byte arrays. Constant checks bound RATE by the
+borrowed u64 storage, bytes have alignment one, every bit pattern is valid
+and each access preserves the input borrow's mutability and lifetime. The
+other byte order uses conversions. This review covers the cargo-vet criterion.
 """
 
 [[audits.universal-hash]]

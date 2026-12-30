@@ -194,7 +194,8 @@ its next command.
 
 - **[OpenPGP](openpgp.md#set-up-openpgp-on-the-display)**. Open **Card setup**
   for PINs, recovery, cardholder fields, three-key setup and the public
-  certificate. Tap Signature, Encryption or Authentication to inspect a
+  certificate. **Create all keys → Ed448 + X448** sets up both curves
+  on an empty card. Tap Signature, Encryption or Authentication to inspect a
   fingerprint or manage that role.
 - **[PIV](piv.md#manage-a-slot-on-the-display)**. Choose 9A, 9C, 9D or 9E.
   For 82–95 open **Retired & F9 → Choose slot**. Each slot shows its

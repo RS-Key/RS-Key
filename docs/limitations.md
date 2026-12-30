@@ -97,9 +97,11 @@ but there has been no independent security audit. Read the
 The `fips-profile` build applies algorithm and PIN restrictions.
 The [FIPS-style profile guide](guides/fips.md) covers its validation status.
 
-- **OpenPGP curves.** The applet supports brainpoolP256r1 and brainpoolP384r1.
-  Its supported set excludes brainpoolP512r1, X448 and Ed448. The
-  advertised algorithm list reflects the implemented curves.
+- **Curve support.** OpenPGP supports brainpoolP256r1 and brainpoolP384r1
+  and excludes brainpoolP512r1. OpenPGP and FIDO2 use
+  [cx448 0.2.0](https://docs.rs/crate/cx448/0.2.0) for Ed448. OpenPGP
+  also uses it for X448. The authors report that this library has not
+  been independently audited. PIV supports neither curve.
 
 - **RSA decryption exposes a padding result.** A host that can drive
   OpenPGP `PSO:DECIPHER` with PW1 verified can distinguish a successful

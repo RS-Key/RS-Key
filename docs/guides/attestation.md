@@ -43,6 +43,7 @@ provides no certificate of device origin.
 | ML-DSA-44 and ML-DSA-65 | `-48`, `-49` | Self |
 | Composites with ML-DSA-44 or ML-DSA-65, including ML-DSA-44 + Ed25519 | `-54`, `-55`, `-56`, `-58` | Self |
 | Standalone Ed25519 | `-8`, `-19` | Basic for Windows Hello compatibility |
+| Ed448 | `-53` | Self when requested explicitly |
 | ML-DSA-87 and ML-DSA-87 + P-384 | `-50`, `-57` | Basic to keep the response within the 7,609-byte CTAPHID limit |
 
 The table describes defaults for the enabled algorithms. With

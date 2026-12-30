@@ -98,6 +98,8 @@ embedded-graphics = { version = "0.8", default-features = false }
 # collision. SipHash is small, no_std, and already present in Cargo.lock.
 siphasher = { version = "1.0", default-features = false }
 minicbor = { version = "2.2", default-features = false }
+# Ed448 and X448 share one no_std backend. Enable its key and SHAKE wipes.
+cx448 = { version = "=0.2.0", default-features = false, features = ["zeroize"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic", "ecdh"] }
 # Additional FIDO2 signing curves; same 0.14 RustCrypto ecosystem as p256.
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic", "ecdh"] }
@@ -176,6 +178,10 @@ opt-level = 3
 # the placement of the P-256 and P-384 paths in rsk-ec.
 [profile.release.package.rsk-p521]
 opt-level = "z"
+
+# Keep one copy of the subtle barrier in the aligned Curve25519 group.
+[profile.release.package.cx448]
+opt-level = 2
 
 [profile.release.package.minicbor]
 opt-level = "s"

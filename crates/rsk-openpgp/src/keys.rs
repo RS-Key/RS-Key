@@ -25,8 +25,8 @@ pub use rsk_rsa::RsaKey;
 use crate::Rng;
 use crate::consts::*;
 use crate::dobj::{
-    ATTR_BP256R1, ATTR_BP384R1, ATTR_CV25519, ATTR_ED25519, ATTR_P256K1, ATTR_P256R1, ATTR_P384R1,
-    ATTR_P521R1,
+    ATTR_BP256R1, ATTR_BP384R1, ATTR_CV25519, ATTR_ED448, ATTR_ED25519, ATTR_P256K1, ATTR_P256R1,
+    ATTR_P384R1, ATTR_P521R1, ATTR_X448,
 };
 use crate::pin::{Session, load_dek};
 
@@ -284,7 +284,7 @@ fn dek_unseal<S: Storage, const N: usize>(
 /// Map a stored algorithm-attribute (`[algo_id ‖ oid]`) to its curve by matching
 /// the **OID only**: for a NIST curve the leading id byte is `ECDSA` (0x13) on a
 /// signing key but `ECDH` (0x12) on the decipher key, yet both denote the same
-/// curve. Unsupported curves (X448 / Ed448) return `None`.
+/// curve. The 448 attributes bind the operation as well as the OID.
 pub fn curve_from_attr(attr: &[u8]) -> Option<Curve> {
     let oid = attr.get(1..)?;
     fn oid_of(tmpl: &[u8]) -> Option<&[u8]> {
@@ -306,6 +306,10 @@ pub fn curve_from_attr(attr: &[u8]) -> Option<Curve> {
         Some(Curve::Ed25519)
     } else if Some(oid) == oid_of(ATTR_CV25519) {
         Some(Curve::X25519)
+    } else if Some(attr) == ATTR_ED448.get(1..) {
+        Some(Curve::Ed448)
+    } else if Some(attr) == ATTR_X448.get(1..) {
+        Some(Curve::X448)
     } else {
         None
     }

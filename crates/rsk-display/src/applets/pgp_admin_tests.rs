@@ -309,11 +309,46 @@ fn certificate_cancellation_and_each_binding_follow_the_owner_decision() {
 }
 
 #[test]
+fn three_key_presets_offer_curve448_and_keep_rsa_in_the_single_role_menu() {
+    let env = Env::new();
+    let mut ui = env.ui(taps(&[back()]));
+    assert_eq!(env.local(&mut ui).pgp_generate(None), None);
+    let mut expected = env.ui(Pad::idle());
+    rsk_ui::render_key_menu(
+        &mut expected.frame(),
+        "Three new keys",
+        &[
+            ("Ed25519 + CV25519", ""),
+            ("P-256", ""),
+            ("P-384", ""),
+            ("Ed448 + X448", ""),
+        ],
+    )
+    .unwrap();
+    assert_eq!(ui.panel.raster_hash(), expected.panel.raster_hash());
+    assert!(ui.touch.0.is_empty());
+    assert_eq!(ui.hooks.card_changed, 0);
+
+    let mut ui = env.ui(taps(&[row(3), back()]));
+    assert_eq!(env.local(&mut ui).pgp_generate(None), None);
+    rsk_ui::render_key_menu(
+        &mut expected.frame(),
+        "Touch policy",
+        &[("Required", ""), ("Off", ""), ("Permanent", "")],
+    )
+    .unwrap();
+    assert_eq!(ui.panel.raster_hash(), expected.panel.raster_hash());
+    assert!(ui.touch.0.is_empty());
+    assert_eq!(ui.hooks.card_changed, 0);
+}
+
+#[test]
 fn after_generating_three_keys_only_the_first_row_opens_certificate_setup() {
     let mut points = vec![row(0), row(0)];
     points.extend(pin_entry(b"20240229"));
     points.extend(pin_entry(PW3_DEFAULT));
-    for (choice, result) in [(0, None), (1, Some(()))] {
+    for (preset, choice, result) in [(0, 0, None), (0, 1, Some(())), (3, 1, Some(()))] {
+        points[0] = row(preset);
         let env = Env::new();
         let pad = Pad::taps_then_hold(&points, center(rsk_ui::DEL_HOLD_RECT))
             .then_taps(&[row(choice), back()]);
@@ -322,6 +357,13 @@ fn after_generating_three_keys_only_the_first_row_opens_certificate_setup() {
         assert_eq!(ui.hooks.card_changed, 1);
         let mut fs = env.fs.borrow_mut();
         assert!(fs.has_key(EF_PK_SIG) && fs.has_key(EF_PK_DEC) && fs.has_key(EF_PK_AUT));
+        if preset == 3 {
+            let slots = rsk_openpgp::info::read_info(&mut fs).slots;
+            assert_eq!(
+                slots.map(|slot| slot.algo.label()),
+                ["Ed448", "Cv448", "Ed448"]
+            );
+        }
         assert!(!fs.has_data(EF_CH_1));
     }
 }
@@ -329,15 +371,18 @@ fn after_generating_three_keys_only_the_first_row_opens_certificate_setup() {
 #[test]
 fn each_algorithm_reaches_confirmation_before_generating_any_key() {
     let env = Env::new();
-    for (index, label) in [
-        "Ed25519", "P-256", "P-384", "RSA 2048", "RSA 3072", "RSA 4096",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let mut points = vec![row(index.min(3) as u16)];
-        if index >= 3 {
-            points.push(row((index - 3) as u16));
+    for (index, rsa, label) in [
+        (0, None, "Ed25519"),
+        (1, None, "P-256"),
+        (2, None, "P-384"),
+        (3, Some(0), "RSA 2048"),
+        (3, Some(1), "RSA 3072"),
+        (3, Some(2), "RSA 4096"),
+        (4, None, "Ed448"),
+    ] {
+        let mut points = vec![row(index)];
+        if let Some(size) = rsa {
+            points.push(row(size));
         }
         points.push(row(0));
         points.extend(pin_entry(b"20240229"));

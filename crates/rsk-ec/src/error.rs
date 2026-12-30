@@ -30,10 +30,10 @@ pub enum EcError {
     /// `Sw::WRONG_DATA`, as a YubiKey 5.8.0 does in both OpenPGP and PIV.
     BadPoint,
     /// The peer point decodes but is unusable: a coordinate off the field or the
-    /// curve, or an X25519 point of small order. The tables answer `MEMORY_FAILURE`,
+    /// curve, or a non-contributory X25519/X448 point. The tables answer `MEMORY_FAILURE`,
     /// as a YubiKey 5.8.0's OpenPGP does; PIV's agreement answers `6A80` before them.
     RejectedPoint,
-    /// The curve does not offer this operation at all: X25519 never signs,
-    /// Ed25519 never agrees. Applets answer `Sw::FUNC_NOT_SUPPORTED`.
+    /// The curve does not offer this operation. X25519 and X448 never sign,
+    /// Ed25519 and Ed448 never agree. Applets answer `Sw::FUNC_NOT_SUPPORTED`.
     Unsupported,
 }

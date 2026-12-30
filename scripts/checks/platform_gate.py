@@ -2061,7 +2061,7 @@ def check_published_ids(ids, findings, mentions):
     a reader to several of these ids in prose, and a rename or a deletion here
     would leave the page authoritative and pointing at nothing. Not the other
     reverse — holding every SECTION to an accepted-risk row was measured and
-    refused: most of that page's sections publish feature gaps (brainpool, X448,
+    refused: most of that page's sections publish feature gaps (brainpoolP512r1,
     the USB identity) that are not platform assumptions at all, so the rule would
     be red by construction over content it has no business governing, which is
     the decoration this file refuses everywhere else. The counts that used to

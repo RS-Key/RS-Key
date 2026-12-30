@@ -38,6 +38,15 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ## [Unreleased]
 
+### Added
+
+- OpenPGP keys can sign and authenticate with Ed448 and decrypt with
+  X448. Choose **Ed448 + X448** on the display or configure individual
+  slots with GnuPG. Existing keys and flash partitions stay in place.
+- FIDO2 accepts Ed448 when a client explicitly requests COSE `-53`.
+  The advertised algorithm list and the Ed25519 identifiers stay the
+  same. **bcdDevice → 0x0C19**.
+
 ### Fixed
 
 - On display keys, **Show recovery phrase** and **Factory reset** could

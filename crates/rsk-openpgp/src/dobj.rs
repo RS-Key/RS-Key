@@ -46,20 +46,11 @@ pub(crate) const ATTR_CV25519: &[u8] = &[
 pub(crate) const ATTR_ED25519: &[u8] = &[
     10, ALGO_EDDSA, 0x2b, 0x06, 0x01, 0x04, 0x01, 0xda, 0x47, 0x0f, 0x01,
 ];
+pub(crate) const ATTR_ED448: &[u8] = &[4, ALGO_EDDSA, 0x2b, 0x65, 0x71];
+pub(crate) const ATTR_X448: &[u8] = &[4, ALGO_ECDH, 0x2b, 0x65, 0x6f];
 
-// The algorithms each slot supports. `emit_algoinfo` publishes these in DO `0xFA`
-// and `putdata` accepts nothing else into C1/C2/C3 — one definition, so the card
-// can never generate a key it does not advertise (OpenPGP 3.4 §4.4.3.9: "a card
-// should reject unsupported values in the DO"). Without the check, `nbits` came
-// straight off the wire and `rsk_rsa::RsaKeygen::usable` took any 32-byte
-// multiple, so a PW3 holder could set 512 and have the *owner* generate a
-// factorable key later.
-//
-// §4.4.3.9 also makes this the machine-readable contract a terminal is told to
-// use for key import, so an entry here is a promise, not a wish list: X448 and
-// Ed448 sat in it while GENERATE and IMPORT refused them, and the only thing a
-// host could do with the advertisement was store an attribute that left the slot
-// dead — `gpg --card-status` showing Ed448 for a slot where nothing works.
+// OpenPGP 3.4 §4.4.3.9. DO 0xFA, PUT DATA, GENERATE and IMPORT share these
+// lists so each advertised slot can create and use its key at the stated size.
 pub(crate) const ALGO_SIG_SUPPORTED: &[&[u8]] = &[
     ATTR_RSA1K,
     ATTR_RSA2K,
@@ -72,6 +63,7 @@ pub(crate) const ALGO_SIG_SUPPORTED: &[&[u8]] = &[
     ATTR_BP256R1,
     ATTR_BP384R1,
     ATTR_ED25519,
+    ATTR_ED448,
 ];
 pub(crate) const ALGO_DEC_SUPPORTED: &[&[u8]] = &[
     ATTR_RSA1K,
@@ -85,6 +77,7 @@ pub(crate) const ALGO_DEC_SUPPORTED: &[&[u8]] = &[
     ATTR_BP256R1,
     ATTR_BP384R1,
     ATTR_CV25519,
+    ATTR_X448,
 ];
 pub(crate) const ALGO_AUT_SUPPORTED: &[&[u8]] = ALGO_SIG_SUPPORTED;
 /// The attestation key's one algorithm: the card mints it, and `DA` takes no write.
@@ -118,6 +111,9 @@ pub(crate) fn advertised_algo(fid: u16, data: &[u8]) -> bool {
         let Some(val) = rest.get(..n as usize) else {
             return false;
         };
+        if *a == ATTR_X448 {
+            return data == val;
+        }
         match (val.split_first(), data.split_first()) {
             // ECDSA (0x13) and ECDH (0x12) over the same OID name the same curve —
             // which one a slot carries depends on how the key is used, and MSE can

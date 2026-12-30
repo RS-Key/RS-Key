@@ -325,20 +325,29 @@ where
 
     fn pgp_generate(&mut self, role: Option<Role>) -> Option<()> {
         let title = role.map_or("Three new keys", name);
-        let choices = if role.is_some() { 4 } else { 3 };
-        let curve = match role {
-            Some(Role::Decrypt) => "Curve25519",
-            Some(_) => "Ed25519",
-            None => "Ed25519 + CV25519",
+        let (curve, curve448) = match role {
+            Some(Role::Decrypt) => ("Curve25519", "X448"),
+            Some(_) => ("Ed25519", "Ed448"),
+            None => ("Ed25519 + CV25519", "Ed448 + X448"),
         };
-        let (algo, label) = match self.key_menu(
-            title,
-            &[(curve, ""), ("P-256", ""), ("P-384", ""), ("RSA", "")][..choices],
-        )? {
+        let mut choices = [
+            (curve, ""),
+            ("P-256", ""),
+            ("P-384", ""),
+            (curve448, ""),
+            ("RSA", ""),
+        ];
+        let count = if role.is_some() {
+            choices.swap(3, 4);
+            choices.len()
+        } else {
+            choices.len() - 1
+        };
+        let (algo, label) = match self.key_menu(title, &choices[..count])? {
             0 => (Algorithm::Curve25519, curve),
             1 => (Algorithm::P256, "P-256"),
             2 => (Algorithm::P384, "P-384"),
-            _ => match self.key_menu(
+            3 if role.is_some() => match self.key_menu(
                 "RSA",
                 &[("RSA 2048", ""), ("RSA 3072", ""), ("RSA 4096", "")],
             )? {
@@ -346,6 +355,7 @@ where
                 1 => (Algorithm::Rsa3072, "RSA 3072"),
                 _ => (Algorithm::Rsa4096, "RSA 4096"),
             },
+            _ => (Algorithm::Curve448, curve448),
         };
         let touch = self.pgp_touch()?;
         let mut date = [0; 8];

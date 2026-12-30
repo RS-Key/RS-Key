@@ -43,6 +43,8 @@ const OID_RSA_ENC: &[u8] = &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0
 // SPKI algorithm with absent parameters.
 const OID_ED25519: &[u8] = &[0x2B, 0x65, 0x70];
 const OID_X25519: &[u8] = &[0x2B, 0x65, 0x6E];
+const OID_ED448: &[u8] = &[0x2B, 0x65, 0x71];
+const OID_X448: &[u8] = &[0x2B, 0x65, 0x6F];
 const OID_AT_COUNTRY: &[u8] = &[0x55, 0x04, 0x06];
 const OID_AT_ORG: &[u8] = &[0x55, 0x04, 0x0A];
 const OID_AT_CN: &[u8] = &[0x55, 0x04, 0x03];
@@ -153,8 +155,7 @@ pub enum Spki<'a> {
         n: &'a [u8],
         e: &'a [u8],
     },
-    /// RFC 8410 raw key — Ed25519 (id-Ed25519) or X25519 (id-X25519). `point` is
-    /// the 32-byte public key; the algorithm carries no parameters.
+    /// RFC 8410 raw public key. The algorithm carries no parameters.
     Rfc8410 {
         curve: Curve,
         point: &'a [u8],
@@ -232,13 +233,13 @@ fn spki(w: &mut DerRev, key: &Spki) -> Result<(), Error> {
         }
         Spki::Rfc8410 { curve, point } => {
             // RFC 8410 §4: AlgorithmIdentifier is the bare OID (no parameters),
-            // subjectPublicKey is the raw 32-byte key.
+            // subjectPublicKey is the raw key.
             let mb = w.mark();
             w.raw(point)?;
             w.byte(0x00)?;
             w.close(0x03, mb)?;
             let ma = w.mark();
-            w.oid(oid_8410(*curve)?)?;
+            w.oid(oid_8410(*curve, point.len())?)?;
             w.close(0x30, ma)?;
         }
     }
@@ -258,10 +259,12 @@ fn curve_oid(c: Curve) -> Result<&'static [u8], Error> {
     }
 }
 
-fn oid_8410(c: Curve) -> Result<&'static [u8], Error> {
-    match c {
-        Curve::Ed25519 => Ok(OID_ED25519),
-        Curve::X25519 => Ok(OID_X25519),
+fn oid_8410(c: Curve, len: usize) -> Result<&'static [u8], Error> {
+    match (c, len) {
+        (Curve::Ed25519, 32) => Ok(OID_ED25519),
+        (Curve::X25519, 32) => Ok(OID_X25519),
+        (Curve::Ed448, rsk_ec::ED448_KEY_LEN) => Ok(OID_ED448),
+        (Curve::X448, rsk_ec::X448_KEY_LEN) => Ok(OID_X448),
         _ => Err(Error::Encoding),
     }
 }

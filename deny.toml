@@ -117,6 +117,10 @@ deny = [
     # layer through it.
     { crate = "rsk-ec", wrappers = ["rsk-fido", "rsk-openpgp", "rsk-piv", "rsk-x509"], reason = "R3: the EC layer is reached only by the applets that sign or seal an EC key, and the certificate builder they sign through" },
     { crate = "rsk-p521", wrappers = ["rsk-ec"], reason = "R3: only the EC layer uses the P-521 multipliers" },
+    { crate = "cx448", wrappers = [
+        "rsk-ec",
+        "rsk-fido",      # dev-only: verify packed attestation and assertion signatures
+    ], reason = "R3: the EC layer owns Ed448 and X448 key operations" },
     { crate = "rsk-rsa", wrappers = ["firmware", "rsk-device", "rsk-openpgp", "rsk-piv"], reason = "R3: the RSA layer is reached by an allowlisted applet or a composition root" },
     { crate = "rsk-x509", wrappers = ["rsk-openpgp", "rsk-piv"], reason = "R3: the certificate builder is reached only by the card applets that write certificates" },
 ]

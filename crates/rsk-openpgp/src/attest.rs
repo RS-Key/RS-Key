@@ -344,7 +344,9 @@ fn write_statement<S: Storage>(
         let point = point.get(..plen).ok_or(Sw::EXEC_ERROR)?;
         let curve = key.curve();
         let spki = match curve {
-            Curve::Ed25519 | Curve::X25519 => Spki::Rfc8410 { curve, point },
+            Curve::Ed25519 | Curve::X25519 | Curve::Ed448 | Curve::X448 => {
+                Spki::Rfc8410 { curve, point }
+            }
             _ => Spki::Ec { curve, point },
         };
         rsk_x509::build(&leaf(spki), &signer, rng, &mut cert)

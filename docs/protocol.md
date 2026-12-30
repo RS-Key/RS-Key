@@ -639,7 +639,8 @@ RS-Key implements:
   **Packed attestation** normally carries `{alg, sig}`. The credential key
   signs `authData ‖ clientDataHash` with its exact COSE algorithm. Standalone
   Ed25519 (`-8`, `-19`) and ML-DSA-87 (`-50`, `-57`) use `{alg: -7, sig, x5c}`
-  with the device certificate by default. ML-DSA-44 + Ed25519 (`-58`) self-attests.
+  with the device certificate by default. Ed448 (`-53`) and ML-DSA-44 +
+  Ed25519 (`-58`) self-attest.
   See [ordinary registration](guides/attestation.md#ordinary-registration)
   for all identifiers. Enterprise requests retain certificate-based signing.
   **makeCredential accepts `attestationFormatsPreference` (request
@@ -688,7 +689,10 @@ RS-Key implements:
   curve-explicit ids ESP256 `-9`, Ed25519 `-19`, ESP384 `-51` and ESP512 `-52`
   are negotiable and unadvertised on the same terms, and the attested key
   carries the id the request selected rather than the classic spelling of the
-  same curve.
+  same curve. An explicit `-53` selects Ed448. Its public COSE_Key is
+  `{1: 1, 3: -53, -1: 7, -2: x}`, with a 57-byte `x` and no `y`.
+  The 114-byte signature covers `authenticatorData || clientDataHash`
+  using pure Ed448 with an empty context.
   (`crates/rsk-fido/src/consts.rs`.)
 - **Optional PQ statements.** `pqc-self-attestation` extends `packed`
   `{alg, sig}` to ordinary ML-DSA-87 (`-50`) and its P-384 composite (`-57`).
@@ -744,6 +748,14 @@ RS-Key implements:
 - **OTP**: Yubico OTP / HOTP keyboard + CCID.
 - **OpenPGP card 3.x.** An unreadable variable GET DATA child or password-status
   record makes the complete response fail with `6581` and no body.
+  Algorithm information (`FA`) includes Ed448 (`16 2B 65 71`) for C1 and
+  C3 and X448 (`12 2B 65 6F`) for C2. Import an Ed448 seed of 57 bytes
+  or an X448 private key of 56 bytes. Public tag `86` carries the raw
+  57-byte or 56-byte public key, respectively, without a point prefix.
+  PSO:CDS and INTERNAL AUTHENTICATE use pure Ed448 with an empty context
+  over the supplied bytes and return 114 bytes. PSO:DECIPHER takes a
+  56-byte little-endian X448 coordinate in `A6/7F49/86`, returns a
+  56-byte shared secret and refuses an all-zero result.
   PUT DATA C1/C2/C3 changes a slot's algorithm
   attribute; when the value changes, RS-Key invalidates that slot's existing
   private/public key pair before the new attribute becomes visible. An

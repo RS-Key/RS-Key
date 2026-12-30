@@ -3,7 +3,7 @@
 
 use super::*;
 
-fn hex_bytes<const N: usize>(value: &str) -> [u8; N] {
+pub(super) fn hex_bytes<const N: usize>(value: &str) -> [u8; N] {
     assert_eq!(value.len(), N * 2);
     core::array::from_fn(|i| u8::from_str_radix(&value[2 * i..2 * i + 2], 16).unwrap())
 }
@@ -73,6 +73,8 @@ fn dropping_each_private_key_variant_wipes_its_live_scalar() {
         PrivKey::Bp384([0x5a; 48]),
         PrivKey::Ed25519([0x5a; 32]),
         PrivKey::X25519([0x5a; 32]),
+        PrivKey::Ed448([0x5a; 57]),
+        PrivKey::X448([0x5a; 56]),
     ] {
         let curve = key.curve();
         assert!(key.scalar().iter().all(|&byte| byte == 0x5a));

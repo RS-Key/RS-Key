@@ -9,6 +9,7 @@ pub const CERT_MAX: usize = crate::files::MAX_DO_BYTES;
 pub const PUBLIC_MAX: usize = rsk_rsa::MAX_RSA_PUBDO + 32;
 const SHA256: u8 = 8;
 const SHA384: u8 = 9;
+const SHA512: u8 = 10;
 
 #[derive(Clone, Copy)]
 #[repr(u8)]
@@ -103,7 +104,20 @@ pub fn public_key<S: Storage>(fs: &mut Fs<S>, role: Role, out: &mut [u8]) -> Res
         let point = find_tag(key, 0x86).ok_or(Sw::WRONG_DATA)?;
         w.put(&[u8::try_from(oid.len()).map_err(|_| Sw::WRONG_LENGTH)?])?;
         w.put(oid)?;
-        if point.len() == 32 {
+        if (*algo == ALGO_EDDSA && Some(oid) == dobj::ATTR_ED448.get(2..))
+            || (*algo == ALGO_ECDH && Some(oid) == dobj::ATTR_X448.get(2..))
+        {
+            let width = if *algo == ALGO_EDDSA {
+                rsk_ec::ED448_KEY_LEN
+            } else {
+                rsk_ec::X448_KEY_LEN
+            };
+            if point.len() != width {
+                return Err(Sw::WRONG_DATA);
+            }
+            // GnuPG computes the v4 fingerprint over the canonical MPI bit length.
+            w.mpi(point)?;
+        } else if point.len() == 32 {
             // The legacy Curve25519 and EdDSA MPIs include the native-point prefix.
             w.short(263)?;
             w.put(&[0x40])?;
@@ -114,7 +128,9 @@ pub fn public_key<S: Storage>(fs: &mut Fs<S>, role: Role, out: &mut [u8]) -> Res
             return Err(Sw::WRONG_DATA);
         }
         if *algo == ALGO_ECDH {
-            w.put(if point.len() == 97 {
+            w.put(if point.len() == rsk_ec::X448_KEY_LEN {
+                &[3, 1, SHA512, 9]
+            } else if point.len() == 97 {
                 &[3, 1, SHA384, 8]
             } else {
                 &[3, 1, SHA256, 7]
@@ -193,10 +209,14 @@ impl<S: Storage> Signer<'_, S> {
             .copy_from_slice(stamp);
         w.put(&header)?;
         w.put(&[4, 0xff, 0, 0, 0, 15])?;
-        let mut hash = [0; 48];
-        let hashed = if self.hash == SHA384 {
-            hash = rsk_crypto::sha384(w.bytes()?);
+        let mut hash = [0; 64];
+        let hashed = if self.hash == SHA512 {
+            hash = rsk_crypto::sha512(w.bytes()?);
             hash.as_slice()
+        } else if self.hash == SHA384 {
+            let h = hash.get_mut(..48).ok_or(Sw::WRONG_LENGTH)?;
+            h.copy_from_slice(&rsk_crypto::sha384(w.bytes()?));
+            &*h
         } else {
             let h = hash.get_mut(..32).ok_or(Sw::WRONG_LENGTH)?;
             h.copy_from_slice(&rsk_crypto::sha256(w.bytes()?));
@@ -276,6 +296,9 @@ fn signature_size(primary: &[u8]) -> Result<(u8, usize), Sw> {
             }) =>
         {
             (SHA384, 2 * (2 + 48))
+        }
+        Some(ALGO_EDDSA) if primary.get(7..10) == dobj::ATTR_ED448.get(2..) => {
+            (SHA512, 4 + rsk_ec::ED448_SIG_LEN)
         }
         Some(ALGO_EDDSA | ALGO_ECDSA) => (SHA256, 2 * (2 + 32)),
         _ => return Err(Sw::WRONG_DATA),

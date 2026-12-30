@@ -4,8 +4,8 @@
 //! The EC private key both card applets hold, and its three operations: ECDSA /
 //! EdDSA signing, public-point derivation, and ECDH agreement.
 //!
-//! [`PrivKey`] holds only the raw scalar (or the Ed25519 seed), left-padded to
-//! the field width, and rebuilds the RustCrypto key for each operation — so the
+//! [`PrivKey`] holds only the scalar or EdDSA seed at its native width
+//! and rebuilds the key for each operation — so the
 //! sealed blob an applet writes is `[curve_id] ‖ scalar` and nothing else. That
 //! blob format is what makes this shared rather than applet-owned: `rsk-openpgp`
 //! seals it under the PIN-wrapped DEK and `rsk-piv` under its kbase-rooted key,
@@ -27,8 +27,8 @@ pub const MAX_EC_SIG: usize = 132;
 /// Largest EC public point: P-521 uncompressed `04 ‖ x ‖ y` = 1 + 2×66 bytes.
 pub const MAX_EC_POINT: usize = 133;
 
-/// A reconstructed EC private key, holding the raw (left-padded) scalar / seed.
-/// Reconstructs the RustCrypto key on demand for each operation, then drops it.
+/// A reconstructed EC private key, holding the raw scalar or seed.
+/// Reconstructs the backend key on demand for each operation, then drops it.
 pub enum PrivKey {
     P256([u8; 32]),
     P384([u8; 48]),
@@ -40,6 +40,9 @@ pub enum PrivKey {
     /// Curve25519 ECDH: the imported scalar as a big-endian MPI (reversed to the
     /// little-endian RFC 7748 form only at agreement time).
     X25519([u8; 32]),
+    Ed448([u8; crate::ED448_KEY_LEN]),
+    /// X448 uses the fixed-width little-endian scalar from RFC 7748.
+    X448([u8; crate::X448_KEY_LEN]),
 }
 
 impl Drop for PrivKey {
@@ -55,6 +58,8 @@ impl Drop for PrivKey {
             PrivKey::Bp256(s) => s.zeroize(),
             PrivKey::P384(s) | PrivKey::Bp384(s) => s.zeroize(),
             PrivKey::P521(s) => s.zeroize(),
+            PrivKey::Ed448(s) => s.zeroize(),
+            PrivKey::X448(s) => s.zeroize(),
         }
         #[cfg(test)]
         tests::observe_drop(self.scalar());
@@ -74,8 +79,8 @@ fn pad<const N: usize>(s: &[u8]) -> Option<[u8; N]> {
 }
 
 impl PrivKey {
-    /// Build the key for `curve` from the imported `scalar` (the private key
-    /// material; for Ed25519 it is the 32-byte seed).
+    /// Import a scalar or an EdDSA seed. Ed448 and X448 require exactly
+    /// 57 and 56 bytes respectively.
     pub fn from_scalar(curve: Curve, scalar: &[u8]) -> Option<Self> {
         Some(match curve {
             Curve::P256 => PrivKey::P256(pad::<32>(scalar)?),
@@ -86,12 +91,14 @@ impl PrivKey {
             Curve::Bp384 => PrivKey::Bp384(pad::<48>(scalar)?),
             Curve::Ed25519 => PrivKey::Ed25519(pad::<32>(scalar)?),
             Curve::X25519 => PrivKey::X25519(pad::<32>(scalar)?),
+            Curve::Ed448 => PrivKey::Ed448(scalar.try_into().ok()?),
+            Curve::X448 => PrivKey::X448(scalar.try_into().ok()?),
         })
     }
 
     /// Generate a fresh key for `curve` from the TRNG. The Weierstrass scalars
-    /// use the RustCrypto uniform sampler; Ed25519/X25519 keys are 32 random
-    /// bytes (the seed / clamped scalar), stored big-endian like an import.
+    /// use the RustCrypto uniform sampler. Edwards and Montgomery keys use
+    /// random bytes at the curve's seed or scalar width.
     pub fn generate(curve: Curve, rng: &mut dyn Rng) -> Option<Self> {
         // Each `to_bytes()` scalar copy is bound and wiped after `from_scalar`
         // clones it (the `SecretKey` itself zeroizes on drop).
@@ -175,14 +182,16 @@ impl PrivKey {
                 b.wipe();
                 k
             }
-            Curve::Ed25519 | Curve::X25519 => {
-                let mut s = Secret::<[u8; 32]>::zeroed();
-                rng.fill(s.expose_mut());
-                let k = Self::from_scalar(curve, s.expose());
-                s.wipe();
-                k
-            }
+            Curve::Ed25519 | Curve::X25519 => Self::random_bytes::<32>(curve, rng),
+            Curve::Ed448 => Self::random_bytes::<{ crate::ED448_KEY_LEN }>(curve, rng),
+            Curve::X448 => Self::random_bytes::<{ crate::X448_KEY_LEN }>(curve, rng),
         }
+    }
+
+    fn random_bytes<const N: usize>(curve: Curve, rng: &mut dyn Rng) -> Option<Self> {
+        let mut bytes = Secret::<[u8; N]>::zeroed();
+        rng.fill(bytes.expose_mut());
+        Self::from_scalar(curve, bytes.expose())
     }
 
     /// The key's curve. Public for the PIV applet, which reuses [`PrivKey`] with
@@ -197,6 +206,8 @@ impl PrivKey {
             PrivKey::Bp384(_) => Curve::Bp384,
             PrivKey::Ed25519(_) => Curve::Ed25519,
             PrivKey::X25519(_) => Curve::X25519,
+            PrivKey::Ed448(_) => Curve::Ed448,
+            PrivKey::X448(_) => Curve::X448,
         }
     }
 
@@ -211,11 +222,13 @@ impl PrivKey {
             | PrivKey::X25519(s) => s,
             PrivKey::P384(s) | PrivKey::Bp384(s) => s,
             PrivKey::P521(s) => s,
+            PrivKey::Ed448(s) => s,
+            PrivKey::X448(s) => s,
         }
     }
 
     /// Sign `prehash` (the message digest gpg sends for ECDSA, or the raw message
-    /// for EdDSA) into `out` as raw `r ‖ s` (or the 64-byte EdDSA signature);
+    /// for EdDSA) into `out` as raw `r ‖ s` or the 64- or 114-byte EdDSA signature;
     /// returns the length. Every curve here signs deterministically (RFC 6979;
     /// 0.14's p521 gained a deterministic signer), so this takes no randomness.
     pub fn sign(&self, prehash: &[u8], out: &mut [u8]) -> Result<usize, EcError> {
@@ -284,13 +297,14 @@ impl PrivKey {
                 let sig = k.sign(prehash);
                 Ok(put(&sig.to_bytes(), out))
             }
-            PrivKey::X25519(_) => Err(EcError::Unsupported), // ECDH-only, never signs
+            PrivKey::Ed448(seed) => crate::curve448::sign(seed, prehash, out),
+            PrivKey::X25519(_) | PrivKey::X448(_) => Err(EcError::Unsupported),
         }
     }
 
     /// The public point for the public-key DO: uncompressed `04 ‖ x ‖ y` for the
-    /// Weierstrass curves, the 32-byte compressed point for Ed25519, the 32-byte
-    /// little-endian u-coordinate for X25519. Returns the length written to `out`.
+    /// Weierstrass curves, the compressed point for Edwards curves or the
+    /// little-endian u-coordinate for Montgomery curves. Returns the byte count.
     pub fn public_point(&self, out: &mut [u8]) -> Result<usize, EcError> {
         fn put(b: &[u8], out: &mut [u8]) -> usize {
             out[..b.len()].copy_from_slice(b);
@@ -377,6 +391,8 @@ impl PrivKey {
                 let k = ed25519_dalek::SigningKey::from_bytes(seed);
                 Ok(put(&k.verifying_key().to_bytes(), out))
             }
+            PrivKey::Ed448(seed) => crate::curve448::ed_public(seed, out),
+            PrivKey::X448(s) => crate::curve448::x_public(s, out),
             PrivKey::X25519(s) => {
                 let mut le = Secret::new(*s);
                 le.expose_mut().reverse();
@@ -390,7 +406,7 @@ impl PrivKey {
     /// ECDH: compute the shared secret with the peer's `peer_point`, writing it to
     /// `out` (the OpenPGP DECIPHER result). The Weierstrass curves (P-256/384/521,
     /// secp256k1) parse a SEC1 peer point and return the affine x-coordinate;
-    /// X25519/Cv25519 (Montgomery, RFC 7748) is separate. Ed25519 is signing-only.
+    /// X25519 and X448 follow RFC 7748. Ed25519 and Ed448 only sign.
     pub fn ecdh(&self, peer_point: &[u8], out: &mut [u8]) -> Result<usize, EcError> {
         match self {
             PrivKey::P256(s) => ecdh_p256(s, peer_point, out),
@@ -400,7 +416,8 @@ impl PrivKey {
             PrivKey::Bp256(s) => ecdh_bp256(s, peer_point, out),
             PrivKey::Bp384(s) => ecdh_bp384(s, peer_point, out),
             PrivKey::X25519(s) => ecdh_x25519(s, peer_point, out),
-            PrivKey::Ed25519(_) => Err(EcError::Unsupported),
+            PrivKey::X448(s) => crate::curve448::agree(s, peer_point, out),
+            PrivKey::Ed25519(_) | PrivKey::Ed448(_) => Err(EcError::Unsupported),
         }
     }
 }
@@ -610,6 +627,10 @@ fn ecdh_x25519(scalar_be: &[u8; 32], peer_point: &[u8], out: &mut [u8]) -> Resul
 #[cfg(test)]
 #[path = "key_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "key_448_tests.rs"]
+mod curve448_tests;
 
 #[cfg(test)]
 #[path = "key_x25519_tests.rs"]

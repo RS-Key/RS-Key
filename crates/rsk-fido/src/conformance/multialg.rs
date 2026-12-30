@@ -63,12 +63,20 @@ const EDDSA: AlgSpec = AlgSpec {
     crv: CURVE_ED25519,
     coord: 32,
 };
+const ED448: AlgSpec = AlgSpec {
+    name: "Ed448",
+    alg: -53,
+    kty: KTY_OKP,
+    crv: 7,
+    coord: 57,
+};
 
 /// A parsed credential public key, enough to verify a signature under it.
 #[derive(Clone)]
 enum CoseKey {
     Ec2 { x: Vec<u8>, y: Vec<u8> },
     Okp { x: [u8; 32] },
+    Ed448 { x: [u8; 57] },
 }
 
 /// A single-algorithm, non-discoverable makeCredential request over `RP_ID`
@@ -203,8 +211,14 @@ fn cose_key(spec: &AlgSpec, ad: &[u8]) -> CoseKey {
         CoseKey::Ec2 { x, y }
     } else {
         assert_eq!(entries, 4, "{}: OKP key is 4 entries", spec.name);
-        CoseKey::Okp {
-            x: x.try_into().expect("Ed25519 point is 32 bytes"),
+        if spec.crv == ED448.crv {
+            CoseKey::Ed448 {
+                x: x.try_into().expect("Ed448 point is 57 bytes"),
+            }
+        } else {
+            CoseKey::Okp {
+                x: x.try_into().expect("Ed25519 point is 32 bytes"),
+            }
         }
     }
 }
@@ -258,6 +272,13 @@ fn verifies(alg: i64, key: &CoseKey, msg: &[u8], sig: &[u8]) -> bool {
                 return false;
             };
             vk.verify(msg, &s).is_ok()
+        }
+        (-53, CoseKey::Ed448 { x }) => {
+            let vk = cx448::VerifyingKey::from_bytes(x).unwrap();
+            let Ok(s) = cx448::Signature::try_from(sig) else {
+                return false;
+            };
+            vk.verify_raw(msg, &s).is_ok()
         }
         _ => panic!("algorithm / key-type mismatch"),
     }
@@ -328,6 +349,11 @@ fn eddsa_create_and_assert() {
 }
 
 #[test]
+fn ed448_create_and_assert() {
+    create_and_assert(&ED448);
+}
+
+#[test]
 fn explicit_curve_ids_create_and_assert() {
     for spec in [
         AlgSpec {
@@ -372,7 +398,7 @@ fn tampered_authdata_fails_for_every_algorithm() {
     // A verification harness that never rejects would let every positive test
     // pass vacuously. Flipping the UP bit in the signed authData must break the
     // attestation for each algorithm, proving the signature binds authData.
-    for spec in [&ES256, &ES384, &ES512, &EDDSA] {
+    for spec in [&ES256, &ES384, &ES512, &EDDSA, &ED448] {
         let mut a = Authr::fresh();
         let mc = a.send(CTAP_MAKE_CREDENTIAL, &mc_request(spec.alg));
         assert_ok(&mc);
@@ -393,7 +419,7 @@ fn tampered_authdata_fails_for_every_algorithm() {
 
 #[test]
 fn each_signature_oracle_refuses_malformed_encodings_before_verification() {
-    for spec in [&ES256, &ES384, &ES512, &EDDSA] {
+    for spec in [&ES256, &ES384, &ES512, &EDDSA, &ED448] {
         let mut authenticator = Authr::fresh();
         let registered = authenticator.send(CTAP_MAKE_CREDENTIAL, &mc_request(spec.alg));
         assert_ok(&registered);

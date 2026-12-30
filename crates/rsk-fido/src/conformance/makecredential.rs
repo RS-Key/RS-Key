@@ -387,6 +387,11 @@ fn makecred_passes_over_an_unsupported_alg_listed_first() {
     for (algs, chosen) in [
         ([UNASSIGNED_ALG, ALG_ES256, ALG_EDDSA], ALG_ES256),
         ([UNASSIGNED_ALG, ALG_EDDSA, ALG_ES256], ALG_EDDSA),
+        ([UNASSIGNED_ALG, -53, ALG_ES256], -53),
+        ([ALG_ES256, -53, ALG_EDDSA], ALG_ES256),
+        ([-53, ALG_EDDSA, ALG_ES256], -53),
+        ([ALG_EDDSA, -53, ALG_ES256], ALG_EDDSA),
+        ([-19, -53, ALG_ES256], -19),
     ] {
         let r = Authr::fresh().send(
             CTAP_MAKE_CREDENTIAL,

@@ -155,4 +155,40 @@ fn reserved_signature_sizes_include_mpi_headers_and_partial_octets() {
     p384.extend(dobj::ATTR_P384R1.iter().skip(2));
     assert_eq!(signature_size(&p384), Ok((9, 129)));
     assert_eq!(signature_size(&primary), Ok((8, 97)));
+    let ed448 = [4, 0, 0, 0, 1, 0x16, 3, 0x2b, 0x65, 0x71];
+    assert_eq!(signature_size(&ed448), Ok((10, 147)));
+}
+
+#[test]
+fn curve448_packets_use_canonical_mpi_bit_lengths_and_the_x448_kdf() -> Result<(), Sw> {
+    for (role, attr, size) in [
+        (Role::Sign, dobj::ATTR_ED448, 57u8),
+        (Role::Decrypt, dobj::ATTR_X448, 56),
+        (Role::Authenticate, dobj::ATTR_ED448, 57),
+    ] {
+        let mut fs = public_slot(role, attr)?;
+        let mut data = [1; 62];
+        data.get_mut(..6)
+            .ok_or(Sw::WRONG_LENGTH)?
+            .copy_from_slice(&[0x7f, 0x49, 2 + size, 0x86, size, 0]);
+        fs.put(
+            slot_pub_fid(role.key()),
+            data.get(..5 + usize::from(size)).ok_or(Sw::WRONG_LENGTH)?,
+        )
+        .map_err(|_| Sw::MEMORY_FAILURE)?;
+        let mut packet = [0; PUBLIC_MAX];
+        let n = public_key(&mut fs, role, &mut packet)?;
+        let end = 12 + usize::from(size) - 1;
+        assert_eq!(
+            packet.get(10..12),
+            Some((u16::from(size) * 8 - 15).to_be_bytes().as_slice())
+        );
+        assert_eq!(packet.get(12..end), data.get(6..5 + usize::from(size)));
+        if role == Role::Decrypt {
+            assert_eq!(packet.get(end..n), Some([3, 1, 10, 9].as_slice()));
+        } else {
+            assert_eq!(end, n);
+        }
+    }
+    Ok(())
 }

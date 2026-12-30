@@ -131,6 +131,7 @@ pub const ALG_ESP256: i64 = -9; // ECDSA-SHA256 P-256
 pub const ALG_ED25519: i64 = -19; // EdDSA Ed25519
 pub const ALG_ESP384: i64 = -51; // ECDSA-SHA384 P-384
 pub const ALG_ESP512: i64 = -52; // ECDSA-SHA512 P-521
+pub const ALG_ED448: i64 = -53; // RFC 9864 §2.2
 
 // ML-DSA (FIPS 204) COSE identifiers, registered by RFC 9964 (the
 // draft-ietf-cose-dilithium values, now permanent and Recommended). All three
@@ -146,6 +147,7 @@ pub const CURVE_P256: u8 = 1;
 pub const CURVE_P384: u8 = 2;
 pub const CURVE_P521: u8 = 3;
 pub const CURVE_ED25519: u8 = 6;
+pub const CURVE_ED448: u8 = 7;
 pub const CURVE_P256K1: u8 = 8;
 /// Internal key-slot id for ML-DSA-44 credentials. Not a real COSE curve — AKP
 /// keys have none — but the credential box stores `(alg, curve)` and `CredKey`

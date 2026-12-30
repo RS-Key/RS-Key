@@ -20,6 +20,7 @@ pub(super) fn observe_drop(key: &CredKey) {
             CredKey::P384(s) => **s == p384::Scalar::ONE,
             CredKey::P521(s) => **s == p521::Scalar::ONE,
             CredKey::K256(s) => **s == k256::Scalar::ONE,
+            CredKey::Ed448(seed) => seed.expose() == &[0; 57],
             #[cfg(feature = "composite-pqc")]
             CredKey::Composite(_) => return,
             CredKey::Ed25519(_)
@@ -34,8 +35,8 @@ pub(super) fn observe_drop(key: &CredKey) {
 }
 
 #[test]
-fn dropping_each_weierstrass_credential_key_clears_its_live_scalar() {
-    for curve in [1, 2, 3, 8] {
+fn dropping_each_scalar_or_seed_credential_key_clears_its_live_bytes() {
+    for curve in [1, 2, 3, 7, 8] {
         {
             let key = CredKey::from_raw(curve, &[0x5a; 66]).unwrap();
             DROP_WIPED.with(|observed| observed.set(Some(false)));
@@ -486,6 +487,7 @@ fn bench_register_crypto() {
         ("P521", CURVE_P521),
         ("K256", CURVE_P256K1),
         ("Ed25519", CURVE_ED25519),
+        ("Ed448", CURVE_ED448),
     ] {
         let iters = 50u32;
         let mut rng = SeqRng(1);
@@ -550,6 +552,7 @@ fn cached_point_encodes_identically_to_derived() {
         CURVE_P521 as i64,
         CURVE_P256K1 as i64,
         CURVE_ED25519 as i64,
+        CURVE_ED448 as i64,
     ] {
         let key = CredKey::from_raw(curve, &raw).unwrap();
 
@@ -601,6 +604,9 @@ fn unknown_and_wrong_width_cached_points_do_not_emit_cose_bytes() {
         (CURVE_ED25519 as i64, &[][..]),
         (CURVE_ED25519 as i64, &[0; 31][..]),
         (CURVE_ED25519 as i64, &[0; 33][..]),
+        (CURVE_ED448 as i64, &[0; 56][..]),
+        (CURVE_ED448 as i64, &[0; 57][..]),
+        (CURVE_ED448 as i64, &[0; 58][..]),
         (i64::MAX, &[0; 32][..]),
     ] {
         let mut output = [0xa5; 128];

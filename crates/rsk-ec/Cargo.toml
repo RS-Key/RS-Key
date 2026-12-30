@@ -34,6 +34,7 @@ bp256 = { workspace = true }
 bp384 = { workspace = true }
 ed25519-dalek = { workspace = true }
 x25519-dalek = { workspace = true }
+cx448 = { workspace = true }
 # `algorithm` provides each curve's `DigestAlgorithm::Digest` (the RFC 6979 hash).
 ecdsa = { workspace = true, features = ["algorithm"] }
 # `elliptic-curve` for brainpool ECDH, which bp256/bp384 leave generic there.

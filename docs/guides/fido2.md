@@ -232,22 +232,25 @@ getInfo advertises these COSE algorithms. A relying party picks one in its
 | COSE alg | Curve / scheme | Notes |
 |---|---|---|
 | `-7` ES256 | NIST P-256 | the universal default |
-| `-8` EdDSA | Ed25519 | |
+| `-8` EdDSA | Ed25519 | omitted by `fido-conformance` |
 | `-35` ES384 | NIST P-384 | slow keygen/sign (pure-Rust arithmetic) |
 | `-36` ES512 | NIST P-521 | slow keygen/sign |
-| `-47` ES256K | secp256k1 | dropped from new credentials on `fips-profile` |
 
 RS-Key selects the **first** supported algorithm a site offers, so put your
 preferred curve first in the list.
 
-The curve-explicit COSE ids (`-9` ESP256, `-19` Ed25519, `-51` ESP384, `-52`
-ESP512) are accepted too, and a credential comes back stamped with **the id the
-site asked for** — offer only `-9` and the attested key says `-9`, not `-7`.
-They name the same curves and the same keys as the classic spellings; only the
-label differs. They are **not advertised in getInfo**, like `-8`, `-47` and the
-ML-DSA ids: a host that knows to ask gets them, and one that reads the
-advertisement offers a classic spelling instead. A YubiKey refuses all four —
-we are deliberately wider here.
+### Algorithms available on request
+
+For Ed448, include `{type: "public-key", alg: -53}` in `pubKeyCredParams`.
+Check that the client forwards the request and that your server can verify
+Ed448 signatures. A client that builds its list from `getInfo` alone will
+skip Ed448. Include ES256 as a fallback if you also support other clients.
+The [implementation limits](../limitations.md) cover the Ed448 library.
+
+RS-Key also accepts `-9` ESP256, `-19` Ed25519, `-51` ESP384 and `-52`
+ESP512. The public key carries the exact identifier selected from the
+request. Both `-8` and `-19` select Ed25519. ES256K (`-47`, secp256k1)
+is available on request except for new credentials under `fips-profile`.
 
 ## Post-quantum credentials
 
