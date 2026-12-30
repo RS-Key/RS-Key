@@ -139,12 +139,12 @@ fn theme_row(i: u16) -> rsk_ui::Point {
 #[test]
 fn opening_theme_does_not_change_the_active_palette() {
     let env = Env::new();
-    let _ui = env.ui(Pad::idle());
+    let mut ui = env.ui(Pad::idle());
     let nav = settings_display(center(rsk_ui::settings_row_rect(3)));
     assert_eq!(Theme::current(), Theme::Dark);
     assert!(matches!(nav, Nav::Goto(SettingsPage::Themes(0))));
     let mut dirty = false;
-    let mut tap = |page, point| settings_themes(point, page, &mut dirty);
+    let mut tap = |page, point| env.local(&mut ui).settings_themes(point, page, &mut dirty);
     let next = center(rsk_ui::PAGER_NEXT_RECT);
     let prev = center(rsk_ui::PAGER_PREV_RECT);
     assert!(matches!(tap(0, prev), Nav::Idle));
@@ -160,10 +160,11 @@ fn opening_theme_does_not_change_the_active_palette() {
     ));
     assert!(!dirty);
     assert_eq!(Theme::current(), Theme::Dark);
+    assert_eq!(env.fs.borrow().write_gen(), 0);
 }
 
 #[test]
-fn picking_a_theme_marks_only_changes_and_reopens_on_the_saved_page() {
+fn picking_a_theme_saves_once_and_reopens_on_the_saved_page() {
     let env = Env::new();
     let mut ui = env.ui(Pad::idle());
     for (page, row, wanted) in [
@@ -178,18 +179,21 @@ fn picking_a_theme_marks_only_changes_and_reopens_on_the_saved_page() {
         (0, 0, Theme::Dark),
     ] {
         let previous = Theme::current();
-        let mut dirty = false;
+        let before = env.fs.borrow().write_gen();
+        let mut dirty = true;
         assert!(matches!(
-            settings_themes(theme_row(row), page, &mut dirty),
+            env.local(&mut ui)
+                .settings_themes(theme_row(row), page, &mut dirty),
             Nav::Stay
         ));
         assert!(matches!(
-            settings_themes(theme_row(row), page, &mut dirty),
+            env.local(&mut ui)
+                .settings_themes(theme_row(row), page, &mut dirty),
             Nav::Idle
         ));
-        assert!(dirty);
+        assert!(!dirty);
+        assert_eq!(env.fs.borrow().write_gen(), before + 1);
         assert_eq!(Theme::current(), wanted);
-        env.local(&mut ui).persist_settings(dirty, false);
         previous.apply();
         ui = env.ui(Pad::idle());
         assert_eq!(Theme::current(), wanted);
@@ -198,6 +202,25 @@ fn picking_a_theme_marks_only_changes_and_reopens_on_the_saved_page() {
             Nav::Goto(SettingsPage::Themes(opened)) if opened == page
         ));
     }
+}
+
+#[test]
+fn a_failed_theme_write_keeps_the_old_palette_and_pending_edits() {
+    let (storage, medium) = rsk_fs::storage::faults::Cut::new();
+    let env = Env::over(storage);
+    let mut ui = env.ui(Pad::idle());
+    let mut dirty = true;
+    ui.set_brightness(2);
+    medium.arm(0);
+    assert!(matches!(
+        env.local(&mut ui)
+            .settings_themes(theme_row(1), 0, &mut dirty),
+        Nav::Idle
+    ));
+    assert!(medium.was_cut());
+    assert!(dirty);
+    assert_eq!(Theme::current(), Theme::Dark);
+    assert!(medium.value(EF_DISPLAY).is_none());
 }
 
 #[test]
@@ -593,7 +616,7 @@ fn a_faulted_phy_probe_does_not_wipe_the_record_the_timeout_shares() {
 }
 
 #[test]
-fn a_quiet_display_or_presence_edit_is_on_flash_before_host_handoff() {
+fn themes_commit_before_repaint_and_adjustments_wait_for_a_quiet_interval() {
     struct AfterSettle<'a> {
         samples: std::collections::VecDeque<Option<rsk_ui::Point>>,
         fs: &'a RefCell<Fs<rsk_fs::storage::ram::RamStorage>>,
@@ -608,6 +631,14 @@ fn a_quiet_display_or_presence_edit_is_on_flash_before_host_handoff() {
                 return sample;
             }
             if !self.before_quiet {
+                if self.entry == DisplayEntry::Theme {
+                    let saved = stored_display(self.fs).expect("a reset would lose the theme");
+                    assert_eq!(saved.theme, Theme::Light);
+                    assert_eq!(Theme::current(), saved.theme);
+                    self.checked = true;
+                    self.signal.set(crate::tests::PanelSignal::HostRequest);
+                    return None;
+                }
                 assert_eq!(
                     self.fs.borrow().write_gen(),
                     0,
@@ -641,7 +672,11 @@ fn a_quiet_display_or_presence_edit_is_on_flash_before_host_handoff() {
             None
         }
     }
-    for entry in [DisplayEntry::Brightness, DisplayEntry::Timeout] {
+    for entry in [
+        DisplayEntry::Brightness,
+        DisplayEntry::Timeout,
+        DisplayEntry::Theme,
+    ] {
         let env = Env::new();
         let Ui {
             panel,
@@ -658,7 +693,11 @@ fn a_quiet_display_or_presence_edit_is_on_flash_before_host_handoff() {
                 RootEntry::Display,
             ),
             settings_row(rsk_ui::DISPLAY_ROWS, rsk_ui::hit_display, entry),
-            center(rsk_ui::ADJ_MINUS_RECT),
+            if entry == DisplayEntry::Theme {
+                theme_row(1)
+            } else {
+                center(rsk_ui::ADJ_MINUS_RECT)
+            },
             nowhere(),
         ] {
             samples.extend([Some(point), None, None, None, None]);
@@ -833,11 +872,12 @@ fn custom_theme_is_opt_in_and_an_invalid_slot_cannot_blank_the_panel() {
     assert_eq!(Theme::on_page(1).nth(4), Some(Theme::Custom));
     let mut dirty = false;
     assert!(matches!(
-        settings_themes(theme_row(4), 1, &mut dirty),
+        env.local(&mut ui)
+            .settings_themes(theme_row(4), 1, &mut dirty),
         Nav::Stay
     ));
     assert_eq!(Theme::current(), Theme::Custom);
-    env.local(&mut ui).persist_settings(dirty, false);
+    assert!(!dirty);
     let _reboot = env.ui(Pad::idle());
     assert_eq!(Theme::current(), Theme::Custom);
     assert_ne!(theme::color(theme::BG), theme::BG);

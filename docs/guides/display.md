@@ -230,8 +230,9 @@ and **RS-Key Light** come first. A fresh key uses **RS-Key Dark**.
 The dots beside each name show its colors. Use the arrows below the list
 to browse without changing the display.
 
-Tap a row to apply the theme. A checkmark moves to your selection.
-The key saves it automatically and opens the same page next time.
+Tap a row to choose a theme. The checkmark moves once the key saves
+your choice. You can press RESET as soon as the new colors appear.
+The picker opens on the same page next time.
 
 <p class="panels">
   <picture>

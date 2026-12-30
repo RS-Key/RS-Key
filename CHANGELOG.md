@@ -43,6 +43,8 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 - On display keys, **Show recovery phrase** and **Factory reset** could
   freeze before asking for the device PIN. The two prompts now fit on
   the Secure stack. **bcdDevice → 0x0C17**.
+- The display saves a theme before showing the new colors, so pressing
+  RESET immediately keeps the selection. **bcdDevice → 0x0C18**.
 
 ## [0.5.2] - 2026-12-29
 
