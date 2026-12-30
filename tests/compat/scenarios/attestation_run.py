@@ -109,6 +109,8 @@ def enterprise(key, algorithms, extended):
     # A fresh key has no organization identity. Authorized EA still supplies the device certificate.
     print(json.dumps(roundtrip(key, LISTED, -7, "basic", resident=False,
                                enterprise=1, formats=["none"])), flush=True)
+    print(json.dumps(roundtrip(key, LISTED, -53, "basic", resident=False,
+                               enterprise=2, formats=["none"])), flush=True)
     root = issue(client, cid)
     require(_vendor(client, cid, status) == (0, {1: True}), "missing identity")
 
@@ -257,7 +259,7 @@ def main():
             display_registration(device, info)
             return
         with Key(info.export_port, extended=extended) as key:
-            for alg, statement in ((-7, "self"), (-8, "basic")):
+            for alg, statement in ((-7, "self"), (-8, "basic"), (-53, "self"), (-53, "none")):
                 print(json.dumps(roundtrip(key, LISTED, alg, statement)), flush=True)
             for alg in algorithms:
                 basic = alg in (-50, -57) and "pqc-self-attestation" not in features

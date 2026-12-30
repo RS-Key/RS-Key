@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 import pytest
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric import ed25519
+from cryptography.hazmat.primitives.asymmetric import ed25519, ed448
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import check
@@ -106,9 +106,11 @@ def test_card_clients_wait_for_exactly_one_reader(monkeypatch, suite):
     assert 12 < elapsed < 13
 
 
-def test_vector_roundtrip_and_negative_control(tmp_path):
-    signer = ed25519.Ed25519PrivateKey.generate()
-    key = {1: 1, 3: -8, -1: 6, -2: signer.public_key().public_bytes_raw()}
+@pytest.mark.parametrize("kind,alg,curve", [
+    (ed25519.Ed25519PrivateKey, -8, 6), (ed448.Ed448PrivateKey, -53, 7)])
+def test_vector_roundtrip_and_negative_control(tmp_path, kind, alg, curve):
+    signer = kind.generate()
+    key = {1: 1, 3: alg, -1: curve, -2: signer.public_key().public_bytes_raw()}
     record = signatures.vector(key, b"example", signer.sign(b"example"))
     reports.export_vectors(tmp_path, [record])
     data = json.loads((tmp_path / "vectors.json").read_text())
@@ -118,6 +120,15 @@ def test_vector_roundtrip_and_negative_control(tmp_path):
         signatures.replay(dict(record, signed=b64encode(b"altered").decode()))
     with pytest.raises(ValueError):
         reports.export_vectors(tmp_path, [dict(record, extra="forbidden")])
+
+
+def test_ed448_requires_an_okp_ed448_public_key():
+    signer = ed448.Ed448PrivateKey.generate()
+    key = {1: 1, 3: -53, -1: 7, -2: signer.public_key().public_bytes_raw()}
+    sig = signer.sign(b"test")
+    for wrong in ({1: 2}, {-1: 6}, {-2: None}, {-2: bytes(56)}, {-3: bytes(57)}, {-4: bytes(57)}):
+        with pytest.raises(ValueError):
+            signatures.verify(key | wrong, b"test", sig)
 
 
 def test_rfc_fixture_uses_only_public_fields():

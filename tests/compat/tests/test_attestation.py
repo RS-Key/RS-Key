@@ -7,7 +7,7 @@ import sys
 
 import pytest
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric import mldsa
+from cryptography.hazmat.primitives.asymmetric import ed448, mldsa
 from fido2 import cbor
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -18,10 +18,13 @@ CDH = bytes(range(32))
 
 
 @pytest.mark.parametrize("algorithm,kind", [
+    (-53, ed448.Ed448PrivateKey),
     (-48, mldsa.MLDSA44PrivateKey), (-49, mldsa.MLDSA65PrivateKey), (-50, mldsa.MLDSA87PrivateKey)])
 def test_self_policy_and_challenge(algorithm, kind):
     signer = kind.generate()
-    pub = {1: 7, 3: algorithm, -1: signer.public_key().public_bytes_raw()}
+    point = signer.public_key().public_bytes_raw()
+    pub = ({1: 1, 3: algorithm, -1: 7, -2: point} if algorithm == -53
+           else {1: 7, 3: algorithm, -1: point})
     data = sha256(RP.encode()).digest() + b"\x41" + bytes(20) + b"\x00\x01x" + cbor.encode(pub)
     statement = {"alg": algorithm, "sig": signer.sign(data + CDH)}
 
