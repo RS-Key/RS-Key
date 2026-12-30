@@ -27,6 +27,22 @@ fn run(cmd: &mut Command, name: &str) -> io::Result<()> {
     Ok(())
 }
 
+// A desktop caller may discover tools outside its inherited PATH. Use the same
+// search path for the host programs run between Cargo invocations.
+fn tool(name: &str, cargo: &Command) -> Command {
+    let mut cmd = Command::new(name);
+    for (key, value) in cargo.get_envs() {
+        if key.eq_ignore_ascii_case("PATH") {
+            if let Some(path) = value {
+                cmd.env(key, path);
+            } else {
+                cmd.env_remove(key);
+            }
+        }
+    }
+    cmd
+}
+
 pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<PathBuf> {
     let out = plan.out;
     let secure = out.join("secure");
@@ -63,10 +79,8 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
         cmd
     };
 
-    run(
-        build(false, false).env("RSK_TZ_STAGE", "import"),
-        "secure import",
-    )?;
+    let mut import = build(false, false);
+    run(import.env("RSK_TZ_STAGE", "import"), "secure import")?;
     fs::copy(&image, out.join("import.elf"))?;
     fs::copy(&secure_import, &ns_import)?;
     // Cargo resolves optional dependencies and aliases. The NS transport
@@ -114,7 +128,7 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
     }
     run(&mut nonsecure, "non-secure link")?;
     run(
-        Command::new("arm-none-eabi-objcopy")
+        tool("arm-none-eabi-objcopy", &import)
             .args(["-O", "binary"])
             .arg(ns.join(TARGET).join("release/firmware-ns"))
             .arg(&raw),
@@ -131,7 +145,7 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
     }
     let combined = plan.work.join("combined.elf");
     if plan.partition {
-        partition(&image, plan.work, &combined)?;
+        partition(&image, plan.work, &combined, &import)?;
     } else {
         eprintln!("TrustZone build: omitting partition table and BOOTSEL storage fence");
         fs::copy(image, &combined)?;
@@ -139,8 +153,8 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
     Ok(combined)
 }
 
-fn partition(image: &Path, work: &Path, combined: &Path) -> io::Result<()> {
-    let symbols = Command::new("arm-none-eabi-nm").arg(image).output()?;
+fn partition(image: &Path, work: &Path, combined: &Path, cargo: &Command) -> io::Result<()> {
+    let symbols = tool("arm-none-eabi-nm", cargo).arg(image).output()?;
     if !symbols.status.success() {
         return Err(Error::other("cannot read KV partition symbols"));
     }
@@ -179,7 +193,7 @@ fn partition(image: &Path, work: &Path, combined: &Path) -> io::Result<()> {
     }}"#
         ),
     )?;
-    let result = Command::new("picotool")
+    let result = tool("picotool", cargo)
         .args(["partition", "create"])
         .arg(table)
         .arg(combined)

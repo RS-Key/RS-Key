@@ -124,6 +124,32 @@ def features(call):
     return set(args[args.index("--features") + 1].replace(",", " ").split())
 
 
+def test_composition_uses_the_desktop_build_path_for_all_tools(build, tmp_path):
+    host = tmp_path / "scripts/build/host.rs"
+    host.write_text(host.read_text().replace(
+        'let mut cmd = Command::new("cargo");',
+        'let mut cmd = Command::new("cargo"); cmd.env("PATH", env::var_os("BUILD_PATH").unwrap());',
+    ))
+    tools = tmp_path / "Desktop tools"
+    tools.mkdir()
+    for name in ("arm-none-eabi-objcopy", "arm-none-eabi-nm", "picotool"):
+        wrapper = tools / name
+        wrapper.write_text(f'''#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 RS-Key contributors
+touch "$MARKERS/{name}.ran"
+exec "$FIXTURES/{name}" "$@"
+''')
+        wrapper.chmod(0o755)
+    fixtures = tmp_path / "bin"
+    result, _ = build(BUILD_PATH=f"{tools}:{fixtures}:{os.environ['PATH']}",
+                      MARKERS=str(tools), FIXTURES=str(fixtures))
+    assert result.returncode == 0, result.stderr
+    assert {file.stem for file in tools.glob("*.ran")} == {
+        "arm-none-eabi-objcopy", "arm-none-eabi-nm", "picotool",
+    }
+
+
 def test_features_and_env_reach_both_secure_links(build):
     product = "RS-Key $(false); literal product"
     result, calls = build("--features", "strict-config,advertise-pqc", "-F", "fips-profile",
