@@ -518,6 +518,8 @@ where
     /// command), so the lockout — recoverable only by a host-side reset — is explained. Each
     /// scope has its own persistent counter (the device PIN's `EF_DEVICE_PIN`, the FIDO
     /// clientPIN's `EF_PIN`); a host `authenticatorReset` clears both.
+    // A blocked notice needs its own scene only after the keypad has returned.
+    #[inline(never)]
     pub(super) fn show_pin_blocked(&mut self) {
         let _ = rsk_ui::render_pin_blocked(&mut self.frame());
         self.hold_notice();

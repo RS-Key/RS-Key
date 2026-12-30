@@ -323,7 +323,9 @@ passkeys, denials, PIN changes, lockouts, resets and power cycles.
 
 **Backup** shows whether a seed exists and whether export is open. To
 view recovery words, set a device PIN first. Choose **Show recovery phrase**,
-enter the PIN and follow the hold prompt in private. The key displays
+enter the PIN, choose a format and follow the hold prompt in private.
+Use the back arrow at the format picker to leave without revealing
+any words. The key displays
 24 BIP-39 words or a threshold set of SLIP-39 shares locally. The words
 never cross USB in this flow. The firmware clears the temporary secret
 buffers after rendering.
@@ -339,8 +341,9 @@ buffers after rendering.
 the normal interface. A factory reset creates a different seed. Read
 [seed backup](seed-backup.md) before sealing.
 
-**Factory reset** on the panel clears user data across applets, scrubs
-flash and reboots after the device PIN check and a hold. Organization
+**Factory reset** asks for the device PIN if you set one. You can still
+go back at **Hold to wipe**. Holding the button clears user data across
+applets, scrubs flash and reboots the key. Organization
 attestation, the [PIV F9 identity](piv.md#attestation) and fused OTP
 and Secure Boot settings survive.
 

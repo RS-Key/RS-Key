@@ -109,6 +109,8 @@ where
     /// Paint a settings page, snapshotting the live brightness/timeout/identity into
     /// the view. Clears `shown` so the ambient loop repaints once the menu releases
     /// the panel.
+    // Release the retained scene's stack space before entering a nested PIN modal.
+    #[inline(never)]
     fn render_settings(&mut self, page: SettingsPage) {
         if page == SettingsPage::Root {
             let version = self.info.version;

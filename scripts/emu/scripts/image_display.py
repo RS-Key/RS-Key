@@ -407,6 +407,7 @@ def device_pin(dev, panel, report):
         assert a.fields(dev.inspect("panel"))["backlight"] == "0", "wake button did not blank panel"
         panel.wake_button()
         panel.text("device-locked", "Unlock menus", STRONG, fg=ACCENT, bg=TINT_BLUE)
+        panel.armed()
         panel.tap(120, 272)
         panel.pin("device-unlock-wrong", "91726395")
         panel.caption("device-wrong-refused", "Wrong PIN, 7 left", rejected=True)
@@ -418,6 +419,7 @@ def device_pin(dev, panel, report):
 
     def unlock():
         panel.text("device-locked-after-reboot", "Unlock menus", STRONG, fg=ACCENT, bg=TINT_BLUE)
+        panel.armed()
         panel.tap(120, 272)
         panel.caption("device-retries-persisted", "7 tries remaining")
         panel.pin("device-unlock-correct", pin)
@@ -426,9 +428,46 @@ def device_pin(dev, panel, report):
         panel.text("device-unlocked-settings", "Settings", fg=ACCENT)
 
     dev.measured("device-pin-unlock-after-reboot", unlock, report)
+    dev.measured("device-pin-security", lambda: security_prompts(panel, pin), report)
     report["device_pin"] = {"scrambled_layout": layout, "wrong_retry_persisted": 7,
                             "residue": residue(dev, pin.encode())}
     print("PASS device PIN mismatch/cancel/wrong/reboot/correct", flush=True)
+
+
+def security_prompts(panel, pin):
+    """Reach each confirmation through Settings, then leave without committing."""
+    panel.tap(120, 116)
+    panel.menu("security-unlocked", "Device PIN")
+    panel.tap(120, 296)
+    panel.caption("reset-pin", "8 tries remaining")
+    panel.tap(28, 23)
+    panel.menu("reset-cancelled", "Device PIN")
+    panel.tap(120, 296)
+    panel.caption("reset-no-attempt-spent", "8 tries remaining")
+    panel.pin("reset-correct", pin)
+    panel.text("reset-confirm", "Factory reset", fg=DANGER, region=(0, 0, WIDTH, 48))
+    panel.tap(28, 23)
+    panel.menu("reset-aborted", "Device PIN")
+    panel.tap(120, 262)
+    panel.text("backup-open", "Backup", fg=ACCENT)
+    panel.tap(120, 244)
+    panel.caption("backup-pin", "8 tries remaining")
+    panel.pin("backup-wrong", "91726395")
+    panel.caption("backup-refused", "Wrong PIN, 7 left", rejected=True)
+    panel.tap(28, 23)
+    panel.text("backup-cancelled", "Backup", fg=ACCENT)
+    panel.tap(120, 244)
+    panel.caption("backup-retry", "7 tries remaining")
+    panel.pin("backup-correct", pin)
+    panel.text("backup-format", "Choose format")
+    panel.tap(28, 23)
+    panel.text("backup-return", "Backup", fg=ACCENT)
+    panel.tap(120, 288)
+    panel.caption("seal-pin", "8 tries remaining")
+    panel.pin("seal-correct", pin)
+    panel.text("seal-confirm", "Seal backup")
+    panel.tap(28, 23)
+    panel.text("backup-unsealed", "Backup", fg=ACCENT)
 
 
 def scramble(panel):
