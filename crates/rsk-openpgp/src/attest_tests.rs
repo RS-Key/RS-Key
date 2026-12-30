@@ -466,7 +466,7 @@ fn hex(s: &str) -> Vec<u8> {
 /// RFC 8410 OIDs, an RSA key's modulus.
 #[test]
 fn every_key_a_slot_holds_is_attested_with_its_own_public_key() {
-    let curves: [(&[u8], &str, &str); 8] = [
+    let curves: [(&[u8], &str, &str); 10] = [
         (P256, "1.2.840.10045.2.1", "1.2.840.10045.3.1.7"),
         (
             attr(crate::dobj::ATTR_P384R1),
@@ -495,6 +495,8 @@ fn every_key_a_slot_holds_is_attested_with_its_own_public_key() {
         ),
         (attr(crate::dobj::ATTR_ED25519), "1.3.101.112", ""),
         (attr(crate::dobj::ATTR_CV25519), "1.3.101.110", ""),
+        (attr(crate::dobj::ATTR_ED448), "1.3.101.113", ""),
+        (attr(crate::dobj::ATTR_X448), "1.3.101.111", ""),
     ];
     for (attr, algorithm, curve) in curves {
         with_card(|app, fs| {
