@@ -124,7 +124,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: deep-checks-${{ github.ref }}
+  # Neither schedule covers a full push. Manual runs may have different inputs.
+  group: deep-checks-${{ github.ref }}-${{ github.event.schedule || (github.event_name == 'workflow_dispatch' && github.run_id) || github.event_name }}
   cancel-in-progress: true
 
 # Each job names the cadence it is NOT, rather than the one it is: a scheduled run
