@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tomllib
 
 import pytest
 
@@ -117,6 +118,23 @@ else:
         return result, [call for call in calls if call["args"][0] == "build"]
 
     return run
+
+
+def test_dependency_paths_are_remapped_in_every_link_stage(build, tmp_path):
+    home = tmp_path / 'cargo "cache"'
+    registry = home / "registry/src/index.crates.io-1234"
+    registry.mkdir(parents=True)
+    result, calls = build("--config", "build.jobs=2", CARGO_HOME=str(home))
+    assert result.returncode == 0, result.stderr
+    assert len(calls) == 3
+    for call in calls:
+        args = call["args"]
+        configs = [value for key, value in zip(args, args[1:]) if key == "--config"]
+        assert "build.jobs=2" in configs
+        flags = [flag for value in configs if value.startswith("target.") for flag in
+                 tomllib.loads(value)["target"]["thumbv8m"]["main-none-eabihf"]["rustflags"]]
+        assert f"--remap-path-prefix={registry}=/registry" in flags
+        assert f"--remap-path-prefix={home / 'git/checkouts'}=/git" in flags
 
 
 def features(call):

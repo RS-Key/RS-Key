@@ -172,6 +172,23 @@ opt-level = "s"    # our crates stay size-optimized…
 [profile.release.package."*"]
 opt-level = 3
 
+# Keep the multipliers compact without changing P-521 field arithmetic or
+# the placement of the P-256 and P-384 paths in rsk-ec.
+[profile.release.package.rsk-p521]
+opt-level = "z"
+
+[profile.release.package.minicbor]
+opt-level = "s"
+
+[profile.release.package.der]
+opt-level = "s"
+
+[profile.release.package.sequential-storage]
+opt-level = "s"
+
+[profile.release.package.num-bigint-dig]
+opt-level = "s"
+
 # rsk-sha512 is the ONE crate where size IS speed: at "s" its SHA-512 compression
 # stays a compact rolled loop that fits the RP2350 XIP cache; at "3" it unrolls to
 # ~28 KB and thrashes the cache (~40× slower — exactly the `sha2` problem it

@@ -43,6 +43,40 @@ fn tool(name: &str, cargo: &Command) -> Command {
     cmd
 }
 
+// Panic locations are part of the image. Keep package names and line numbers,
+// but leave the user's Cargo directory and registry hash out of flash.
+fn remap_dependencies(cmd: &mut Command) {
+    let Some(home) = std::env::var_os("CARGO_HOME")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|p| p.join(".cargo")))
+    else {
+        return;
+    };
+    let home = cmd.get_current_dir().unwrap_or(Path::new(".")).join(home);
+    let Ok(home) = std::path::absolute(home) else {
+        return;
+    };
+    let mut add = |from: &Path, to: &str| {
+        if let Some(path) = from.to_str().filter(|s| !s.contains(char::is_control)) {
+            let path = path.replace('\\', "\\\\").replace('"', "\\\"");
+            cmd.arg("--config").arg(format!(
+                "target.{TARGET}.rustflags=[\"--remap-path-prefix={path}={to}\"]"
+            ));
+        }
+    };
+    add(&home.join("git/checkouts"), "/git");
+    let src = home.join("registry/src");
+    add(&src, "/registry");
+    if let Ok(entries) = fs::read_dir(src) {
+        let mut roots: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+        roots.sort();
+        for root in roots {
+            add(&root, "/registry");
+        }
+    }
+}
+
 pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<PathBuf> {
     let out = plan.out;
     let secure = out.join("secure");
@@ -69,6 +103,7 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
             .env("RSK_TZ_NS_MEMORY", out.join("nonsecure-memory.x"))
             .args(["--locked", "--target", TARGET]);
         if !query {
+            remap_dependencies(&mut cmd);
             cmd.arg("--release").arg("--target-dir").arg(dir);
         }
         if nonsecure {
