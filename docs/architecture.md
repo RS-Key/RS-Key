@@ -238,6 +238,10 @@ the workspace manifests.
 | `rsk-ui` | Display layout, prompt text and sanitization, retained scenes and rasterization |
 | `rsk-display` | Trusted-display flows for confirmation, PIN entry and local applet screens over panel and touch traits |
 
+`rsk-ec` uses `cx448` for Ed448 in OpenPGP and FIDO2. Only the OpenPGP
+decryption slot uses X448. PIV keeps its own list of allowed curves.
+See the [algorithm limits](limitations.md) and [wire formats](protocol.md).
+
 ## Flash layout
 
 The builder generates the memory map from the board's flash geometry.

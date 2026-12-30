@@ -37,7 +37,10 @@ the mdBook site.
 | `seed-export.svg` | Host export, PIN checks and finalization | [Threat model](../threat-model.md) |
 | `audit-window.svg` | Eviction from the journal and the chain head | [Audit](../guides/audit.md) |
 | `fleet-identity.svg` | Challenge, signature and enrollment record | [Fleet](../guides/fleet.md) |
-| `emulator/focus-{button,screen}-{light,dark}.webp` | Button and touchscreen prompts in Focus | [Landing page](https://github.com/RS-Key/landing/tree/c66d811/public/assets), `emulator-{button,screen}-{light,dark}.webp` |
+| `emulator/focus-{button,screen}-{light,dark}.webp` | Button and touchscreen prompts in Focus | RS-Key Emulator 0.1.3, Native on Ubuntu ARM64, 1440 × 900 logical pixels at 2× |
+| `emulator/web-{light,dark}.png` | Confirm a local sign-in | RS-Key Emulator 0.1.3 web build with display firmware 0.5.3, Chrome |
+| `flasher-{light,dark}.png` | Select a local UF2 | [Web Flasher](https://flash.rskey.dev/), Chrome |
+| `playground-{light,dark}.png` | Save a test passkey | [WebAuthn Playground](https://demo.rskey.dev/) with display firmware 0.5.2, Chrome |
 | `what-it-is.svg` | Original firmware overview linked from the changelog | RS-Key |
 | `flash-map.svg` | RP2350-One 4 MB flash address map | original — from `firmware/memory.x` / `flash_storage.rs` |
 | `flash-map-sizes.svg` | 4 MB vs 16 MB layout (how `FLASH_SIZE` scales it) | original — from `firmware/build.rs` |
@@ -85,6 +88,9 @@ Render `shoot` once under
 `Theme::Dark.with` and once under `Theme::Light.with`, using
 `Theme::current()` for both Settings fixtures instead of their fixed
 themes. The unmodified `--screenshots` command produces mixed themes.
+The display examples use Alex Rivera, with `alex` and `alex-work` as
+sample account names. For the OpenPGP screen, mark all three slots
+present and use Ed448, Cv448 and Ed448 in slot order.
 
 ## Emulator illustrations
 
@@ -143,12 +149,15 @@ Edit the labels and paths in the SVGs. Check both book themes at narrow width.
 
 Use a clean `RSK_EMU_HOME`, an isolated USB host and disposable credentials.
 Capture the running app on the indicated OS at 1440 × 900 logical pixels, or
-940 × 660 for `narrow`. Export the framebuffer at 1×. Check every
+940 × 660 for `narrow`. Export the framebuffer at 1×, or 2× for the
+Focus prompts. Check every
 screenshot for personal paths, physical keys, PINs and account details
 before adding it. Keep the text instructions usable without the images.
 
 | PNG files in `emulator/` | Capture point |
 | --- | --- |
+| focus-button, focus-display | Register a test passkey for localhost over USB/IP. On the display board capture Save. On the button board start a second key and capture the sign-in prompt. |
+| focus-empty, shortcuts, desktop-settings | Start 0.1.3 with an empty library on Ubuntu ARM64. Capture Focus, press F1, close Shortcuts and open Settings with the comma key. |
 | linux-start, linux-online, connected | On Linux ARM64 with a local USB/IP client, create a temporary Native key called trial. Show Input & USB, the connected key in Focus and the actions menu in Workbench |
 | native-new | On macOS, capture the device choices before installing the USB client. Keep the footer visible |
 | windows-device-manager | Open Properties for the virtual USB composite device. Select Details and Hardware Ids. Include the two default IDs without the computer name or other devices |
@@ -184,7 +193,7 @@ before adding it. Keep the text instructions usable without the images.
 | invalid-pin, valid-pin | In Events select the ClientPIN reply for the [rejected PIN](../emulator/verification.md) and the successful verification after the PIN change |
 | refusal, difference | Follow [the failed sign-in](../emulator/reproduction.md). Use Open recording on the two stopped Native sessions. Search for denied in the original and confirmed in the changed attempt |
 | rejected-reply | In the separate HTML report select the USB response at sequence 19 for request 15. Keep the status code in view |
-| screen-save, screen-hold, pair-response | With a Native display key, capture registration and sign-in prompts. Select a successful reply in Events and expand the masked hex view |
+| screen-save, screen-hold, pair-response | With a Native display key, register alex at demo.example over USB/IP. Capture the save and sign-in prompts. Select a successful reply in Events and expand the masked hex view |
 | chooser | Start [registration](../emulator/first-key.md) with no imported key. Capture the prompt from Chrome for Testing 161.0.8219.4 on Linux ARM64 in an isolated 1024 × 768 Xvfb display |
 | sleeping, after-wake | Run the Native screen board. Wait for backlight zero, then use [Wake](../emulator/desktop/input.md) on the same connection |
 | dependent, revision | Open the Native [build editor](../emulator/builds.md). Select the long attestation feature and inspect its required dependency. Enter v0.5.0 in the revision field |

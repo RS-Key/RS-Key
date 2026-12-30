@@ -59,12 +59,14 @@ build.
 
 ## Algorithms, by build knob
 
-The default algorithm menu and the two feature flags that change it (full
-mechanics in [Build options](build.md)):
+The table separates algorithms listed in `getInfo` from those a client
+can request in `pubKeyCredParams`. See [Build options](build.md) for
+the other profiles.
 
 | | Default | `--features advertise-pqc` | `--features fips-profile` |
 |---|---|---|---|
-| FIDO signature algorithms (COSE) | ES256 (−7), ES384 (−35), ES512 (−36), ES256K (−47), EdDSA / Ed25519 (−8) | ML-DSA-87 (−50), ML-DSA-65 (−49) and ML-DSA-44 (−48) prepended to the getInfo `algorithms` list | ES256K (−47) removed from the menu |
+| FIDO algorithms in `getInfo` | ES256 (−7), ES384 (−35), ES512 (−36), EdDSA / Ed25519 (−8) | ML-DSA-87 (−50), ML-DSA-65 (−49) and ML-DSA-44 (−48) precede the default list | same as default |
+| ES256K (−47) | available on request, omitted from getInfo | same | disabled for new credentials |
 | Ed448 (−53) | available on request, omitted from getInfo | same | same |
 | Post-quantum | all three ML-DSA sets negotiable from `pubKeyCredParams` (capability always on); not advertised | advertised in getInfo | same as default |
 | Minimum PIN length | 4 | 4 | 6 |

@@ -37,9 +37,26 @@ If the app is unavailable, [build from source](#build-from-source)
 or [use Nix](#use-nix) with flakes enabled.
 
 [Verify the download](source.md#verify-a-release-package), open the disk
-image and drag **RS-Key Emulator.app** to **Applications**. Continue to
-[Install MacUSBIP](#install-macusbip). For terminal commands or the SDKs,
-make the executable in the bundle available in your shell.
+image and drag **RS-Key Emulator.app** to **Applications**. Eject the
+disk image and open the copy in **Applications**.
+
+The app has an ad hoc signature that covers the executable, icon and
+licenses. It has no Developer ID signature or Apple notarization. If macOS
+cannot verify the developer, first check the download and the installed copy.
+
+```sh
+codesign --verify --strict --verbose=2 "/Applications/RS-Key Emulator.app"
+```
+
+Stop if either verification fails or macOS reports damage or malware.
+Download a fresh copy from the release page. If both checks pass, you trust
+the release and the warning concerns the developer, follow
+[Apple's first-launch instructions](https://support.apple.com/en-us/102445)
+under **System Settings → Privacy & Security → Open Anyway**.
+Keep the quarantine attributes and Gatekeeper enabled.
+
+For browser use, [install MacUSBIP](#install-macusbip). For terminal
+commands or the SDKs, add the executable in the bundle to your shell's PATH.
 
 ```sh
 export PATH="/Applications/RS-Key Emulator.app/Contents/MacOS:$PATH"

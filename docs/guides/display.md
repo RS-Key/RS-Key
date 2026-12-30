@@ -188,15 +188,16 @@ its next command.
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../images/display-openpgp.png">
-    <img src="../images/light/display-openpgp.png" width="240" height="320" loading="lazy" alt="OpenPGP shows the three key roles, cardholder and PIN attempts.">
+    <img src="../images/light/display-openpgp.png" width="240" height="320" loading="lazy" alt="OpenPGP shows Ed448 for signing and authentication, and Cv448 for encryption.">
   </picture>
 </p>
 
 - **[OpenPGP](openpgp.md#set-up-openpgp-on-the-display)**. Open **Card setup**
   for PINs, recovery, cardholder fields, three-key setup and the public
   certificate. **Create all keys → Ed448 + X448** sets up both curves
-  on an empty card. Tap Signature, Encryption or Authentication to inspect a
-  fingerprint or manage that role.
+  on an empty card. The Encryption row labels X448 as **Cv448**. Tap
+  Signature, Encryption or Authentication to inspect a fingerprint or
+  manage that role.
 - **[PIV](piv.md#manage-a-slot-on-the-display)**. Choose 9A, 9C, 9D or 9E.
   For 82–95 open **Retired & F9 → Choose slot**. Each slot shows its
   algorithm, PIN and touch policies, key origin and certificate status.

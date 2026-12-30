@@ -230,8 +230,15 @@ it for a new key.
 
 Before selecting Ed448 or X448, run `gpg --with-colons --list-config curve`
 and check for `ed448` and `cv448`. Check the recipient's software too.
-Use SHA-512 when signing with Ed448. See the [implementation
-limits](../limitations.md) before choosing a curve.
+Use SHA-512 when signing with Ed448. We tested signing, decryption and
+authentication through GnuPG 2.4.4 and scdaemon with libgcrypt 1.10.3
+on an emulated card. See the [implementation limits](../limitations.md)
+before choosing a curve.
+
+Firmware 0.5.2 cannot use these keys. In a downgrade test on a copy
+of the virtual key, all three operations returned `6A80`. They worked
+again after reinstalling 0.5.3. Keep a second way to sign in before
+changing firmware.
 
 GnuPG can also offer **brainpoolP512r1**. The card omits it from DO
 `0xFA` and refuses the `key-attr` write with `0x6A80`.

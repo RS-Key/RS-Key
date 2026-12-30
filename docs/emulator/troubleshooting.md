@@ -192,6 +192,14 @@ or a [worker fault](recovery.md#the-worker-stopped) first.
 
 ## Linux
 
+### The X11 display disconnected
+
+If the window disappears during a session, restore the display and run
+`rsk-emu list`. Check the key with `rsk-emu status alice`, replacing
+`alice` with its name. If the owner still responds, run
+`rsk-emu attach alice` to reopen the window. Check any request still
+waiting on the key before you approve it.
+
 ### The executable fails before doctor runs
 
 In a Linux ARM64 VM we left the PC/SC runtime library out of the

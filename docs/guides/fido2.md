@@ -16,6 +16,11 @@ decides which options to offer.
    **Signature verified**. If the browser only offers a phone or password
    manager, [check the USB connection](../quickstart.md#if-the-key-doesnt-appear).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/playground-dark.png">
+  <img src="../images/playground-light.png" width="1440" height="940" loading="lazy" alt="The Playground display asks whether to save a passkey for alice at demo.rskey.dev.">
+</picture>
+
 For a real account, open the site’s security settings and add a
 [passkey](#passkeys-resident--discoverable-credentials) or a
 [security key for two-step login](#second-factor-registrations-non-resident).
@@ -245,7 +250,17 @@ For Ed448, include `{type: "public-key", alg: -53}` in `pubKeyCredParams`.
 Check that the client forwards the request and that your server can verify
 Ed448 signatures. A client that builds its list from `getInfo` alone will
 skip Ed448. Include ES256 as a fallback if you also support other clients.
+We verified registration and sign-in with `-53` in the
+[Playground](https://demo.rskey.dev/) using its virtual touchscreen in
+Chrome. That path passes the request directly to the emulator.
+
+Over USB/IP, Chrome 159 on macOS and Chromium 161 on Ubuntu 24.04
+received `-53, -8, -7` from the site and sent only `-8, -7` to the key.
+Registration and sign-in used Ed25519. When the site offered only
+`-53`, both browsers selected the key but sent no registration command.
+Check the algorithm in the returned public key before storing it.
 The [implementation limits](../limitations.md) cover the Ed448 library.
+X448 is available only in the OpenPGP decryption slot.
 
 RS-Key also accepts `-9` ESP256, `-19` Ed25519, `-51` ESP384 and `-52`
 ESP512. The public key carries the exact identifier selected from the
