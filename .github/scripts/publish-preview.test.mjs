@@ -13,6 +13,7 @@ import {
   buildMetadata,
   createArchive,
   publish,
+  publishRun,
   relatedPullRequests,
   requestGitHubOidcToken,
   SAFE_VARIANTS,
@@ -51,6 +52,41 @@ test("a skipped firmware scope is a no-op and a partial set fails", () => {
     () => selectArtifacts([artifact(`preview-firmware-default-${"a".repeat(40)}`, 1)]),
     /incomplete preview set/,
   );
+});
+
+test("the archive cannot mix revisions or publish another push's firmware", () => {
+  const sha = "1".repeat(40);
+  const artifacts = SAFE_VARIANTS.map((variant, index) => artifact(`preview-firmware-${variant}-${sha}`, index + 1));
+  assert.throws(() => selectArtifacts(artifacts, "2".repeat(40)), /unexpected firmware revision/);
+  artifacts[0].name = artifacts[0].name.replace(sha, "2".repeat(40));
+  assert.throws(() => selectArtifacts(artifacts), /unexpected firmware revision/);
+});
+
+test("only successful pull requests and main pushes reach the artifact lookup", async () => {
+  process.env.GITHUB_TOKEN = "test-token";
+  const lookups = [];
+  globalThis.fetch = async (url, init) => {
+    assert.equal(init.method ?? "GET", "GET");
+    lookups.push(new URL(url).pathname);
+    return Response.json({ total_count: 0, artifacts: [] });
+  };
+  for (const [id, event, branch, conclusion] of [
+    [1, "pull_request", "dev", "success"],
+    [2, "push", "main", "success"],
+    [3, "schedule", "main", "success"],
+    [4, "push", "dev", "success"],
+    [5, "pull_request", "dev", "failure"],
+    [6, "push", "main", "cancelled"],
+  ]) {
+    await publishRun({
+      repository: { full_name: "RS-Key/RS-Key" },
+      workflow_run: { id, event, head_branch: branch, conclusion },
+    });
+  }
+  assert.deepEqual(lookups, [
+    "/repos/RS-Key/RS-Key/actions/runs/1/artifacts",
+    "/repos/RS-Key/RS-Key/actions/runs/2/artifacts",
+  ]);
 });
 
 test("a fork pull request is resolved from the run head commit", async () => {
@@ -195,7 +231,30 @@ test("the publisher announces a build and then uploads one archive", async () =>
     schemaVersion: 2, runId: 7788, archive: { size: 7, sha256: "e".repeat(64) },
   });
   assert.equal(calls[1].body, archive.bytes);
-  for (const call of calls) assert.equal(call.headers.Authorization, "Bearer jwt");
+  for (const call of calls) {
+    assert.equal(call.headers.Authorization, "Bearer jwt");
+    assert.equal(call.redirect, "error");
+  }
+});
+
+test("the publisher stops on an invalid declaration or archive", async () => {
+  const archive = { bytes: Buffer.from("archive"), size: 7, sha256: "e".repeat(64) };
+  for (const upload of [false, true]) {
+    const responses = [new Response("Invalid metadata", { status: 400 })];
+    if (upload) responses.unshift(Response.json({ id: "7788:3" }, { status: 202 }));
+    const calls = mockPreviewApi(responses);
+    await assert.rejects(publish({ runId: 7788 }, archive), /400: Invalid metadata/);
+    assert.deepEqual(calls.map((call) => call.method), upload ? ["POST", "PUT"] : ["POST"]);
+  }
+});
+
+test("the publisher retries a transient service failure", async () => {
+  const calls = mockPreviewApi([
+    new Response("Busy", { status: 503 }),
+    Response.json({ id: "7788:3" }),
+  ]);
+  assert.equal((await publish({ runId: 7788 }, { size: 7, sha256: "e".repeat(64) })).id, "7788:3");
+  assert.equal(calls.length, 2);
 });
 
 test("the publisher does not upload an archive for a published build", async () => {
@@ -208,13 +267,14 @@ test("the publisher requests an audience-scoped GitHub OIDC token", async () => 
   process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = "runner-credential";
   process.env.ACTIONS_ID_TOKEN_REQUEST_URL = "https://token.actions.test/oidc?api-version=2.0";
   globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), "https://token.actions.test/oidc?api-version=2.0&audience=https%3A%2F%2Frskey.fob.wtf%2Fapi%2Fpreviews");
+    assert.equal(String(url), "https://token.actions.test/oidc?api-version=2.0&audience=https%3A%2F%2Fflash.rskey.dev%2Fapi%2Fpreviews");
     assert.equal(init.headers.Authorization, "Bearer runner-credential");
+    assert.equal(init.redirect, "error");
     return Response.json({ value: "signed-github-jwt" });
   };
 
   assert.equal(
-    await requestGitHubOidcToken("https://rskey.fob.wtf/api/previews"),
+    await requestGitHubOidcToken("https://flash.rskey.dev/api/previews"),
     "signed-github-jwt",
   );
 });
@@ -227,6 +287,8 @@ test("the preview workflow grants OIDC and PR comment access with no upload secr
   assert.match(workflow, /github\.repository_owner_id == '293686327'/);
   assert.match(workflow, /id-token:\s*write/);
   assert.match(workflow, /pull-requests:\s*write/);
+  assert.match(workflow, /^ +PREVIEW_API_URL: https:\/\/flash\.rskey\.dev\/api\/previews$/m);
+  assert.match(workflow, /^ +PREVIEW_PAGE_URL: https:\/\/flash\.rskey\.dev\/preview$/m);
   assert.doesNotMatch(workflow, /issues:\s*write/);
   assert.doesNotMatch(workflow, /RS_KEY_FLASHER_UPLOAD_TOKEN/);
   assert.doesNotMatch(publisher, /RS_KEY_FLASHER_UPLOAD_TOKEN/);
@@ -273,9 +335,10 @@ test("CI adds the partition table before UF2 conversion", async () => {
   const partition = builder.indexOf('"$image_tmp/compose" "$out" "$image_tmp" "$secure_features" "$partition_table"');
   assert.ok(compile >= 0 && compile < partition);
   assert.match(host, /partition: partition == "1",[\s\S]*compose::compose\(plan,/);
-  assert.match(composer, /if plan\.partition \{\s*partition\(&image, plan\.work, &combined\)\?/);
+  assert.match(composer, /if plan\.partition \{\s*partition\(&image, plan\.work, &combined, &import\)\?/);
+  assert.match(composer, /fn tool\([^)]*\) -> Command \{\s*let mut cmd = Command::new\(name\);/);
   assert.ok(composer.replace(/\s+/g, "").includes(
-    'Command::new("picotool").args(["partition","create"]).arg(table).arg(combined).arg(image).args(["-t","elf"])'
+    'tool("picotool",cargo).args(["partition","create"]).arg(table).arg(combined).arg(image).args(["-t","elf"])'
   ));
   const convert = builder.indexOf('picotool uf2 convert -t elf "$image_tmp/combined.elf" "$image_tmp/combined.uf2"');
   const publish = builder.indexOf('mv "$image_tmp/combined.elf" "$image_tmp/combined.uf2" "$out/"');
