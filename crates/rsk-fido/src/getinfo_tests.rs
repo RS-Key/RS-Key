@@ -2,7 +2,7 @@
 // Copyright (C) 2026 RS-Key contributors
 
 use super::*;
-use crate::consts::{ALG_ES256K, LARGE_BLOB_EXT};
+use crate::consts::{ALG_ED448, ALG_ES256K, LARGE_BLOB_EXT};
 
 /// Options in a screenless build. `largeBlobs` is one of them, and it goes away
 /// with the command it describes on a `largeblob-ext` build (§12.4).
@@ -63,6 +63,7 @@ fn algorithms_advertisement_policy() {
     assert!(algs.contains(&ALG_ES256));
     assert!(algs.contains(&ALG_ES384));
     assert!(algs.contains(&ALG_ES512));
+    assert!(!algs.contains(&ALG_ED448), "Ed448 is opt-in");
     // ES256K is never advertised (FIDO conformance MakeCred-Resp P-06).
     assert!(
         !algs.contains(&ALG_ES256K),

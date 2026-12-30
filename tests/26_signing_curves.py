@@ -151,6 +151,7 @@ def main():
         # makeCredential still negotiates it, so the loop below still tests it.
         assert {-7, -8, -35, -36} <= algs, f"getInfo algorithms = {sorted(algs)}"
         assert -47 not in algs, f"ES256K (-47) must not be advertised: {sorted(algs)}"
+        assert -53 not in algs, f"Ed448 (-53) is available on request only: {sorted(algs)}"
         print(f"getInfo: algorithms {sorted(algs, reverse=True)}")
 
         passed = []

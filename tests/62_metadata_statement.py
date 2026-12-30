@@ -139,6 +139,8 @@ def part_a(stmt):
     if unknown:
         fails.append(f"unknown authenticationAlgorithms strings: {unknown}")
     gi_cose = {a["alg"] for a in gi.get("algorithms", [])}
+    if -53 in gi_cose:
+        fails.append("Ed448 is available on request only")
     if gi_cose.intersection(COMPOSITE + STANDALONE):
         fails.append("default-profile statement should not advertise PQC algorithms")
     if want != gi_cose:
