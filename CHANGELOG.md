@@ -38,6 +38,8 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ## [Unreleased]
 
+<!-- Add changes for the next release here. -->
+
 ## [0.5.3] - 2026-12-31
 
 > **Upgrading a 16 MB key provisioned before 0.4.8 wipes its credentials.**
@@ -47,7 +49,7 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 > The seed cannot restore resident passkeys, PIV or OpenPGP keys, OATH
 > accounts or OTP slots. This layout change does not affect 2 MB or 4 MB keys.
 
-### Added
+### Firmware
 
 - OpenPGP keys can sign and authenticate with Ed448 and decrypt with
   X448. Choose **Ed448 + X448** on the display or configure individual
