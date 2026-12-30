@@ -670,7 +670,9 @@ fn piv_slot_frame(d: &mut Rec, v: &PivSlotView) {
         ],
     )
     .unwrap();
-    render_hold_button(d, KEY_ACTION, "Manage slot", theme::ACCENT_FILL).unwrap();
+    if v.slot != 0xF9 {
+        render_hold_button(d, KEY_ACTION, "Manage slot", theme::ACCENT_FILL).unwrap();
+    }
 }
 
 #[test]
@@ -722,21 +724,23 @@ fn empty_piv_slots_show_the_right_setup_hint_and_permitted_action() {
 
 #[test]
 fn populated_piv_slot_detail_pins_its_purpose_and_card_top() {
-    let v = PivSlotView {
-        slot: 0x9A,
-        present: true,
-        cert: true,
-        algo: Label::clamp(b"ECDSA"),
-        pin_policy: Label::clamp(b"once"),
-        touch_policy: Label::clamp(b"never"),
-        origin: Label::clamp(b"generated"),
-    };
-    let mut actual = Rec::new();
-    render_piv_slot(&mut actual, &v).unwrap();
-    let mut expected = Rec::new();
-    piv_slot_frame(&mut expected, &v);
-    assert_eq!(actual.px, expected.px);
-    assert!(!actual.oob && !expected.oob);
+    for slot in [0x9A, 0xF9, 0x96] {
+        let v = PivSlotView {
+            slot,
+            present: true,
+            cert: true,
+            algo: Label::clamp(b"ECDSA"),
+            pin_policy: Label::clamp(b"once"),
+            touch_policy: Label::clamp(b"never"),
+            origin: Label::clamp(b"generated"),
+        };
+        let mut actual = Rec::new();
+        render_piv_slot(&mut actual, &v).unwrap();
+        let mut expected = Rec::new();
+        piv_slot_frame(&mut expected, &v);
+        assert!(actual.px == expected.px, "PIV slot {slot:02X}");
+        assert!(!actual.oob && !expected.oob);
+    }
 }
 
 /// The OATH page body, from literals (`total == 0` empty glyph at `MIDX - 18, 96`,

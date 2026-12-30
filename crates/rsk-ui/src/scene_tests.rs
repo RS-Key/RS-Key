@@ -501,6 +501,26 @@ fn semantic_damage_finalization_does_not_request_a_damage_key() {
 }
 
 #[test]
+fn solid_clipped_at_the_left_edge_uses_band_relative_coordinates() {
+    let mut scene = Scene::default();
+    scene.clear(Rgb565::BLACK).unwrap();
+    scene
+        .fill_solid(
+            &Rectangle::new(Point::new(1, 13), Size::new(3, 1)),
+            Rgb565::RED,
+        )
+        .unwrap();
+    scene.finalize(DAMAGE_KEY).unwrap();
+
+    let mut band = [0xa5; 3 * 6 * 2];
+    scene.raster_band(Rect::new(2, 12, 6, 3), 12, 3, &mut band);
+    let mut expected = [0; 3 * 6 * 2];
+    // Only x = 2 and 3 on the middle row overlap the solid.
+    expected[12..16].copy_from_slice(&[0xf8, 0x00, 0xf8, 0x00]);
+    assert_eq!(band, expected);
+}
+
+#[test]
 fn retained_commands_replay_in_order() {
     let mut scene = Scene::default();
     scene.clear(Rgb565::BLACK).unwrap();

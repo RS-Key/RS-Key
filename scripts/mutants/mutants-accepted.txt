@@ -321,11 +321,7 @@ crates/rsk-ui/src/scene.rs: replace * with + in damage_tile
 crates/rsk-ui/src/scene.rs: replace * with / in damage_tile
 crates/rsk-ui/src/scene.rs: replace - with + in Scene::damage_rects
 
-[horizontal-raster-skip-cost] Rust precedence makes the changed guard A || B && C: the vertical skip A is unchanged. Decoding an extra horizontally disjoint raster still reaches paint_command's intersection, which writes no pixel outside the band.
-crates/rsk-ui/src/scene.rs: replace || with && in Scene::raster_record
-
 [raster-tail-cost] A complete encoded record ends at or beyond last_pixel, so token == end cannot require another pixel. Widening the row bound or scanning extra tokens only reaches runs whose visible interval or paint intersection is empty; output bytes and the returned record end are unchanged, with extra decode cost.
-crates/rsk-ui/src/scene.rs: replace - with + in Scene::raster_record
 crates/rsk-ui/src/scene.rs: replace && with || in Scene::raster_record
 crates/rsk-ui/src/scene.rs: replace < with <= in Scene::raster_record
 crates/rsk-ui/src/scene.rs: replace < with <= in Scene::raster_record
