@@ -71,6 +71,14 @@ def test_clean_tree_is_green(tree):
     assert tree.problems() == []
 
 
+def test_go_sources_require_a_header(tree):
+    source = "scripts/ci/rekor/main.go"
+    tree.write(source, "package main\n")
+    assert only(tree.problems(), f"{source} has no")
+    tree.write(source, f"// {spdx_gate.HEADER}\npackage main\n")
+    assert tree.problems() == []
+
+
 def test_this_checkout_is_green():
     """The control the fixture cannot be: the tree this rule was written for."""
     assert spdx_gate.audit(spdx_gate.ROOT)[0] == []
