@@ -21,6 +21,7 @@ build = "build.rs"
 workspace = true
 
 [dependencies]
+rsk-p521 = { workspace = true }
 p256 = { workspace = true }
 p384 = { workspace = true }
 p521 = { workspace = true }
@@ -50,5 +51,4 @@ bp256 = { workspace = true }
 bp384 = { workspace = true }
 p256 = { workspace = true }
 p384 = { workspace = true }
-p521 = { workspace = true }
 k256 = { workspace = true }

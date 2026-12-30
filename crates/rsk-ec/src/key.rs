@@ -481,7 +481,7 @@ fn ecdh_p521(scalar: &[u8; 66], peer_point: &[u8], out: &mut [u8]) -> Result<usi
         .map_err(|_| EcError::Failed)?;
     let peer = sec1_peer::<p521::NistP521>(peer_point)?;
     let d = Secret::new(sk.to_nonzero_scalar());
-    let shared = crate::ecdh_p521::mul(&peer, d.expose())?;
+    let shared = rsk_p521::ecdh(&peer, d.expose()).ok_or(EcError::Failed)?;
     let z = Secret::new(p521::elliptic_curve::point::AffineCoordinates::x(
         shared.expose(),
     ));

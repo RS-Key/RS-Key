@@ -1342,6 +1342,7 @@ dependencies = [
  "p521",
  "primeorder",
  "rfc6979",
+ "rsk-p521",
  "rsk-secret",
  "x25519-dalek",
  "zeroize",
@@ -1467,6 +1468,15 @@ dependencies = [
  "rsk-fs",
  "rsk-sdk",
  "rsk-secret",
+]
+
+[[package]]
+name = "rsk-p521"
+version = "0.1.0"
+dependencies = [
+ "p521",
+ "rsk-secret",
+ "zeroize",
 ]
 
 [[package]]

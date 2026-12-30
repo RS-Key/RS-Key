@@ -544,23 +544,23 @@ crates/rsk-store/src/authenticated/main.rs: replace == with != in Main<F, C>::sn
 [comb-table-redundant-entries] Enlarged signed-comb tables repeat the low WIDTH-bit point pattern; the correspondingly widened selection mask selects the same point. ECDH only selects magnitudes 1..8, whose entries are unchanged. Extra precomputation and stack costs are outside the output oracle.
 crates/rsk-ec/src/comb_p384_params.rs: replace - with +
 crates/rsk-ec/src/comb_p384_params.rs: replace - with /
-crates/rsk-ec/src/comb_p521_params.rs: replace - with +
-crates/rsk-ec/src/comb_p521_params.rs: replace - with /
+crates/rsk-p521/src/comb_p521_params.rs: replace - with +
+crates/rsk-p521/src/comb_p521_params.rs: replace - with /
 crates/rsk-ec/src/ecdh_p384.rs: replace - with +
 crates/rsk-ec/src/ecdh_p384.rs: replace - with /
-crates/rsk-ec/src/ecdh_p521.rs: replace - with +
-crates/rsk-ec/src/ecdh_p521.rs: replace - with /
+crates/rsk-p521/src/ecdh_p521.rs: replace - with +
+crates/rsk-p521/src/ecdh_p521.rs: replace - with /
 
 [p521-comb-geometry-cost] The generator and consumer share ROUNDS and STRIDE. Both increased round counts cover all 521 scalar bits with zero padding, and the generated correction removes the matching new centers. Scalar multiplication is identical; table-generation and runtime costs differ.
-crates/rsk-ec/src/comb_p521_params.rs: replace * with +
-crates/rsk-ec/src/comb_p521_params.rs: replace * with /
+crates/rsk-p521/src/comb_p521_params.rs: replace * with +
+crates/rsk-p521/src/comb_p521_params.rs: replace * with /
 
 [ecdh-zero-digit-padding] Increasing DIGITS appends leading zero signed digits. Doubling the identity through those zeros leaves the same accumulation for every canonical scalar; stack and work increase.
 crates/rsk-ec/src/ecdh_p384.rs: replace / with *
 
 [ec-affine-validity-lanes] For z=0 the inverse fallback makes coordinates (0,0), invalid on both shipped curves since b is nonzero; only identity is set. For nonzero z identity is clear. Thus the two validity choices cannot overlap, and OR/XOR are identical.
 crates/rsk-ec/src/ecdh_p384.rs: replace | with ^ in Jacobian::affine
-crates/rsk-ec/src/ecdh_p521.rs: replace | with ^ in Jacobian::affine
+crates/rsk-p521/src/ecdh_p521.rs: replace | with ^ in Jacobian::affine
 
 [scalar-width-equality] The sole production caller supplies a P-521 affine x coordinate, exactly 66 bytes, equal to the order width. Taking its full-width prefix or leaving the slice alone preserves the scalar reduction.
 crates/rsk-ec/src/sign_p521_deterministic.rs: replace > with < in bytes2scalar

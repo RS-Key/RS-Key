@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 RS-Key contributors
+
+[package]
+name = "rsk-p521"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+p521 = { workspace = true }
+rsk-secret = { workspace = true }
+zeroize = { workspace = true }
+
+[build-dependencies]
+p521 = { workspace = true }

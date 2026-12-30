@@ -37,13 +37,10 @@ pub mod pubdo;
 mod comb_brainpool;
 mod comb_p384;
 mod comb_p384_params;
-mod comb_p521;
-mod comb_p521_params;
 mod curve;
 mod ecdh_bp256;
 mod ecdh_bp384;
 mod ecdh_p384;
-mod ecdh_p521;
 mod error;
 mod key;
 mod nonce_p384;
@@ -51,12 +48,12 @@ mod rng;
 mod sign_p521_deterministic;
 
 pub use comb_p384::comb_mul_p384;
-pub use comb_p521::comb_mul_p521;
 pub use curve::Curve;
 pub use error::EcError;
 pub use key::{MAX_EC_POINT, MAX_EC_SIG, PrivKey};
 pub use pubdo::{MAX_EC_PUBDO, make_ec_pubkey_do};
 pub use rng::Rng;
+pub use rsk_p521::comb_mul_p521;
 
 // Generated affine coordinates; P-384 keeps centered half-tables and a correction.
 // P-521 owns its signed tables; P-256 and secp256k1 keep identity sentinels.
@@ -306,3 +303,6 @@ mod p384_montgomery32;
 #[cfg(test)]
 #[path = "p384_montgomery32_tests.rs"]
 mod p384_montgomery32_tests;
+
+#[cfg(test)]
+mod ecdh_p521_tests;
