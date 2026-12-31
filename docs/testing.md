@@ -607,8 +607,11 @@ For `rsk-usb` the runner also enables
 `pqc-long-attestation` to exercise extended replies.
 The IBM Plex tables are compared with fresh generator output by `check.sh`;
 cargo-mutants excludes that generated file.
-The broad sweep balances whole files by candidate count, keeping repeated
-baseline names on one runner while distributing expensive storage tests.
+The full sweep assigns whole files to runners except in `rsk-fido`, where each
+mutation runs under five profiles. A single file can exceed the runner time
+limit. The sweep groups overlapping source lines and repeated baseline names
+within that file. Before testing a split, it checks that cargo-mutants selected
+every planned occurrence exactly once.
 Its host builds optimize for speed with debug assertions and overflow checks.
 
 A recorded in-diff mutation run caught **20 / 20** mutants in the storage

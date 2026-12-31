@@ -114,6 +114,7 @@ on:
         "scripts/testing/miri-all.sh",
         "fuzz/Cargo.toml",
         "scripts/mutants/mutants-all.sh",
+        "scripts/mutants/full_shards.py",
         "scripts/checks/comutate.py",
         "scripts/testing/kani.sh",
         "third_party/mcdc-supercov-*.patch",
@@ -444,9 +445,8 @@ jobs:
           key: mutants-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: mutants-${{ runner.os }}-
 
-      # Twelve contiguous shards exceeded 350 minutes on 2026-11-22.
-      # Whole-file groups spread storage fault sweeps without splitting baseline
-      # counts; job-total keeps the runner's denominator equal to the matrix.
+      # FIDO runs five profiles. Split large files at independent spans and
+      # keep all copies of each baseline name on the same runner.
       - name: mutants — would a test notice if this line changed?
         run: nix develop -c ./scripts/mutants/mutants-container.sh
         env:

@@ -274,23 +274,12 @@ fi
 
 list_roster "$tmp/list"
 
-# Keep each file's repeated baseline names together, balancing candidate counts.
-# Splitting one name across runners loses its global accepted-survivor count.
-python - "$tmp/list" "$shard_i" "$shard_n" > "$tmp/files" <<'PY'
-from collections import Counter
-from pathlib import Path
-import sys
-
-counts = Counter(line.split(":", 1)[0] for line in Path(sys.argv[1]).read_text().splitlines()
-                 if line.startswith("crates/"))
-shards = [[] for _ in range(int(sys.argv[3]))]
-loads = [0] * len(shards)
-for path, count in sorted(counts.items(), key=lambda item: (-item[1], item[0])):
-    owner = min(range(len(shards)), key=loads.__getitem__)
-    shards[owner].append(path)
-    loads[owner] += count
-print("\n".join(shards[int(sys.argv[2]) - 1]))
-PY
+if [ "$shard_n" -gt 1 ] && grep -q '^crates/rsk-fido/' "$tmp/list"; then
+  workspace_mutants --list --json -f 'crates/rsk-fido/**' > "$tmp/spans.json"
+else
+  echo "[]" > "$tmp/spans.json"
+fi
+python scripts/mutants/full_shards.py "$tmp" "$shard_i" "$shard_n"
 selection=()
 while IFS= read -r file; do
   [ -n "$file" ] && selection+=(-f "$file")
@@ -299,9 +288,29 @@ if [ "${#selection[@]}" -eq 0 ]; then
   echo "::error::shard $MUTANTS_SHARD has no source files — reduce the shard count" >&2
   exit 1
 fi
+if [ -s "$tmp/lines.diff" ]; then
+  selection+=(--in-diff "$tmp/lines.diff")
+  workspace_mutants --list "${selection[@]}" | LC_ALL=C sort > "$tmp/selected"
+  if ! cmp -s "$tmp/expected" "$tmp/selected"; then
+    echo "::error::shard $MUTANTS_SHARD selection differs from the planned roster" >&2
+    exit 1
+  fi
+fi
+status=0
 workspace_mutants "${selection[@]}" \
-  -j 1 --output "$OUT" 2>&1 | tee "$tmp/log" || true
+  -j 1 --output "$OUT" 2>&1 | tee "$tmp/log" || status=$?
 summary="$(run_summary "shard ${MUTANTS_SHARD}")"
+if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
+  echo "::error::shard $MUTANTS_SHARD failed with exit code $status" >&2
+  exit 1
+fi
+if [ -s "$tmp/lines.diff" ]; then
+  n="$(grep -c . "$tmp/expected")"
+  if [ "${summary%% *}" -ne "$n" ]; then
+    echo "::error::shard $MUTANTS_SHARD tested ${summary%% *} of $n listed mutants" >&2
+    exit 1
+  fi
+fi
 echo "mutants: shard ${MUTANTS_SHARD}, ${summary}"
 
 # Per shard, since a shard sees only its slice; "no longer a mutant" is asked

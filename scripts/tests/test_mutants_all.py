@@ -21,8 +21,8 @@ Each rule, the arm that falls when it is deleted, and in which direction:
 * an entry outside a `[class] reason` line — `..._an_entry_needs_a_class`;
 * `:LINE:COL` is dropped before comparing — the control itself, whose survivors
   sit at other lines than the file's entries;
-* whole-file shards cover the roster exactly once and keep repeated names
-  together — `..._keep_every_file_and_its_repeated_baseline_names_together`;
+* broad shards keep repeated names and overlapping FIDO spans together and
+  reject a different selection or incomplete run;
 * `--in-diff` reads the working tree AND the files git has never seen, exits 2
   on a survivor and 0 on none, and a list that failed is not "none" — the
   `in_diff` cases.
@@ -33,6 +33,7 @@ Each rule, the arm that falls when it is deleted, and in which direction:
   summaries still fail — the `singular_summary` and summary-refusal cases.
 """
 
+import json
 import os
 import pathlib
 import shutil
@@ -52,10 +53,11 @@ for rsk_profile_var in CARGO_PROFILE_TEST_OPT_LEVEL CARGO_PROFILE_TEST_DEBUG CAR
   printenv "$rsk_profile_var" || echo unset
 done > "$FAKE/build-profile"
 printf '%s\\n' "$@" > "$FAKE/argv"
-out="" list=0 diff=""
+out="" list=0 diff="" spans=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --list) list=1 ;;
+    --json) spans=1 ;;
     --in-diff) diff=$2; cp "$2" "$FAKE/seen-diff"; shift ;;
     --output) out=$2; shift ;;
   esac
@@ -64,7 +66,9 @@ done
 if [ "$list" = 1 ]; then
   cp "$FAKE/argv" "$FAKE/list-argv"
   [ -e "$FAKE/list-fails" ] && { echo "error: could not parse the diff" >&2; exit 1; }
-  if [ -n "$diff" ]; then
+  if [ "$spans" = 1 ]; then
+    cat "$FAKE/spans.json"
+  elif [ -n "$diff" ]; then
     cat "$FAKE/diff-list"
   elif [[ "$PWD" == */base && -e "$FAKE/base-list" ]]; then
     cat "$FAKE/base-list"
@@ -132,6 +136,8 @@ class Tree:
         (self.fake / "out").mkdir(parents=True)
         (self.fake / "bin").mkdir()
         shutil.copy(SCRIPT, self.root / "scripts/mutants" / SCRIPT.name)
+        planner = SCRIPT.with_name("full_shards.py")
+        shutil.copy(planner, self.root / "scripts/mutants")
         shutil.copy(ROOT / "scripts/mutants/mutants-nextest.sh", self.root / "scripts/mutants/mutants-nextest.sh")
         # Control-flow tests use synthetic Linux limits; real enforcement is tested in Linux.
         cgroup = self.fake / "cgroup"
@@ -287,6 +293,75 @@ def test_broad_shards_keep_every_file_and_its_repeated_baseline_names_together(t
         listed = (tree.fake / "list-argv").read_text().splitlines()
         assert "--shard" not in listed and "-f" not in listed
     assert set(owners) == {line.split(":", 1)[0] for line in roster}
+
+
+@pytest.fixture
+def fido_shards(tree):
+    source = "crates/rsk-fido/src/lib.rs"
+    (tree.root / source).parent.mkdir(parents=True)
+    (tree.root / source).write_text("one\ntwo\nthree\nfour\nfive\nsix\n")
+    # One baseline name joins lines 1 and 5. The second occurrence overlaps
+    # the span on lines 4–5. Line 6 can run separately.
+    rows = [f"{source}:{i}:1: {op}" for i, op in (
+        (1, "replace + with - in a"), (4, "replace a -> u8 with 0"),
+        (5, "replace + with - in a"), (6, "replace b -> u8 with 1"),
+    )]
+    spans = [{"name": row, "span": {"end": {"line": end}}}
+             for row, end in zip(rows, (1, 5, 5, 6))]
+    (tree.fake / "spans.json").write_text(json.dumps(spans[::-1]))
+    filler = [f"crates/rsk-a/src/fill.rs:{i}:1: replace fill{i} -> bool with true"
+              for i in range(1, 10001)]
+    tree.roster(filler + rows + [F])
+    tree.accept("")
+    tree.outcomes(caught=rows[:3])
+    tree.summary("3 mutants tested in 1s: 3 caught")
+    (tree.fake / "diff-list").write_text("".join(f"{r}\n" for r in rows[:3]))
+    return rows
+
+
+def test_broad_fido_shards_keep_overlaps_and_baseline_counts_together(tree, fido_shards):
+    for i, expected, lines in [(2, fido_shards[:3], ["one", "four", "five"]),
+                               (3, [F, fido_shards[3]], ["pub fn f() -> bool { false }", "six"])]:
+        tree.outcomes(caught=expected)
+        tree.summary(f"{len(expected)} mutants tested in 1s: {len(expected)} caught")
+        (tree.fake / "diff-list").write_text("".join(f"{r}\n" for r in expected))
+        code, out = tree.run(MUTANTS_SHARD=f"{i}/3")
+        assert code == 0, out
+        for args in ("argv", "list-argv"):
+            assert "--in-diff" in (tree.fake / args).read_text().splitlines()
+        diff = (tree.fake / "seen-diff").read_text().splitlines()
+        assert sorted(s[1:] for s in diff if s.startswith("+") and not s.startswith("+++")) == sorted(lines)
+
+
+@pytest.mark.parametrize("fault,reason", [
+    ("span", "spans differ"), ("selection", "selection differs"),
+    ("summary", "tested 2 of 3"), ("run", "failed with exit code 70"),
+])
+def test_broad_fido_shards_refuse_incomplete_coverage(tree, fido_shards, fault, reason):
+    if fault == "span":
+        (tree.fake / "spans.json").write_text("[]")
+    elif fault == "selection":
+        a, b, _, _ = fido_shards
+        (tree.fake / "diff-list").write_text(f"{a}\n{b}\n{a}\n")
+    elif fault == "summary":
+        tree.summary("2 mutants tested in 1s: 2 caught")
+    else:
+        (tree.fake / "run-fails").touch()
+    code, out = tree.run(MUTANTS_SHARD="2/3")
+    assert code == 1, out
+    assert reason in out
+
+
+@pytest.mark.parametrize("both", [False, True])
+def test_broad_fido_shards_count_a_repeated_survivor_once_per_copy(tree, fido_shards, both):
+    a, b, copy, _ = fido_shards
+    tree.accept(f"[masked] repeated condition\n{name(a)}\n")
+    tree.outcomes(missed=[a, copy] if both else [a], caught=[b] if both else [b, copy])
+    tree.summary("3 mutants tested in 1s: " + ("2 missed, 1 caught" if both else "1 missed, 2 caught"))
+    code, out = tree.run(MUTANTS_SHARD="2/3")
+    assert code == int(both), out
+    if both:
+        assert f"survived, and not in scripts/mutants/mutants-accepted.txt: {name(a)}" in out
 
 
 def test_a_broad_shard_without_an_assigned_file_is_an_apparatus_failure(tree):
