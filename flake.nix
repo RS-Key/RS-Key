@@ -89,7 +89,13 @@
 
         hostTools = import ./nix/host-tools.nix {
           inherit pkgs;
-          rskBin = rsk-cli.packages.${system}.rsk;
+          # Go writes local telemetry during both vendoring and compilation.
+          # In the mutation container Nix requires /homeless-shelter to stay absent.
+          rskBin = rsk-cli.packages.${system}.rsk.overrideAttrs (old: {
+            preBuild = (old.preBuild or "") + ''
+              export XDG_CONFIG_HOME="$TMPDIR"
+            '';
+          });
           pythonSDK = python-rs-key-sdk.packages.${system}.rs-key-sdk;
           rskTui = rsk-tui.packages.${system}.rsk-tui;
         };
