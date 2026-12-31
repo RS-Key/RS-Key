@@ -353,7 +353,7 @@ def test_otp_migration_cut_precedes_the_usb_recovery_deadline(laboratory, tmp_pa
         "matrix-write", "rsa-events", "fault-recovery", None,
     )
 ] + [
-    ("platform", None), ("platform", "otp-seal"),
+    ("platform", None), ("platform", "otp-seal"), ("platform", "token2-pico"),
     ("operations", None), ("operations", "operations"),
     ("operations-core", None), ("rsa-openpgp", None),
     ("rsa-piv-4096", None), ("rsa-piv-4096", "rsa-piv-4096"),
@@ -378,6 +378,10 @@ out = Path("target/trustzone")
 out.mkdir(parents=True, exist_ok=True)
 name = os.environ.get("RSK_TZ_PROBE_NAME")
 image = b"hostile-" + name.encode() if name else b"probes" if os.environ.get("RSK_TZ_GATEWAY_PROBES") == "1" else b"ordinary"
+if os.environ.get("BOARD") == "token2-pico":
+    import sys
+    assert image == b"ordinary" and sys.argv[2:] == ["--features", "pinplus"]
+    image = b"token2-pico"
 out.joinpath("combined.elf").write_bytes(image)
 out.joinpath("import.elf").write_bytes(b"import")
 ns = out / "nonsecure/thumbv8m.main-none-eabihf/release/firmware-ns"
@@ -425,8 +429,11 @@ if args[0] == "tests/97_trustzone_isolation.py":
     if os.environ["PROBE_FAILURE"] == name:
         sys.exit(f"protected {access} succeeded: post-probe marker reached")
     sys.exit(0)
-assert Path(args[args.index("--image") + 1]).read_bytes() == b"ordinary"
-if args[0] == "scripts/emu/scripts/image_otp_seal.py":
+token2 = args[:2] == ["-m", "scenarios.token2_pico"]
+assert Path(args[args.index("--image") + 1]).read_bytes() == (b"token2-pico" if token2 else b"ordinary")
+if token2:
+    scenario = "token2-pico"
+elif args[0] == "scripts/emu/scripts/image_otp_seal.py":
     scenario = "otp-seal"
 else:
     assert args[0] == "scripts/emu/scripts/image_assurance.py"
@@ -462,14 +469,15 @@ if os.environ["PROBE_FAILURE"] == scenario:
     else:
         expected = order[:order.index(failure) + 1] if failure in order else order
         assert hostile.read_text().splitlines() == expected
-    if failure is None or failure == "otp-seal" or failure == suite:
+    if failure is None or failure in ("otp-seal", "token2-pico") or failure == suite:
+        final = ["otp-seal"] if failure == "otp-seal" else ["otp-seal", "token2-pico"]
         assert scenarios.read_text().splitlines() == {
-            None: ["basic", "stack", "operations", "cuts", "otp-seal"],
-            "platform": ["basic", "stack", "cuts", "otp-seal"],
+            None: ["basic", "stack", "operations", "cuts", *final],
+            "platform": ["basic", "stack", "cuts", *final],
         }.get(suite, [suite])
     if failure == "gateways":
         assert "gateway startup probes did not complete" in result.stdout
-    elif failure is not None and (failure == suite or failure in ("rsa-events", "fault-recovery", "otp-seal")):
+    elif failure is not None and (failure == suite or failure in ("rsa-events", "fault-recovery", "otp-seal", "token2-pico")):
         assert failure + " regression failed" in result.stdout
     elif failure is not None:
         access = "read" if failure.endswith("read") else "write"

@@ -193,7 +193,7 @@ Choose the input that matches what you want to repeat. Replace
 | Git tag, branch or commit | `rsk-emu build --revision REF`, then `rsk-emu start --revision REF` | Resolved revision and source hash. Branches can move |
 | Local checkout | `rsk-emu build --source ./RS-Key` | Build ID and source hash, especially when the checkout has local edits |
 | Cached build | `rsk-emu cache info BUILD_ID`, then `rsk-emu start --build-id BUILD_ID` | Matching backend, host target and cache |
-| Supplied ELF | `rsk-emu start --backend picoem --image combined.elf` | Matching board, ROM and image hash. Omit revision, custom USB settings and feature claims |
+| Supplied ELF | `rsk-emu start --backend picoem --image combined.elf` | Match the board, ROM, image hash and [USB ID](reference/profile.md#check-the-usb-id-of-a-supplied-elf). Omit revision and feature claims |
 
 The commands use Native by default. For a cached Picoem ID, include
 `--backend picoem`. A build ID selects the device code. To initialize

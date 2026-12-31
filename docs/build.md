@@ -120,6 +120,7 @@ selected, the build uses the defaults below.
 | Variable | Default | Accepted values and effect |
 |---|---|---|
 | `BOARD` | unset | `abrobot-4m`, `abrobot-16m`, `romu`, `seeed-xiao`, `tenstar-usb`, `token2-pico`, `waveshare-one`, `waveshare-touch-lcd`. Use the file stem, without `.toml`. |
+| `AAGUID` | [RS-Key](guides/aaguid-metadata.md#rs-keys-aaguid) or [Token2 Pico](guides/aaguid-metadata.md#token2-pico) for `BOARD=token2-pico` | A UUID or 32 hex digits override the board's FIDO model ID. Changing USB settings alone leaves this ID intact. |
 | `VIDPID` | `RSKey` | USB identity preset. `RSKey` is `0x1209:0xF1D2`. Other presets are `Pico`, `Dev`, `Yubikey5`, `YubikeyNeo`, `YubiHSM`, `NitroHSM`, `NitroFIDO2`, `NitroStart`, `NitroPro`, `Nitro3`, `Gnuk` and `GnuPG`. Use vendor presets for local interop. |
 | `USB_VID`, `USB_PID` | from preset | 16-bit IDs in decimal or `0xHHHH` form. Either half can override the preset independently. |
 | `USB_MANUFACTURER`, `USB_PRODUCT` | `RS-Key`, `RS-Key Security Key` for the default identity | Descriptor strings. An effective Yubico VID uses the built-in Yubico reader strings unless `EF_PHY` supplies a string override. |
@@ -253,7 +254,7 @@ each published flavor and compares its UF2 bytes. See
 | none | Default configuration |
 | `-2mb`, `-16mb` | 2 MiB with `KVMAIN=896K`, or 16 MiB with the default KV size |
 | `-romu` | `BOARD=romu` with 2 MiB flash, `KVMAIN=896K`, capacitive touch and discrete RGB |
-| `-token2-pico` | `BOARD=token2-pico` with `--features pinplus`. Uses the RS-Key AAGUID and USB identity. |
+| `-token2-pico` | `BOARD=token2-pico` with `--features pinplus`. Uses [Token2's USB identity](hardware.md#romu-and-token2-pico) and [AAGUID](guides/aaguid-metadata.md#token2-pico). |
 | `-display`, `-display-v2` | Trusted display on Waveshare V1 (CST328) or V2 (CST3530). Both use 16 MiB flash and `LED_KIND=none`. |
 | `-pico` | `VIDPID=Pico` |
 | `-pqc` | `advertise-pqc` |

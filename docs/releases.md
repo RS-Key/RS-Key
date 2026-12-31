@@ -55,10 +55,13 @@ That change did not affect 2 MB or 4 MB boards.
   | `2mb` | `FLASH_SIZE=2M KVMAIN=896K` | 2 MB boards (Seeed XIAO RP2350, Waveshare RP2350-Zero-CM) |
   | `16mb` | `FLASH_SIZE=16M` | 16 MB boards (e.g. TenStar RP2350-USB) |
   | `romu` | `BOARD=romu` | Bitmerse Romu's 2 MiB flash, discrete RGB and capacitive touch |
-  | `token2-pico` | `BOARD=token2-pico` + `pinplus` | Token2 Pico with 16 MiB flash, GPIO25 LED, BOOTSEL and the RS-Key AAGUID. `strict-up` and `advertise-pqc` are off. |
+  | `token2-pico` | `BOARD=token2-pico` + `pinplus` | Token2 Pico with 16 MiB flash, GPIO25 LED, BOOTSEL and [Token2's AAGUID](guides/aaguid-metadata.md#token2-pico). `strict-up` and `advertise-pqc` are off. |
   | `strict-config` | + strict-config | the historical strict admin-write posture: config writes stay presence/PIN-gated and the ungated transport writes are refused ([build.md](build.md), [threat-model.md](threat-model.md)). The `default` build is now the permissive full-ykman admin surface |
 
-  All sixteen present the default **RS-Key** USB identity: `0x1209:0xF1D2`
+  **Upgrading Token2 Pico from 0.5.2?** Check your USB rules and registration
+  allowlist first. The [Token2 Pico image](hardware.md#romu-and-token2-pico)
+  now reports `349E:0010`. Existing credentials still work.
+  All other images keep the **RS-Key** USB identity `1209:F1D2`
   (builds before `0x0A8A` use the test PID `0x1209:0x0001`). For the
   YubiKey-interop identity, build `VIDPID=Yubikey5` yourself ([build.md](build.md)).
 - **`SHA256SUMS`** covers every UF2 and both firmware SBOMs.

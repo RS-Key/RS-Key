@@ -64,6 +64,7 @@ let
   # signing-key environment variables are deliberately not forwarded.
   firmwareKnobs = [
     "BOARD"
+    "AAGUID"
     "VIDPID"
     "USB_VID"
     "USB_PID"

@@ -43,8 +43,33 @@ or slash, or contain `..` or `//`.
 
 With `--profile`, leave `--board` out. A profile and `--revision` must
 agree. Even `features = []` counts as a feature selection if you also
-supply `--features`. A [supplied ELF](../builds.md#pin-the-result)
-must use default USB settings.
+supply `--features`.
+
+### Check the USB ID of a supplied ELF
+
+When you use `--image`, Picoem checks the USB/IP export against
+`1209:F1D2` by default. To run the [Token2 Pico](../../hardware.md#romu-and-token2-pico)
+image from 0.5.3, save these settings as `token2.toml`.
+
+```toml
+version = 1
+
+[usb]
+vid = 0x349e
+pid = 0x0010
+```
+
+```sh
+rsk-emu start --backend picoem --image firmware-token2-pico.elf \
+  --profile token2.toml --export-only --name token2
+rsk-emu status token2
+rsk-emu stop token2
+```
+
+This pair tells the emulator what to expect. The firmware supplies
+the actual descriptors. If you see `USB export identity mismatch`,
+check the image and the profile. A [supplied ELF](../builds.md#pin-the-result)
+accepts no other USB fields. Omit both IDs with USB redirection.
 
 ### Tell the identifiers apart
 

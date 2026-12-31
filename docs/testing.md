@@ -198,6 +198,11 @@ enforcement and physical bus behavior for board tests.
 nix develop -c ./scripts/testing/image-suites.sh
 ```
 
+The platform suite also boots the Token2 Pico image with PIN+ on a
+private USB/IP export. It checks both USB strings, the VID/PID and
+the AAGUID in `getInfo`, registration data and the device certificate.
+The test verifies the registration signature and a subsequent sign-in.
+
 The runner builds an ordinary no-touch image and separately builds
 diagnostic images. It keeps their logs and reports apart. Its checks
 include startup, crypto keepalives, gateway spans and tickets, hostile NS

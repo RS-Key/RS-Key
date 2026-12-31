@@ -84,6 +84,12 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
   PIN authentication. Firmware 0.5.3 rejects `0x41`. Neither client
   retries with the other byte. Standard Credential Management and
   CTAPHID configuration commands are unchanged. **bcdDevice → 0x0C1B**.
+- **Token2 Pico.** The `token2-pico` image now matches Token2's factory
+  RS-Key build. Add USB `349E:0010` to device rules and AAGUID
+  `25cc5400-1f43-5d3f-889b-7a1e3f61040f` to registration allowlists
+  if your policy accepts this model. Existing credentials and stored
+  USB settings survive the update. Other images keep their identities.
+  [#194](https://github.com/RS-Key/RS-Key/issues/194) **bcdDevice → 0x0C1C**.
 - If a key exposes only Rescue after an upgrade, keep the contents intact.
   Read [storage status](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/cli.md#storage-initialization-and-upgrades)
   before taking any recovery action. The new status can identify the

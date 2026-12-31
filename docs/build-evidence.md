@@ -417,8 +417,8 @@ The files that decide what a release is. A digest here covers the parts the tabl
 | `.github/workflows/release.yml` | `7e6b55fc483e5c4b15ad1a28bcfadb217b844267f2b6084c202deb34a31801ca` |
 | `.github/workflows/release-build.yml` | `9b9595e65944ec31fe4232696058eedd4f166efeebd7bd5b255e6bd24d4272e7` |
 | `scripts/release.py` | `8f375b77842c77d8864692bdbe75f29f2cb585f2413d88ca64de15ec381e41e6` |
-| `nix/firmware.nix` | `5a01748dd388a9f2b7aaab20da75adf22776d42dafb399765c48356fe1b4e070` |
-| `scripts/build.sh` | `1886f1d7db3123518eb5e46a6336e29c93b54ac599e8863f0d9e68b2db926a64` |
+| `nix/firmware.nix` | `cdec283244d6a8babd4cbeb2e9e266cf9667827745499b04dd7b71a4f7bac709` |
+| `scripts/build.sh` | `9c354f4f8986000ffa3a0d2d77da2ca9710e25c2d6179c09fb202d23976e610c` |
 | `scripts/build/host.rs` | `00ef70eb51b2a46f915cb2b611ec0b62227fcd96febe10ca2ec78392dc8d8d17` |
 | `scripts/build/compose.rs` | `4a916eabaa2cea088cafbd6e61d418b7cf570f8ed1a22f4770382dc7d703dddc` |
 

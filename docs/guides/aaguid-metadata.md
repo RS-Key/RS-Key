@@ -33,20 +33,30 @@ python -c 'import uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com
 An AAGUID is self-assigned. Legacy registrations may contain the older
 Pico FIDO2 identifier.
 
-- **One AAGUID for every flavor.** It identifies the firmware *model*, not the
-  USB branding, so the default pid.codes identity and the opt-in YubiKey-identity
-  interop build report the same AAGUID. The YubiKey-identity build deliberately
-  does **not** claim a real YubiKey AAGUID. That would be a forgery and would
-  fail attestation anyway (it cannot chain to Yubico's roots).
-- **Existing credentials keep working.** The AAGUID only appears in attestation
-  at registration time. Resident keys made on an older build still assert
-  fine. Only *new* registrations report the new AAGUID. An RP that pinned the
-  old AAGUID for attestation matching would need a re-enroll.
-- **Build-time override.** `AAGUID=<uuid-or-32-hex> bash scripts/build.sh` bakes a custom
-  AAGUID (`build.rs` validates it, `consts.rs` const-parses it); omit the flag to
-  keep the default above. A non-default build makes the checked-in Metadata
-  Statement (and the drift guard below) no longer match — reserve it for a fork
-  that ships its own metadata, not a cosmetic tweak.
+The default build and USB interop presets share this AAGUID. Changing
+the VID, PID or reader name leaves the model ID unchanged. To set a
+different model ID, use `AAGUID=<uuid-or-32-hex> bash scripts/build.sh`.
+Use metadata for the resulting model.
+
+## Token2 Pico
+
+Starting with RS-Key 0.5.3, `BOARD=token2-pico` uses the AAGUID that
+[Token2 publishes for Pico](https://www.token2.com/pages/token2-pico-rp2350-based-fido2-security-keys).
+
+```
+25cc5400-1f43-5d3f-889b-7a1e3f61040f
+```
+
+The official RS-Key 0.5.2 image for this board reported the RS-Key
+AAGUID. After an update, existing credentials still sign in. The new
+AAGUID appears in `getInfo` and new registrations. If you restrict
+enrollment by model, check your allowlist before registering another
+credential. Review [USB device rules](../hardware.md#romu-and-token2-pico)
+separately.
+
+The statements in this repository cover the RS-Key AAGUID. Consult
+Token2 for metadata for its model. A matching AAGUID alone cannot
+authenticate an issuer.
 
 ## The Metadata Statement
 

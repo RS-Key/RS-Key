@@ -435,6 +435,10 @@ The build picks a VID/PID preset (`firmware/build.rs`):
 | `Yubikey5` (opt-in interop) | `1050:0407` | `Yubico` / `YubiKey RSK OTP+FIDO+CCID` | so `ykman`/Yubico Authenticator derive PID from the PC/SC reader name |
 | others | NitroHSM, NitroFIDO2, GnuPG, Pico, Dev | — | local interop only |
 
+From 0.5.3, `BOARD=token2-pico` sets `349E:0010`, manufacturer `Token2`
+and product `Token2 PIN+ RSK OTP+FIDO+CCID`. These are board defaults.
+The `VIDPID=Pico` preset selects a different device identity.
+
 The VID/PID, the product string and the manufacturer string can all be overridden
 at **runtime** via the phy record (§7), taking effect at the next boot: VID/PID
 (tag `0x00`), product (tag `0x09`) and manufacturer (tag `0x0F`). If a runtime
@@ -471,7 +475,7 @@ need on a candidate reader. See `RSK_READER_TOKENS` in [`rsk/ccid.py`](https://g
 |---|---|---|
 | firmwareVersion | `5.8.0` → `0x00050800` | CTAP getInfo `0x0E`; Management/OTP DeviceInfo `TAG_VERSION`; Management SELECT (`"Virtual mgr - FW version 5.8.0"` ASCII, a YubiKey 5.8.0's words) |
 | `bcdDevice` | Firmware build counter | USB device descriptor (`firmware/src/main.rs` `device_release`) |
-| AAGUID | `2479c7bf-6b30-5683-9ec8-0e8171a918b7` | CTAP getInfo `0x03`; one value across every VID/PID flavor of a build, overridable at build time with `AAGUID=<uuid>` |
+| AAGUID | `2479c7bf-6b30-5683-9ec8-0e8171a918b7` by default, `25cc5400-1f43-5d3f-889b-7a1e3f61040f` on [Token2 Pico](guides/aaguid-metadata.md#token2-pico) | CTAP getInfo `0x03`. Set `AAGUID=<uuid>` at build time to override the model ID. |
 
 The build accepts `FW_VERSION=X`, `X.Y` or `X.Y.Z`. The default is `5.8.0`
 for compatibility with Yubico tooling. Read `bcdDevice` from the USB descriptor

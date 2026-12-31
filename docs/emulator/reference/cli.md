@@ -92,7 +92,7 @@ or `cycle`. After the external USB/IP client detaches, Picoem offers
 | `--store DIR`, `--restore DIR` | Persist a managed key or copy a directory baseline |
 | `--features LIST`, `--revision REF` | Comma-separated Cargo features and source version. [Build first](../builds.md) |
 | `--build-id ID`, `--cache DIR`, `--offline` | Select a prepared variant, override cache or prevent a network fetch |
-| `--image ELF` | Picoem combined ELF with matching board and original USB identity |
+| `--image ELF` | Picoem combined ELF with matching board and [expected USB identity](profile.md#check-the-usb-id-of-a-supplied-elf) |
 | `--auto`, `--auto-touch-ms N` | Manual by default. Delay in milliseconds defaults to zero and requires auto |
 | `--free-button` | Enable physical gestures. Incompatible with auto. Display uses neither |
 | `--wait-pcsc` | Wait for local reader enumeration. Requires CCID |
