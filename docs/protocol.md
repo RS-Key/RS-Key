@@ -932,6 +932,21 @@ CTAP2 and U2F alike answer `6986` until the next Select, by the AID or a prefix 
 it. A chain's segments are still acknowledged, and CTAPHID is not affected. A
 YubiKey 5.8.0 answers each of these the same.
 
+**FIDO2 over USB on iOS via CCID.** Keep CCID enabled in `ENABLED_USB_ITF`
+(bit `0x01`, set by default) and leave FIDO2 enabled. In
+[CryptoTokenKit](https://developer.apple.com/documentation/cryptotokenkit/tksmartcard),
+open a session on the chosen card. If no provider handles the key, select
+the FIDO AID above and send `80 10 00 00 01 04 00` for getInfo. The same
+sequence works for Token2 Pico. The reader name alone cannot tell an app
+whether a card supports a proprietary channel.
+
+With raw `transmit`, append each response body without its two status bytes.
+For `61 xx`, send `00 C0 00 00 xx` again until `90 00` or an error.
+`61 00` requests another 256 bytes. Check the CTAP status at the start of
+the assembled response before decoding CBOR. Keep the session open while
+the user confirms. See the [Apple transport test](testing.md#cryptotokenkit-over-usb)
+for the tested platforms and the on-device procedure.
+
 **Chaining runs in both directions.** Send a CTAP2 command longer than 255 bytes
 in an extended APDU or in `CLA|0x10` segments. A response longer than the short
 `Le` ships its first chunk with `61xx` and the rest through GET RESPONSE

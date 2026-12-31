@@ -4,6 +4,11 @@
 **second factor**, the key adds a step after your password. The site
 decides which options to offer.
 
+For key management over USB-C on an iPhone or iPad, leave CCID enabled.
+The app must support [FIDO over CCID](../protocol.md#53-ctap-over-ccid).
+Support for PIV or OATH alone does not establish FIDO support. See the
+[tested setup and limitations](../testing.md#cryptotokenkit-over-usb).
+
 ## Try a sign-in
 
 1. Open the [WebAuthn Playground](https://demo.rskey.dev/) with a test

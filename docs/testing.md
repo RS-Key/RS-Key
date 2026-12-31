@@ -249,6 +249,31 @@ This covers host enumeration and client binding that the socket shim
 bypasses. The controller and link are still modeled. Use a physical
 device for electrical behavior, real power cycles and on-device timing.
 
+### CryptoTokenKit over USB
+
+The [FIDO over CCID test](https://github.com/RS-Key/RS-Key/blob/main/tests/42_fido_ccid.py)
+checks each response length and status word for getInfo with short `Le`
+values of 256 and 32. The [Swift test](https://github.com/RS-Key/RS-Key/blob/main/tests/apple/FidoCCID.swift)
+uses Apple's slot manager and raw APDUs in a single session.
+
+1. Add `tests/apple/FidoCCID.swift` to an iOS test target that imports
+   CryptoTokenKit. Connect only the test key over USB-C. Use the stock
+   RS-Key or Token2 Pico image with CCID and FIDO HID both enabled.
+2. With the device unlocked, call `try await FidoCCID.run(presence: true)`.
+   Check for one valid slot, the RS-Key ATR and a successful FIDO selection.
+   Record the iOS version, board and status words. Keep card data private.
+3. Wait at least seven seconds at the selection prompt, then press BOOT.
+   Expect CTAP success and a third complete getInfo response in the same
+   session. The test creates no credentials. Compare the decoded versions,
+   AAGUID and options. Encrypted members can change on each read.
+
+On macOS, the test target needs the
+[smart card entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.smartcard).
+With the 0.5.3 images in Picoem over MacUSBIP, CryptoTokenKit on macOS
+returned 574 bytes in three frames with `Le=256` and four with `Le=32`
+on both boards. The session survived the delayed confirmation. Physical
+iPhone and iPad enumeration and companion app support remain unverified.
+
 ### Display image testing
 
 `scripts/emu/scripts/image_display.py` runs a CST328 (V1) or CST3530 (V2) display
