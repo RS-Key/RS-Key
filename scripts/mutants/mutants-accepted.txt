@@ -825,8 +825,7 @@ crates/rsk-fido/src/bench.rs: replace * with / in checksum
 crates/rsk-fido/src/bench.rs: replace % with / in checksum
 crates/rsk-fido/src/bench.rs: replace % with + in checksum
 
-[config-presence-default-off] The FIDO config presence block is cfg(strict-config); the management twin short-circuits on cfg!(strict-config)==false in the default binary. Enabled strict-config host tests own these presence refusals.
-crates/rsk-fido/src/vendor.rs: delete ! in config_write
+[config-presence-default-off] The management check short-circuits when strict-config is off. The strict-config host tests cover a refused presence check.
 crates/rsk-mgmt/src/lib.rs: delete ! in ManagementApplet<'a>::write_config
 
 [u2f-strict-up-default-identity] Without strict-up, !cfg!(strict-up) is already true. Replacing it by true is identical in this default sweep; the enabled strict-up authenticate P1 matrix separately owns refusal of dont-enforce.
