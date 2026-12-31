@@ -73,6 +73,8 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
   the Secure stack. **bcdDevice → 0x0C17**.
 - The display saves a theme before showing the new colors, so pressing
   RESET immediately keeps the selection. **bcdDevice → 0x0C18**.
+- **Apps** now uses the same margins, icons and row borders as **Settings**.
+  Taps in the margins and gaps no longer open an applet. **bcdDevice → 0x0C1D**.
 
 ### Compatibility
 

@@ -562,13 +562,16 @@ fn apps_chooser_rows_select_the_named_applet_and_refuse_an_unpainted_row() {
         (1, AppEntry::Piv),
         (2, AppEntry::Oath),
     ] {
-        assert_eq!(
-            hit_apps(ctr(row_rect(PK_LIST_TOP, row))),
-            Some(entry),
-            "an apps row must select its named applet"
-        );
+        let r = settings_row_rect(row);
+        assert_eq!(hit_apps(ctr(r)), Some(entry));
+        for y in r.y - 1..=r.y + r.h {
+            for x in 0..PANEL_W {
+                let p = Point::new(x, y);
+                assert_eq!(hit_apps(p), r.contains(p).then_some(entry), "{p:?}");
+            }
+        }
     }
-    assert_eq!(hit_apps(ctr(row_rect(PK_LIST_TOP, APP_ROWS))), None);
+    assert_eq!(hit_apps(ctr(settings_row_rect(APP_ROWS))), None);
 }
 
 #[test]

@@ -176,8 +176,10 @@ A reset clears the nicknames.
 
 ## Apps
 
-USB power is enough to open **Apps** and inspect slot details. To make
-changes, enter the device PIN if set, then the applet's credentials.
+USB power is enough to open **Apps** and inspect slot details. Tap the
+OpenPGP, PIV or OATH row anywhere inside its border. The number on the
+right shows how many keys, slots or codes are in use. To make changes,
+enter the device PIN if set, then the applet's credentials.
 A local card change ends the host's PIV and OpenPGP sessions before
 its next command.
 

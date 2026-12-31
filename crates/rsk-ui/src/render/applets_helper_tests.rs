@@ -272,21 +272,10 @@ fn apps_frame(d: &mut Rec, v: &AppsView) {
             ),
         ),
     ];
-    components::list::group_card(d, PK_LIST_TOP, 3).unwrap();
     for (i, (g, name, trailing)) in rows.into_iter().enumerate() {
-        components::list::row(
-            d,
-            PK_LIST_TOP,
-            i as u16,
-            g,
-            name,
-            Some((trailing, MUTED)),
-            true,
-            true,
-            false,
-            false,
-        )
-        .unwrap();
+        let rect = Rect::new(13, 64 + i as u16 * 36, 214, 32);
+        components::rect_card(d, rect).unwrap();
+        components::rect_row(d, rect, g, name, Some((trailing, MUTED)), true).unwrap();
     }
     render_nav(d, NavTab::Apps).unwrap();
 }
@@ -294,6 +283,7 @@ fn apps_frame(d: &mut Rec, v: &AppsView) {
 #[test]
 fn apps_hub_counts_render_the_unit_their_number_selects() {
     for v in [
+        AppsView::default(),
         AppsView {
             openpgp_keys: 1,
             piv_slots: 1,
