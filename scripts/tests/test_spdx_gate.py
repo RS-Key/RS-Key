@@ -107,6 +107,14 @@ def test_a_typescript_file_with_no_header(tree):
     assert only(tree.problems(), "example/web/extra.ts has no")
 
 
+def test_swift_sources_require_a_header(tree):
+    name = "tests/apple/Probe.swift"
+    tree.write(name, "import Foundation\n")
+    assert only(tree.problems(), f"{name} has no")
+    tree.write(name, HEADER + "import Foundation\n")
+    assert tree.problems() == []
+
+
 @pytest.mark.parametrize("suffix", ["bash", "desktop", "sudoers", "wxs"])
 def test_packaging_sources_require_a_header(tree, suffix):
     name = f"example/packaging/new.{suffix}"
