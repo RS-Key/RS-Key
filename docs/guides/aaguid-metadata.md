@@ -73,6 +73,39 @@ checks the statement against both the firmware source (the default AAGUID in
 `build.rs`) and a live device (the embedded `authenticatorGetInfo` vs the real
 one). Run it by hand. It is not in the hardware gate.
 
+### A local profile for Metadata-Stmt-1 P-27
+
+The public templates describe `basic_full` but have no shared trust
+anchor. For a conformance run, you can pin the certificate of one
+disposable emulator key. [MDS 3.1.1 §4](https://fidoalliance.org/specs/mds/fido-metadata-statement-v3.1.1-ps-20260105.html#sctn-md-keys)
+allows an exact match to the attestation certificate.
+
+Start a fresh button key with a unique name. Keep the USB/IP export
+on loopback and leave it free for the script.
+
+```sh
+rsk-emu start --name mds-trial --backend native --board default --auto --export-only --offline --json
+```
+
+In the firmware checkout, replace `PORT` with the reported
+`export_port` and choose a new file outside the repository.
+
+```sh
+nix develop -c python tests/62_metadata_statement.py --test-port PORT --output "$HOME/mds-trial.json"
+```
+
+The script matches `getInfo` to the default or `fido-conformance`
+template. It requests a non-discoverable Ed25519 credential, checks
+the packed signature, AAGUID and self-signed device certificate, then
+adds that certificate to the local copy. It leaves the key's attestation
+settings alone and refuses to overwrite a file.
+
+Load the copy in the conformance tool for **that same key**. Keep the
+file private because the certificate identifies the key. Regenerate
+it if the certificate changes. An enterprise chain needs its own
+trust decision. This procedure gives no assurance about other devices
+and does not certify the product.
+
 ### Two caveats baked into the statement
 
 - **The published statements list classic algorithms.** Inspect the device's
@@ -109,7 +142,8 @@ certification require FIDO Alliance membership, a certification lab, and money,
 none of which is a code change. The self-published statement is the part that
 *is* actionable: an RP or library that can import a local metadata file (rather
 than only trusting the MDS BLOB) can consume it directly. If RS-Key is ever
-certified, the statement is already authored and ready to submit.
+certified, its submission would need an attestation trust anchor for
+the certified model.
 
 See also: [Enterprise attestation](attestation.md) for the org-provisioned
 cert-chain path, and the [FIDO2 interop results](https://github.com/RS-Key/RS-Key/blob/main/assurance/reports/interop.md#fido2--webauthn--u2f)

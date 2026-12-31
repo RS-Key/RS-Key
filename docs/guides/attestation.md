@@ -66,9 +66,10 @@ Ed25519 self attestation also broke `ed25519-sk` enrollment through Windows
 Hello ([issue #26](https://github.com/RS-Key/RS-Key/issues/26)).
 
 The per-device certificate is a stable identifier. Two relying parties
-that receive the same leaf can link registrations. The self-signed leaf
-has no trust anchor, so `attestationRootCertificates` in the metadata
-statement stays empty.
+that receive the same leaf can link registrations. The public metadata
+has no shared trust anchor. For a conformance run, you can
+[pin a single test key's leaf](aaguid-metadata.md#a-local-profile-for-metadata-stmt-1-p-27)
+in a private copy.
 
 An organization can replace that device cert with its
 **own attestation key and certificate chain**, so its relying parties can

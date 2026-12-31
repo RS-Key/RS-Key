@@ -28,6 +28,9 @@ limits below still apply.
   anything. See [docs/guides/attestation.md](../docs/guides/attestation.md).
 - **Drift guard:** `python tests/62_metadata_statement.py` checks this file
   against the firmware source and a live device.
+- **Metadata-Stmt-1 P-27** needs an attestation trust anchor. Use a
+  [private profile for one emulator key](../docs/guides/aaguid-metadata.md#a-local-profile-for-metadata-stmt-1-p-27).
+  Keep individual certificates out of the published templates.
 
 > The FIDO2 statements describe the classic algorithm sets. On a live
 > device the drift guard also checks the optional three ML-DSA algorithms

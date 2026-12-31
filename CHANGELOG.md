@@ -90,6 +90,9 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ### Tools
 
+- For Metadata-Stmt-1 P-27, the [metadata check](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/aaguid-metadata.md#a-local-profile-for-metadata-stmt-1-p-27)
+  can generate a private profile bound to one emulator key. The public
+  statements and device trust settings stay unchanged.
 - Preview builds now use [flash.rskey.dev](https://flash.rskey.dev/preview)
   for the catalog and firmware downloads. The [Playground](https://demo.rskey.dev/)
   reads preview images from the same service.
