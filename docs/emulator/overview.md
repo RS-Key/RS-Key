@@ -159,6 +159,10 @@ key running. Otherwise choose **Workbench → … → Stop** or run
 For a first run without a driver, [mark a point in the event log](cli/first-key.md).
 Use an SDK when the test itself must decide which request to answer.
 
+For a coding agent, use the [rsk-emu skill](https://github.com/RS-Key/rsk-emu/tree/f61ddf035f54a76d4967d32403705a23b7aec014/skills/rsk-emu).
+It includes a driver-free check with a disposable key and instructions for
+capturing the result without sharing the key's state.
+
 Install the [Python SDK](sdk/python.md) or [TypeScript SDK](sdk/node.md).
 Both projects publish their examples and source on GitHub
 ([Python](https://github.com/RS-Key/python-rs-key-sdk),
