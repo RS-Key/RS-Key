@@ -455,21 +455,6 @@ crates/rsk-fido/src/makecredential.rs: replace + with *
 [preview-assertion-scratch] Increasing GA_EXT_MAX only grows scratch space. The assertion includes the bytes the extension encoder wrote.
 crates/rsk-fido/src/getassertion.rs: replace + with *
 
-[preview-optional-fields] MC_OPTIONAL_FIELDS_MAX enters only the compile-time fit check. The listed sizes still fit and the encoder writes the fields actually requested.
-crates/rsk-fido/src/makecredential.rs: replace + with -
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with -
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with -
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with -
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with -
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with *
-crates/rsk-fido/src/makecredential.rs: replace + with *
-
 [default-conformance-rpid-off] The fixed conformance RPID override is cfg(feature = "ea-conformance-rpid"), absent from the default mutation profile. Provisioned EA matching remains unchanged.
 crates/rsk-fido/src/makecredential.rs: replace == with != in rp_eligible_for_vendor_ea
 
