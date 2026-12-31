@@ -88,6 +88,11 @@ An automatic answer can set it. **User verified** (UV) records a
 separate verification. A touch alone need not set UV. Check the
 [signed result](../verification.md) at the site.
 
+On a Native button key with automatic presence, send a CTAP reset
+within ten seconds of startup. A later reset returns
+`CTAP2_ERR_NOT_ALLOWED` (`0x30`). A display key asks you to confirm
+the reset on screen.
+
 ## Click, double-click and hold
 
 The desktop enables gestures by default on button keys with manual
