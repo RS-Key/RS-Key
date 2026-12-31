@@ -5,7 +5,7 @@
 
 <span id="rsk-tui--the-terminal-cockpit"></span>Open [`rsk-tui`](https://github.com/RS-Key/rsk-tui) to check a key,
 adjust the LED, back up a seed, read the audit journal, verify identity
-or reboot. The dashboard runs independently of the Python CLI.
+or reboot. The dashboard runs independently of the CLI.
 
 You can install rsk-tui 0.4.0 before updating the firmware. It reads
 the USB release number each time it opens a key and supports

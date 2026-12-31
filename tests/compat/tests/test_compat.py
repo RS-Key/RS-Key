@@ -71,11 +71,11 @@ def _exported_key(device):
 
 @pytest.mark.parametrize(("bcd", "command"), [(0x0C1A, 0x41), (0x0C1B, 0x52)])
 def test_attestation_uses_the_exported_usb_release(bcd, command):
-    from rsk import backup
     from scenarios.attestation_run import Client
+    from rsk_vendor import vendor_command
 
     device = bytes.fromhex("12010002000000400912d2f1") + bcd.to_bytes(2, "little") + bytes(4)
-    assert backup.vendor_command(Client(_exported_key(device))) == command
+    assert vendor_command(Client(_exported_key(device))) == command
 
 
 @pytest.mark.parametrize("device", [bytes(17), bytes.fromhex("1202") + bytes(16)])

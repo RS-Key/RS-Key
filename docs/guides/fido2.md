@@ -479,8 +479,9 @@ refuses does it prompt for the replug and retry.
 - **"no space" / store-full at registration**. 256 resident passkeys is the cap
   (`KEY_STORE_FULL 0x28`). Delete some with `ykman fido credentials delete` (needs
   the `VIDPID=Yubikey5` build) or your browser/OS passkey manager.
-- **`rsk fido …` says "missing dependency: python-fido2"**. Run `rsk` from
-  inside `nix develop`. The management commands need the `python-fido2` library.
+- **`rsk fido …` reports a missing Python dependency.** Check
+  `rsk --version`. Your shell may still run the Python client.
+  [Install the Go CLI](cli.md#without-nix) or run `rsk` inside `nix develop`.
 - **A "no-touch" SSH key still asks for a touch**. When the request or the
   build requires presence, the firmware polls the button. Check the
   [presence policy](#touch-and-silent-assertions) and the server's

@@ -63,7 +63,7 @@ dependencies are already available, you can add `--offline` to both
 ### Check the advertised list, registration and login
 
 Save the script as `target/check_attestation.py`. The development shell
-provides the [Python SDK](sdk/python.md) and [rsk](https://github.com/RS-Key/rsk-cli).
+provides the [Python SDK](sdk/python.md) and the test dependencies.
 Add `tests/compat` to the Python search path so the script can import
 the test client from the firmware repository.
 

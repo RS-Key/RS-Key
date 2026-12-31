@@ -28,8 +28,8 @@ not required.
 nix develop
 ```
 
-That is the whole setup: Rust stable with the `thumbv8m.main-none-eabihf`
-target, picotool, Betterleaks, cargo-audit/deny, the Python stack for `rsk` and
+The shell provides Rust stable with the `thumbv8m.main-none-eabihf` target,
+picotool, Betterleaks, cargo-audit/deny, the Go `rsk` binary and Python for
 the device tests. Entering the shell also symlinks the repo's pre-commit hook
 into `.git/hooks`. Commit inside the shell. The hook runs Betterleaks on every
 staged diff. For [docs-only commits](#the-gate) it stops there. Otherwise it
@@ -184,7 +184,10 @@ its desktop application and the platform packages.
 
 To try a local client, use a [flake input override](docs/build.md).
 Once a compatible client commit is public, update only that input, for
-example with `nix flake update rsk-cli`. Review the lock diff and run
+example with `nix flake update rsk-cli` for the Go command. The device
+tests use the Python helpers under `tests/`. The CLI checks run against
+the commands in this book and the current firmware constants.
+Review the lock diff and run
 `nix flake check` and the normal gate before merging.
 
 ## Firmware changes bump bcdDevice

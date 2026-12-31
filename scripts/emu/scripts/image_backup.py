@@ -12,8 +12,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-
-from rsk import backup  # noqa: E402
+import rsk_vendor as backup  # noqa: E402
 from image_operations import CDH, RP, verify_fido  # noqa: E402
 from ctaphid import decode  # noqa: E402
 

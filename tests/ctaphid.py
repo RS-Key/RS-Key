@@ -9,6 +9,7 @@ and PIN/UV-auth protocol two (`Protocol2`). Needs `hidapi` + `cryptography`.
 Which device those helpers talk to is `_device.find`, re-exported here for the
 suites that already import their transport from this module.
 """
+import hashlib
 import os
 import sys
 import time
@@ -29,9 +30,9 @@ REPORT_LEN = 64
 CTAPHID_INIT = 0x86
 CTAPHID_CBOR = 0x90
 CTAPHID_KEEPALIVE = 0xBB  # device-still-processing status frame
-CTAP_CLIENT_PIN = 0x06  # CTAP2 authenticatorClientPIN (naming mirrors rsk-cli/rsk/ctaphid.py)
+CTAP_CLIENT_PIN = 0x06  # CTAP2 authenticatorClientPIN
 # Bound the keepalive wait and CBOR recursion so a broken/hostile device cannot hang or
-# crash the test runner (mirrors rsk-cli/rsk/ctaphid.py).
+# crash the test runner.
 KEEPALIVE_DEADLINE_S = 120
 CBOR_MAX_DEPTH = 32
 
@@ -112,6 +113,27 @@ def decode(b):
     return _dec(b, 0)[0]
 
 
+class FidoDevice:
+    """Keep the USB release number with its HID path, even if another key arrives."""
+
+    def __init__(self, handle, info):
+        self.path = info["path"]
+        self.release_number = info.get("release_number")
+        self._handle = handle
+
+    def open(self):
+        self._handle.open_path(self.path)
+
+    def close(self):
+        self._handle.close()
+
+    def read(self, size, timeout):
+        return self._handle.read(size, timeout)
+
+    def write(self, data):
+        return self._handle.write(data)
+
+
 def write(dev, payload):
     dev.write(b"\x00" + payload + b"\x00" * (REPORT_LEN - len(payload)))
 
@@ -125,9 +147,11 @@ def read(dev):
 
 def ctaphid_init(dev):
     """CTAPHID INIT with a random nonce; returns the 4-byte channel id."""
-    write(dev, b"\xff\xff\xff\xff" + bytes([CTAPHID_INIT, 0, 8]) + os.urandom(8))
+    nonce = os.urandom(8)
+    write(dev, b"\xff\xff\xff\xff" + bytes([CTAPHID_INIT, 0, 8]) + nonce)
     r = read(dev)
-    assert r[4] == CTAPHID_INIT
+    if len(r) < 24 or r[4] != CTAPHID_INIT or bytes(r[7:15]) != nonce:
+        raise IOError("CTAPHID INIT did not echo the host nonce")
     return bytes(r[15:19])
 
 
@@ -157,6 +181,8 @@ def send_cbor(dev, cid, payload, *, check_deadline=None):
     bcnt = (r[5] << 8) | r[6]
     data = bytearray(r[7:7 + bcnt])
     while len(data) < bcnt:
+        if check_deadline is None and time.monotonic() > deadline:
+            raise IOError("device stalled mid-response")
         c = receive()
         if not c:
             raise IOError("device did not send the full CTAPHID response")
@@ -205,6 +231,18 @@ class Protocol2:
         h = chmac.HMAC(self.hmac_key, hashes.SHA256())
         h.update(msg)
         return h.finalize()
+
+
+def pin_token(dev, cid, pin, perms):
+    ka = client_pin(dev, cid, {1: 2, 2: 2})
+    assert ka[0] == 0, f"getKeyAgreement {ka[0]:#x}"
+    cose = decode(ka[1:])[1]
+    proto = Protocol2(cose[-2], cose[-3])
+    ph = hashlib.sha256(pin.encode()).digest()[:16]
+    tk = client_pin(dev, cid, {1: 2, 2: 9, 3: proto.cose(), 6: proto.encrypt(ph), 9: perms})
+    if tk[0] != 0:
+        sys.exit(f"FAIL: getPinUvAuthToken {tk[0]:#x} — wrong PIN? (NOT retrying)")
+    return proto.decrypt(decode(tk[1:])[2])  # key 2 = pinUvAuthToken
 
 
 def get_retries(dev, cid):

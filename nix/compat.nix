@@ -93,8 +93,11 @@ let
     pathsToLink = [ "/bin" ];
   };
   suite = lib.fileset.toSource {
-    root = ../tests/compat;
+    root = ../tests;
     fileset = lib.fileset.unions [
+      ../tests/_device.py
+      ../tests/ctaphid.py
+      ../tests/rsk_vendor.py
       ../tests/compat/reports.py
       ../tests/compat/scenarios
       ../tests/compat/suite.py
@@ -119,7 +122,7 @@ let
       Entrypoint = [
         "${rskPython}/bin/python"
         "-B"
-        "${suite}/suite.py"
+        "${suite}/compat/suite.py"
       ];
       Cmd = [ (if smoke then "fido2" else "all") ];
       Env = [

@@ -503,7 +503,7 @@ def test_the_mutation_tables_are_collected():
 def test_overlap_preserves_every_invocation(tmp_path, runner):
     probe = r"""
 slots=16
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 run_tests() { run "$@"; }
 run() {
   local row
@@ -551,7 +551,7 @@ def test_optional_overlap(tmp_path, runner, background, foreground, fault, statu
     probe = r"""
 slots=12
 if [[ $FAULT == small ]]; then slots=2; fi
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 await_file() {
   for i in {1..200}; do
     if [[ -f $1 ]]; then return 0; fi
@@ -675,7 +675,7 @@ PWD=.
 unset CARGO_TARGET_LOCAL_TEST_RUNNER
 if [[ $FAULT == small ]]; then slots=8; fi
 if [[ $FAULT == custom ]]; then export CARGO_TARGET_LOCAL_TEST_RUNNER=custom; fi
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 run() { :; }
 run_tests() {
   if [[ $1 != 'test (host)' ]]; then return; fi
@@ -709,7 +709,7 @@ def test_host_and_interop_verdict(tmp_path, slots, workers, fault, expected):
     # including when either fails. No other row should build or run anything.
     probe = r"""
 slots=$SLOTS
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 await_file() {
   for i in {1..200}; do
     if [[ -f $1 ]]; then return 0; fi

@@ -182,7 +182,7 @@ reason = "The eachSystem helper generates flake outputs for the supported hosts.
 
 [[not_tcb]]
 input = "rsk-cli"
-reason = "Host commands and device-test imports. The flash app uses rsk to request a reboot after signing. The CLI does not build the image or run a proof."
+reason = "The flash app uses the Go CLI to request a reboot after signing. The CLI does not build the image or run a proof."
 
 [[not_tcb]]
 input = "rsk-tui"

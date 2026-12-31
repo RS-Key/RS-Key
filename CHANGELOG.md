@@ -62,7 +62,7 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
   same. Some [WebAuthn clients](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/fido2.md#algorithms-available-on-request)
   filter out Ed448 before contacting the key. **bcdDevice → 0x0C19**.
 - If an upgrade stops in storage recovery, `rsk storage status` with
-  CLI 0.3.65 shows which step failed. This read leaves the store intact.
+  CLI 0.3.65 or later shows which step failed. This read leaves the store intact.
   The migration rules are unchanged. [#192](https://github.com/RS-Key/RS-Key/issues/192)
   **bcdDevice → 0x0C1A**.
 
@@ -78,7 +78,7 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ### Compatibility
 
-- **Breaking change for older clients.** Update rsk and rsk-tui to 0.4.0
+- **Breaking change for older clients.** Install rsk 0.5.0 and rsk-tui 0.4.0
   before updating the firmware. Both clients work with RS-Key 0.5.2 and
   0.5.3. Run `rsk status` to check the backup state after the upgrade.
   The clients use each key's USB release number to select `0x41` below
@@ -86,6 +86,10 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
   PIN authentication. Firmware 0.5.3 rejects `0x41`. Neither client
   retries with the other byte. Standard Credential Management and
   CTAPHID configuration commands are unchanged. **bcdDevice → 0x0C1B**.
+- The [Go CLI](https://github.com/RS-Key/rsk-cli/pull/4) replaces the Python
+  command in Nix. The CLI keeps the same commands and flags. Parse JSON
+  fields by name because spacing can change. The device tests now carry
+  their own Python helpers and no longer require the old CLI package.
 - **Token2 Pico.** The `token2-pico` image now matches Token2's factory
   RS-Key build. Add USB `349E:0010` to device rules and AAGUID
   `25cc5400-1f43-5d3f-889b-7a1e3f61040f` to registration allowlists

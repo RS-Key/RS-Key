@@ -15,14 +15,15 @@ client for the [same configuration protocol](../protocol.md#11-integration-notes
 
 | Firmware | rsk | rsk-tui | CTAP vendor command |
 |---|---|---|---|
-| 0.5.2 | 0.3.65 or 0.4.0 | 0.3.29 or 0.4.0 | `0x41` |
-| 0.5.3 | 0.4.0 | 0.4.0 | `0x52` |
+| 0.5.2 | 0.3.65, 0.4.0 or 0.5.0 | 0.3.29 or 0.4.0 | `0x41` |
+| 0.5.3 | 0.4.0 or 0.5.0 | 0.4.0 | `0x52` |
 
-**Update the clients first.** Finish any backup in progress, install
-version 0.4.0 of each client you use and run `rsk status` before and
-after updating the firmware. Check that the backup state appears.
-The older clients can still read standard FIDO information on 0.5.3,
-but their backup, audit and configuration commands will fail.
+**Update the clients first.** Finish any backup in progress. Install
+rsk 0.5.0 and, if you use the dashboard, rsk-tui 0.4.0. Run `rsk status`
+before and after the firmware update. Check that the backup state appears.
+The Python CLI 0.4.0 also works with both releases. Earlier clients can
+still read standard FIDO information on 0.5.3, but their backup, audit
+and configuration commands will fail.
 
 Run `rsk inventory list` to see each key's USB `bcdDevice`. The clients
 choose the [vendor command](../protocol.md#9-ctap-authenticatorvendor-0x52--seed-backup-attestation-audit)
@@ -34,7 +35,7 @@ request with the other command byte.
 
 ## Running it
 
-For a standalone installation, [install the CLI with Python](#without-nix).
+For a standalone installation, [build the CLI with Go](#without-nix).
 If you have the firmware checkout and Nix, run these commands from its root.
 
 ```sh
@@ -52,28 +53,28 @@ interfaces separately.
 
 ### Without Nix
 
-Use Python 3.10 or later. To install the
-[standalone CLI](https://github.com/RS-Key/rsk-cli) with
-[uv](https://docs.astral.sh/uv/), run these commands from a new directory.
+The Go CLI runs as a single executable on Linux, macOS and Windows.
+Use the Go version listed in [go.mod](https://github.com/RS-Key/rsk-cli/blob/main/go.mod).
+From a fresh checkout, install it and check which version your shell finds.
 
 ```sh
 git clone https://github.com/RS-Key/rsk-cli.git
 cd rsk-cli
-uv tool install .
+go install ./cmd/rsk
 rsk --help
 ```
 
-You can also run `python -m pip install .` inside a virtual environment,
-or `uv run --locked rsk --help` to try the checkout without a permanent install.
+Run `rsk --version` and expect `rsk 0.5.0`. If an older copy runs, check `command -v rsk` on
+Linux or macOS and `Get-Command rsk -All` in PowerShell. Put the Go
+installation directory (`GOBIN`, normally the `bin` directory under
+`go env GOPATH`) ahead of the old Python command on your `PATH`.
 
-The CLI uses `hidapi` for FIDO and `pyscard` for PC/SC. On Linux, install
-the PC/SC libraries, start `pcscd` and configure [udev rules](../linux.md)
-for HID access. If a universal `pyscard` wheel crashes on Apple silicon,
-rebuild the bindings in the active arm64 Python environment.
-
-```sh
-ARCHFLAGS="-arch arm64" python -m pip install --force-reinstall --no-binary pyscard pyscard
-```
+Scripts can keep using the same commands and flags. Parse JSON fields
+by name because whitespace can change. The Go command has no importable
+Python package. For automation, use its JSON output or the
+[Python SDK](../emulator/sdk/python.md) for emulator control.
+On Linux, install the PC/SC libraries, start `pcscd` and configure
+[udev rules](../linux.md) for HID access.
 
 The Nix shell also includes `picotool`, `ykman`, `gpg` and the test suites.
 
@@ -85,7 +86,7 @@ driver's friendly name in place of the USB product string on some systems.
 
 | Connection | Tasks |
 |---|---|
-| FIDO HID (hidapi and CTAPHID) | Status, seed backup, audit, soft-lock and attestation |
+| FIDO HID (CTAPHID) | Status, seed backup, audit, soft-lock and attestation |
 | CCID (PC/SC) | OpenPGP, PIV, OATH and storage rescue |
 | USB BOOTSEL (picotool) | Flashing, Secure Boot and OTP fuses |
 
@@ -136,6 +137,12 @@ page contents can both stop that check. The query reads the saved step
 without changing the device. Firmware 0.5.0 through 0.5.2 reports only
 the first line. See [Rescue status codes](../protocol.md#7-rescue-applet-rs-key-configuration-conduit)
 for all steps.
+
+If the key reports `mounting authenticated storage`, the firmware stopped
+while opening or maintaining the v2 store. The same step runs on later boots.
+Report which upgrade first failed and whether the key ran older firmware
+again afterwards. A successful read on an older version does not establish
+that the v2 records agree. Avoid switching versions to collect this history.
 
 Keep the key and any existing backup intact. Report the two versions,
 board, flash size, image name and status lines. Keep flash contents,
@@ -281,20 +288,18 @@ DEVK) instead of a bare stack trace.
 
 ## For contributors
 
-The [CLI source](https://github.com/RS-Key/rsk-cli/tree/main/rsk) has one module per group, each exposing a
-`register(sub)` that adds its argparse subparser, wired together in
-`__main__.py`. Shared helpers (error exit, the `--pin` flag + PIN resolution,
-the picotool runner, the FIDO HID connect) live in `common.py`. The raw CTAPHID
-transport and CBOR codec are in `ctaphid.py`.
-
-PIN entry goes through one chokepoint, `common.resolve_pin` (flag-or-prompt)
-and `common.add_pin_arg` (the shared flag), so consistency is structural, not
-per-command discipline. The pure-logic unit tests need no device:
+The [CLI source](https://github.com/RS-Key/rsk-cli/tree/main/internal/rsk)
+defines command groups and flags in `cli.go`. Start in `fidodev.go` for HID
+and `ccid.go` for PC/SC. The tests use simulated transports. Run them
+from the CLI checkout without plugging in a key.
 
 ```sh
-# From the rsk-cli checkout
-nix develop -c python -m pytest -q
+go test ./...
 ```
+
+To check the examples against adjacent firmware and dashboard checkouts,
+run the [compatibility checks](https://github.com/RS-Key/rsk-cli/blob/main/CONTRACTS.md).
+The firmware flake also runs these checks against its pinned clients.
 
 Host-tool changes like these do **not** bump the firmware `bcdDevice`. See
 [Versions](../versioning.md).

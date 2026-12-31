@@ -1,13 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 RS-Key contributors
 #
-# Host-side tooling for the dev shell: the Python interpreter behind the `rsk`
-# CLI + the device tests, and the `rsk` / `rsk-tui` launchers. Returns the three
-# things the dev shell drops on PATH; the two PyPI shims are internal.
+# The shell provides the Go CLI, the dashboard and Python for device tests.
 {
   pkgs,
   rskBin,
-  rskModule,
   pythonSDK,
   rskTui,
 }:
@@ -43,9 +40,8 @@ let
     doCheck = false;
   };
 
-  # Device tests import the same CLI modules as the pinned rsk command.
+  # Device tests use the transport helpers under tests/.
   rskPython = pkgs.python3.withPackages (ps: [
-    rskModule
     pythonSDK
     ps.hidapi # FIDO CTAPHID transport
     ps.pyusb # raw USB: the descriptor/interface-order suites (02, 77)
@@ -53,10 +49,10 @@ let
     ps.pyscard # PC/SC for the CCID applets
     ps.mnemonic # BIP-39 seed rendering
     ps.shamir-mnemonic # SLIP-39 Shamir shares
-    ps.fido2 # `rsk fido` set-pin / list-passkeys
+    ps.fido2 # CTAP interoperability tests
     ps.pytest # third_party/ conformance suites
     ps.pytest-xdist # distribute independent host test cases across CPU cores
-    ps.coverage # separate CLI and test-runner branch measurements; no firmware input
+    ps.coverage # branch coverage for Python test runners
     ps.makefun # ykman's tests/device (condition.py)
     ps.pillow # deterministic IBM Plex rasterisation for the trusted-display assets
     inputimeoutPy # prompt helper used by the vendored FIDO suite

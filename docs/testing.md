@@ -538,7 +538,7 @@ measured these separately from the firmware crates.
 |---|---:|---:|
 | Rust TUI | 1,637 / 3,424 lines (47.81%) | 192 / 302 condition outcomes (63.58%) |
 | Rust emulator | 3,882 / 6,878 lines (56.44%) | 690 / 1,216 condition outcomes (56.74%) |
-| Python `rsk` CLI | 3,640 / 4,618 statements (78.82%) | 560 / 1,012 branch outcomes (55.34%) |
+| Former Python `rsk` CLI | 3,640 / 4,618 statements (78.82%) | 560 / 1,012 branch outcomes (55.34%) |
 | Python test runners under `scripts/` | 13,007 / 28,171 statements (46.17%) | 2,001 / 6,988 branch outcomes (28.63%) |
 
 ### Coverage in CI
@@ -734,8 +734,11 @@ lists the exact profiles and observed outcomes.
 
 ## Host tools
 
-The Python `rsk` CLI and Rust TUI have their own tests. They cover command
+The Go `rsk` CLI and Rust TUI have their own tests. They cover command
 arguments, status parsing and presentation, and transport behavior.
+The `rsk-cli contracts` step also runs the pinned Go tests against this
+checkout's manual, firmware constants and pinned TUI. The Python device
+tests use the transport helpers in `tests/`.
 The TUI has its own Cargo workspace, Nix shell and CI. The firmware
 repository checks client compatibility and runs rustdoc and cargo audit
 against the pinned TUI revision.

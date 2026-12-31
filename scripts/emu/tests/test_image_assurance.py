@@ -102,7 +102,7 @@ def test_emulator_ports_are_distinct_when_the_kernel_reuses_freed_ports(laborato
 
 
 def test_socket_backup_uses_the_same_release_as_enumeration(laboratory):
-    from rsk import backup
+    import rsk_vendor as backup
 
     emu = laboratory[0].emu
     assert emu._enumerate()[0]["release_number"] == emu.EmuHid().release_number
@@ -111,7 +111,7 @@ def test_socket_backup_uses_the_same_release_as_enumeration(laboratory):
 
 def test_replug_takes_the_release_from_the_reopened_path(laboratory, monkeypatch):
     import ctaphid
-    from rsk import backup
+    import rsk_vendor as backup
 
     spec = importlib.util.spec_from_file_location("replug", ROOT / "tests/replug.py")
     replug = importlib.util.module_from_spec(spec)

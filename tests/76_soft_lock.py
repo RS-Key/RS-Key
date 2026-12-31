@@ -30,9 +30,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _device import find_reader  # noqa: E402
-from ctaphid import Protocol2, client_pin, ctaphid_init, decode, enc, find, send_cbor  # noqa: E402
-from rsk import lock as lk  # noqa: E402
-from rsk.ctaphid import FidoDevice  # noqa: E402
+from ctaphid import FidoDevice, ctaphid_init, decode, enc, find, pin_token, send_cbor  # noqa: E402
+import rsk_vendor as lk  # noqa: E402
 
 import hid  # noqa: E402
 
@@ -84,18 +83,6 @@ def reboot_and_reconnect():
     return open_fido()
 
 
-def pin_token(dev, cid, pin, perms):
-    ka = client_pin(dev, cid, {1: 2, 2: 2})
-    assert ka[0] == 0, f"getKeyAgreement {ka[0]:#x}"
-    cose = decode(ka[1:])[1]
-    proto = Protocol2(cose[-2], cose[-3])
-    ph = hashlib.sha256(pin.encode()).digest()[:16]
-    tk = client_pin(dev, cid, {1: 2, 2: 9, 3: proto.cose(), 6: proto.encrypt(ph), 9: perms})
-    if tk[0] != 0:
-        sys.exit(f"FAIL: getPinUvAuthToken {tk[0]:#x} — wrong PIN? (NOT retrying)")
-    return proto.decrypt(decode(tk[1:])[2])  # key 2 = pinUvAuthToken
-
-
 def make_credential(dev, cid, pin):
     """Create a non-resident ES256 credential; returns its handle (credential id)."""
     cdh = b"\x11" * 32
@@ -126,10 +113,6 @@ def silent_assertion(dev, cid, handle):
     return send_cbor(dev, cid, req)[0]
 
 
-def state(dev, cid):
-    return lk._state(dev, cid)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pin", required=True, help="FIDO2 PIN (the config gate needs it)")
@@ -137,7 +120,7 @@ def main():
     args = ap.parse_args()
 
     dev, cid = open_fido()
-    s = state(dev, cid)
+    s = lk.state(dev, cid)
     print(f"[0] state: {s}")
     if s["locked"]:
         print("    recovering from a previous run: unlock + disable with the saved key…")
@@ -145,10 +128,10 @@ def main():
             sys.exit(f"FAIL: device locked and {args.key_file} is gone — "
                      f"recover manually: rsk lock unlock/disable (worst case: FIDO reset)")
         key = bytes.fromhex(open(args.key_file).read().strip())
-        lk._unlock(dev, cid, key)
-        st = lk._config_vendor(dev, cid, args.pin, lk.AUT_DISABLE)
+        lk.unlock(dev, cid, key)
+        st = lk.config_vendor(dev, cid, args.pin, lk.AUT_DISABLE)
         assert st == 0, f"recovery AUT_DISABLE {st:#x}"
-        s = state(dev, cid)
+        s = lk.state(dev, cid)
         assert not s["locked"], s
         print("    recovered ✓")
     assert s["has_seed"], "device has no seed?!"
@@ -166,10 +149,10 @@ def main():
     print(f"[2] lock key saved to {args.key_file} (fp={hashlib.sha256(key).hexdigest()[:8]})")
 
     chan_key, aad = lk.mse_handshake(dev, cid)
-    blob = lk._wrap_for_channel(chan_key, aad, key)
-    st = lk._config_vendor(dev, cid, args.pin, lk.AUT_ENABLE, blob)
+    blob = lk.wrap_for_channel(chan_key, aad, key)
+    st = lk.config_vendor(dev, cid, args.pin, lk.AUT_ENABLE, blob)
     assert st == 0, f"AUT_ENABLE {st:#x}"
-    s = state(dev, cid)
+    s = lk.state(dev, cid)
     assert s["locked"] and not s["has_seed"] and not s["unlocked"], s
     rc = silent_assertion(dev, cid, handle)
     assert rc == 0x7F, f"[2] expected 0x7f right after enable, got {rc:#x}"
@@ -182,8 +165,8 @@ def main():
     assert r[0] == 0, f"getInfo while locked {r[0]:#x}"
     print("[3] rebooted: still locked (0x7f), getInfo alive ✓")
 
-    lk._unlock(dev, cid, key)
-    s = state(dev, cid)
+    lk.unlock(dev, cid, key)
+    s = lk.state(dev, cid)
     assert s["locked"] and s["unlocked"], s
     rc = silent_assertion(dev, cid, handle)
     assert rc == 0x00, f"[4] expected 0x00 after unlock, got {rc:#x}"
@@ -192,14 +175,14 @@ def main():
     dev, cid = reboot_and_reconnect()
     rc = silent_assertion(dev, cid, handle)
     assert rc == 0x7F, f"[5] expected 0x7f after 2nd reboot, got {rc:#x}"
-    lk._unlock(dev, cid, key)
+    lk.unlock(dev, cid, key)
     rc = silent_assertion(dev, cid, handle)
     assert rc == 0x00, f"[5] expected 0x00 after 2nd unlock, got {rc:#x}"
     print("[5] per-boot lock proven (0x7f -> unlock -> 0x00) ✓")
 
-    st = lk._config_vendor(dev, cid, args.pin, lk.AUT_DISABLE)
+    st = lk.config_vendor(dev, cid, args.pin, lk.AUT_DISABLE)
     assert st == 0, f"AUT_DISABLE {st:#x}"
-    s = state(dev, cid)
+    s = lk.state(dev, cid)
     assert not s["locked"] and s["has_seed"], s
     dev, cid = reboot_and_reconnect()
     rc = silent_assertion(dev, cid, handle)

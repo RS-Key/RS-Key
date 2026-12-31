@@ -267,6 +267,8 @@ update, seal the partitioned ELF and convert the signed ELF to UF2.
 See [Production setup](production.md#2b-sign-and-prove-a-signed-image-boots-before-any-fuse)
 and [Anti-rollback](anti-rollback.md) for the required image metadata.
 
+<span id="host-clients"></span>
+
 ## `nix run` — host tools without the dev shell
 
 ```sh
@@ -279,7 +281,12 @@ The [CLI](https://github.com/RS-Key/rsk-cli),
 [dashboard](https://github.com/RS-Key/rsk-tui),
 [Python SDK](https://github.com/RS-Key/python-rs-key-sdk) and
 [TypeScript SDK](https://github.com/RS-Key/typescript-rs-key-sdk) come from
-the revisions in `flake.lock`. The flake supports Apple silicon Macs and
+the revisions in `flake.lock`. The `rsk-cli` input supplies the Go
+executable. The device tests use the Python helpers in `tests/`.
+The Go test suite checks the command examples in this book, firmware
+limits and dashboard hints against the same sources used by the build.
+
+The flake supports Apple silicon Macs and
 x86-64 or Arm64 Linux hosts. Build the SDK archives from this checkout.
 Nix places the wheel in `python-dist/` and the npm package in `node-dist/`.
 

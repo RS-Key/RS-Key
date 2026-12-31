@@ -218,7 +218,7 @@ must be set. `getInfo` reports the current state in the `ep` option, which the
 firmware mirrors straight from `EF_EA_ENABLED`:
 
 ```sh
-# python-fido2, the same library `rsk` uses:
+# Read the attestation with python-fido2.
 python3 - <<'PY'
 from fido2.hid import CtapHidDevice
 from fido2.ctap2 import Ctap2

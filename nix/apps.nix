@@ -3,7 +3,7 @@
 #
 # `nix run` apps + their packages, so the host tooling runs without entering the
 # dev shell:
-#   nix run .#rsk -- status        # the Python device CLI
+#   nix run .#rsk -- status        # the Go device CLI
 #   nix run .#rsk-tui              # the ratatui dashboard (prebuilt host binary)
 #   nix run .#flash -- [UF2]       # build + sign + flash, one command (secure boot)
 {

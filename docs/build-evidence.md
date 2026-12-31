@@ -44,7 +44,7 @@ Root inputs of `flake.lock` deliberately outside this TCB:
 - `flake-utils` — The eachSystem helper generates flake outputs for the supported hosts. It emits no binaries.
 - `nixpkgs-sdl2` — SDL2 alone, for the rsk-emu raw --display window (flake.nix:9-15). Nothing from this pin enters a firmware build, a Kani run or a TLC run; it exists because unstable's sdl2-compat emits SDL3 window events the Rust crate aborts on.
 - `python-rs-key-sdk` — The Python client drives a running emulator in integration tests. No firmware or proof build consumes the client or its wheel.
-- `rsk-cli` — Host commands and device-test imports. The flash app uses rsk to request a reboot after signing. The CLI does not build the image or run a proof.
+- `rsk-cli` — The flash app uses the Go CLI to request a reboot after signing. The CLI does not build the image or run a proof.
 - `rsk-emu` — The host emulator consumes firmware sources and test images. Its code does not build the release firmware or run a proof. Emulator fidelity is tracked separately in the platform assumptions.
 - `rsk-tui` — The dashboard runs on the host. Its Rust dependencies are built separately and never linked into the firmware or proof harnesses.
 - `typescript-rs-key-sdk` — The Node client connects to the emulator after it is built. Its JavaScript, declarations and npm dependencies do not enter a firmware image or proof.

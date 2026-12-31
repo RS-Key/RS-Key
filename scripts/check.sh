@@ -786,9 +786,7 @@ run "delete-caller dispositions" python scripts/checks/deleter_gate.py
 run "pytest (gate scripts)"    python -m pytest scripts -q -m "not assurance" -o gate_suite=true "${GATE_PYTEST_POOL[@]}" \
   --basetemp="$GATE_PYTEST_TMP/gate" "${GATE_PYTEST_KEEP[@]}"
 run "docs constants match code" python scripts/checks/docs_constants.py
-export RS_KEY_SOURCE="$PWD"
-run "pytest (rsk-cli contracts)" python -m pytest "$RSK_CLI_SOURCE/rsk"/test_{fido,flash,docs_commands}.py -q -p no:cacheprovider \
-  --basetemp="$GATE_PYTEST_TMP/rsk" "${GATE_PYTEST_KEEP[@]}"
+run "rsk-cli contracts" nix build --no-link ".#checks.$RSK_NIX_SYSTEM.rsk-cli"
 if [[ -z $interop_done ]]; then
   run_interop
 fi

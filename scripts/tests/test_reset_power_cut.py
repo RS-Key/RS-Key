@@ -170,7 +170,7 @@ class FakeBackup:
         self.calls += 1
         return b"owner-seed" if self.calls == 1 else self.post_seed
 
-    def _vendor(self, dev, cid, request):
+    def send_vendor(self, dev, cid, request):
         return (0, {1: self.sealed}) if request == {1: self.STATE} else (0, {1: 1})
 
 
@@ -1087,7 +1087,7 @@ class World:
         self.tmp = tmp
         self.runs = {}
         self.defaults = {}
-        # The pristine load first, so `replug`, `ctaphid` and `rsk.backup` are in
+        # The pristine load first, so `replug`, `ctaphid` and `rsk_vendor` are in
         # `sys.modules` before a mutant is exec'd from a temp directory, where
         # its own `sys.path` edit cannot reach them.
         self.subject = load(SCRIPT, None)

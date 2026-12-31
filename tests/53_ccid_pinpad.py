@@ -15,9 +15,8 @@ PIN pad, you type the PIN on the *device* (never on the host), and it returns th
 card's status word — `90 00` for the right PIN, `63 Cx` for a wrong one (x tries
 left), and a CCID cancel/timeout error if you tap Cancel or let it lapse.
 
-The canonical, lowest-prerequisite trigger is GnuPG's internal CCID driver, which
-keys solely off the descriptor's `bPINSupport` and works where the rsk Python CLI
-is blocked (it is pure C):
+GnuPG's internal CCID driver uses the descriptor's `bPINSupport` directly.
+To try the on-device PIN pad without PC/SC, run
 
     gpg-connect-agent "scd checkpin OPENPGP.1" /bye   # OpenPGP PW1, no host config
 
