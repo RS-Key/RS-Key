@@ -15,20 +15,22 @@ client for the [same configuration protocol](../protocol.md#11-integration-notes
 
 | Firmware | rsk | rsk-tui | CTAP vendor command |
 |---|---|---|---|
-| 0.5.2 | 0.3.65 | 0.3.29 | `0x41` |
+| 0.5.2 | 0.3.65 or 0.4.0 | 0.3.29 or 0.4.0 | `0x41` |
 | 0.5.3 | 0.4.0 | 0.4.0 | `0x52` |
 
-Before upgrading, finish any backup with the matching client. Update
-the firmware and both clients together. Check the release of the image
-you installed. The [device version](../versioning.md#firmware-version)
-can read `5.8.0` on both releases. On a standard build, look for USB
-`bcdDevice` `0x0C1B` in the dashboard for 0.5.3. Run `rsk status` and
-check that the backup state appears before making changes.
-Standard FIDO commands can still work with a mismatched client even
-when backup, audit and configuration commands fail. If the key rejects
-the [vendor command](../protocol.md#9-ctap-authenticatorvendor-0x52--seed-backup-attestation-audit),
-check the versions before trying again. The new clients never retry
-with the old command.
+**Update the clients first.** Finish any backup in progress, install
+version 0.4.0 of each client you use and run `rsk status` before and
+after updating the firmware. Check that the backup state appears.
+The older clients can still read standard FIDO information on 0.5.3,
+but their backup, audit and configuration commands will fail.
+
+Run `rsk inventory list` to see each key's USB `bcdDevice`. The clients
+choose the [vendor command](../protocol.md#9-ctap-authenticatorvendor-0x52--seed-backup-attestation-audit)
+for each key separately. They use `0x41` below `0x0C1B` and `0x52`
+from `0x0C1B` onward. The [device version](../versioning.md#firmware-version)
+can read `5.8.0` on both releases. If the USB release number is missing
+or zero, the clients skip vendor commands. They never retry a failed
+request with the other command byte.
 
 ## Running it
 

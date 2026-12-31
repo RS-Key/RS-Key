@@ -101,7 +101,38 @@ def test_emulator_ports_are_distinct_when_the_kernel_reuses_freed_ports(laborato
     assert not bound
 
 
-def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatch):
+def test_socket_backup_uses_the_same_release_as_enumeration(laboratory):
+    from rsk import backup
+
+    emu = laboratory[0].emu
+    assert emu._enumerate()[0]["release_number"] == emu.EmuHid().release_number
+    assert backup.vendor_command(emu.EmuHid()) == backup.CTAP_VENDOR
+
+
+def test_replug_takes_the_release_from_the_reopened_path(laboratory, monkeypatch):
+    import ctaphid
+    from rsk import backup
+
+    spec = importlib.util.spec_from_file_location("replug", ROOT / "tests/replug.py")
+    replug = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(replug)
+    devices = iter([{"path": b"old", "release_number": 0x0C16},
+                    {"path": b"new", "release_number": 0x0C1B}])
+    opened = []
+    monkeypatch.setattr(ctaphid, "find", lambda: next(devices))
+    monkeypatch.setattr(ctaphid, "hid", SimpleNamespace(device=lambda: SimpleNamespace(
+        open_path=opened.append, close=lambda: None)))
+    monkeypatch.setattr(ctaphid, "ctaphid_init", lambda dev: bytes(4))
+    monkeypatch.setattr(replug, "_emu_power_cycle", lambda why: True)
+    before, _, _ = replug.wait_back()
+    after, _, _ = replug.power_cycle(before)
+    assert opened == [b"old", b"new"]
+    assert backup.vendor_command(before) == 0x41
+    assert backup.vendor_command(after) == 0x52
+
+
+@pytest.mark.parametrize(("bcd", "expected"), [(0x0C16, 0x41), (0x0C1B, 0x52)])
+def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatch, bcd, expected):
     import image_backup
     from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
@@ -112,7 +143,7 @@ def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatc
     monkeypatch.setattr(image_backup.backup, "mse_handshake", lambda *args: (key, public))
 
     def ctap(command, fields):
-        assert command == image_backup.backup.CTAP_VENDOR
+        assert command == expected
         assert fields == {1: image_backup.backup.EXPORT, 5: public}
         nonce = bytes(12)
         return {1: nonce + ChaCha20Poly1305(key).encrypt(nonce, seed, public)}
@@ -124,7 +155,8 @@ def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatc
         assert secrets["backup_seed"] == seed
         return seed
 
-    ops = SimpleNamespace(dev=SimpleNamespace(hid=None, cid=None, ctap=ctap), run=run)
+    hid = SimpleNamespace(release_number=bcd)
+    ops = SimpleNamespace(dev=SimpleNamespace(hid=hid, cid=None, ctap=ctap), run=run)
     with pytest.raises(ExportChecked):
         image_backup.run(ops)
 

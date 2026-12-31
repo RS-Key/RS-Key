@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _device import find_reader  # noqa: E402
 from ctaphid import Protocol2, client_pin, ctaphid_init, decode, enc, find, send_cbor  # noqa: E402
 from rsk import lock as lk  # noqa: E402
+from rsk.ctaphid import FidoDevice  # noqa: E402
 
 import hid  # noqa: E402
 
@@ -44,9 +45,9 @@ def open_fido(timeout=25.0):
     while time.time() < deadline:
         info = find()
         if info:
-            dev = hid.device()
+            dev = FidoDevice(hid.device(), info)
             try:
-                dev.open_path(info["path"])
+                dev.open()
                 return dev, ctaphid_init(dev)
             except (OSError, AssertionError, IndexError):
                 # enumerated but the CTAPHID endpoint is not serving yet

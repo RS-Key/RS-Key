@@ -73,6 +73,9 @@ class Key:
         self.socket.sendall(struct.pack(">HHI32s", 0x111, 0x8003, 0, b"rsk-emu"))
         check(self._read(8) == struct.pack(">HHI", 0x111, 3, 0), "import refused")
         self._read(312)
+        device = self.transfer(0, length=18, setup=struct.pack("<BBHHH", 128, 6, 0x100, 0, 18))
+        check(len(device) == 18 and device[:2] == b"\x12\x01", "invalid USB device descriptor")
+        self.release_number = int.from_bytes(device[12:14], "little")
         config = self.transfer(0, length=512, setup=struct.pack("<BBHHH", 128, 6, 512, 0, 512))
         self.ep_in, self.ep_out = self._configure_fido(config)
 

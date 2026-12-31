@@ -42,6 +42,7 @@ class Client:
 
     def __init__(self, key):
         self.key = key
+        self.release_number = key.release_number
 
     def call(self, cmd, data=b"", event=None, on_keepalive=None):
         return self.key.exchange(0x80 | cmd, data)

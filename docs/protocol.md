@@ -1569,10 +1569,18 @@ APDU `00 10 10 24 02 02 0F`.
 A CTAP2 vendor command with command byte `0x52` followed by a CBOR map.
 Send it inside `CTAPHID_CBOR` or over CTAP on CCID (§5.3).
 
-**Breaking change in 0.5.3.** Use `0x52` for both the command byte and
-the PIN authentication message (§9.2). Firmware 0.5.2 used `0x41`.
-On 0.5.3 the old byte returns `01` (`CTAP1_ERR_INVALID_COMMAND`) before
-the device parses the body. Never retry a write with the other byte.
+**Breaking change in 0.5.3.** Firmware 0.5.2 used `0x41`. On 0.5.3
+the old byte returns `01` (`CTAP1_ERR_INVALID_COMMAND`) before the
+device parses the body.
+
+Clients that support both releases use the USB `bcdDevice` of the key
+they open. Compare the raw 16-bit value. Use `0x41` for a nonzero value
+below `0x0C1B` and `0x52` for `0x0C1B` or later. Use that same byte in
+the PIN authentication message (§9.2). Read the number again when
+opening another device. If it is unavailable or zero, report the error
+before requesting a PIN token or sending a vendor command. Never
+retry a request with the other byte.
+
 Credential Management (`0x0A`) and the outer CTAPHID configuration
 commands (`0x42` and `0x43`) are unchanged.
 
@@ -1797,6 +1805,8 @@ carry the `acfg` permission (`0x20`).
 HMAC-SHA256(pinUvAuthToken, FF × 32 ‖ 52 ‖ subcommand ‖ rawSubCommandParams)
 ```
 
+For 0.5.2 the byte after the 32-byte prefix is `41`.
+
 `BACKUP_EXPORT` always requires top-level key `5`, a byte string containing the
 65-byte uncompressed device P-256 public key returned by its MSE handshake,
 including when no clientPIN is set. Missing key `5` returns `14`; a different
@@ -1901,7 +1911,8 @@ SET     00 10 40 11        # P1=0x40 brightness, P2 = color 1 | status 1<<4 = 0x
 ```
 
 **Read backup state over CTAPHID.** Send CTAP2 message `52 A1 01 05`
-(`0x52` + CBOR `{1: 5}`) → on a fresh provisioned device
+on 0.5.3 or `41 A1 01 05` on 0.5.2. Both encode the CBOR map
+`{1: 5}` after the command byte. A freshly provisioned device returns
 `00 A5 01 F4 02 F5 03 F4 04 F4 05 F4`. After the `00` status byte,
 the map sets `has_seed` to true and `sealed`, `locked`, `unlocked`
 and `rescrub_refused` to false.

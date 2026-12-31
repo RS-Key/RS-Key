@@ -24,6 +24,7 @@ INTEGRITY_FAILURE = 0x3D
 
 def run(ops):
     dev = ops.dev
+    vendor = backup.vendor_command(dev.hid)
 
     def export(label, expected=None):
         secrets = {}
@@ -31,7 +32,7 @@ def run(ops):
         def command():
             key, aad = backup.mse_handshake(dev.hid, dev.cid)
             secrets["backup_mse"] = key
-            response = dev.ctap(backup.CTAP_VENDOR, {1: backup.EXPORT, 5: aad})
+            response = dev.ctap(vendor, {1: backup.EXPORT, 5: aad})
             seed = ChaCha20Poly1305(key).decrypt(response[1][:12], response[1][12:], aad)
             assert len(seed) == 32
             if expected is not None:
@@ -52,7 +53,7 @@ def run(ops):
             blob = NONCE + ChaCha20Poly1305(key).encrypt(NONCE, seed, aad)
             if corrupt:
                 blob = blob[:-1] + bytes([blob[-1] ^ 1])
-            dev.ctap(backup.CTAP_VENDOR, {1: backup.LOAD, 2: {1: blob}},
+            dev.ctap(vendor, {1: backup.LOAD, 2: {1: blob}},
                      INTEGRITY_FAILURE if corrupt else 0)
 
         ops.run(label, command, secrets)
@@ -88,18 +89,18 @@ def run(ops):
     dev.power_cycle()
     credential, public = ops.run("backup_certificate_after_reboot", lambda: create(original),
                                  {"backup_seed": original})
-    ops.run("backup_finalize", lambda: dev.ctap(backup.CTAP_VENDOR, {1: backup.FINALIZE}))
+    ops.run("backup_finalize", lambda: dev.ctap(vendor, {1: backup.FINALIZE}))
     load("backup_invalid_tag_refused", REPLACEMENT, corrupt=True)
     ops.run("backup_credential_after_refusal", sign, {"backup_seed": original})
     ops.run("backup_certificate_after_refusal", lambda: create(original), {"backup_seed": original})
-    state = ops.run("backup_sealed_state", lambda: dev.ctap(backup.CTAP_VENDOR, {1: backup.STATE}))
+    state = ops.run("backup_sealed_state", lambda: dev.ctap(vendor, {1: backup.STATE}))
     assert state[1] is True and state[2] is True and state[3] is False
     key, aad = backup.mse_handshake(dev.hid, dev.cid)
-    ops.run("backup_sealed_export_refused", lambda: dev.ctap(backup.CTAP_VENDOR,
+    ops.run("backup_sealed_export_refused", lambda: dev.ctap(vendor,
             {1: backup.EXPORT, 5: aad}, backup.ERR_NOT_ALLOWED),
             {"backup_seed": original, "backup_mse": key})
     dev.power_cycle()
     state = ops.run("backup_sealed_state_after_reboot", lambda: dev.ctap(
-        backup.CTAP_VENDOR, {1: backup.STATE}), {"backup_seed": original, "backup_mse": key})
+        vendor, {1: backup.STATE}), {"backup_seed": original, "backup_mse": key})
     assert state[1] is True and state[2] is True and state[3] is False
     ops.control("backup_seed", original)

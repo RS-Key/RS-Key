@@ -57,6 +57,33 @@ def test_usb_ccid_descriptor(support):
             ccid_direct.interface(broken)
 
 
+def _exported_key(device):
+    from scenarios.emulated_hid import Key
+
+    key = Key.__new__(Key)
+    key.socket = SimpleNamespace(sendall=lambda data: None)
+    key._read = lambda size: bytes.fromhex("0111000300000000") if size == 8 else bytes(size)
+    key._configure_fido = lambda config: (1, 2)
+    key.transfer = lambda ep, length, setup: device if setup[3] == 1 else b""
+    key._enumerate()
+    return key
+
+
+@pytest.mark.parametrize(("bcd", "command"), [(0x0C1A, 0x41), (0x0C1B, 0x52)])
+def test_attestation_uses_the_exported_usb_release(bcd, command):
+    from rsk import backup
+    from scenarios.attestation_run import Client
+
+    device = bytes.fromhex("12010002000000400912d2f1") + bcd.to_bytes(2, "little") + bytes(4)
+    assert backup.vendor_command(Client(_exported_key(device))) == command
+
+
+@pytest.mark.parametrize("device", [bytes(17), bytes.fromhex("1202") + bytes(16)])
+def test_fido_rejects_malformed_usb_device_descriptor(device):
+    with pytest.raises(ValueError, match="invalid USB device descriptor"):
+        _exported_key(device)
+
+
 def test_controller_compares_meaning_and_signals_failures(tmp_path, monkeypatch):
     a = {"ok": True, "backend": "native", "seconds": 1, "tests": {"fido2": {"verified": True}}}
     b = dict(a, backend="picoem", seconds=25)
