@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from itertools import product
 import sys
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info
 from .lifecycle import Action, change, require_action
 from .management_cases import read as management_read, write as management_write
@@ -184,7 +184,7 @@ def authorization(session):
                 session.require(target != 1 or bool(phy), "identical PHY auth control requires an existing record")
                 data = codec.tlv(8, management[8]) if target == 0 else phy if target == 1 else original if target == 2 else b""
                 cue(session, "withhold")
-                result = authenticated(session, 0x41, 12, {1: target, 2: data}, defect, version=version)
+                result = authenticated(session, VENDOR_COMMAND, 12, {1: target, 2: data}, defect, version=version)
                 strict = "strict-config" in session.options.features
                 expected = (0x36 if defect == "missing-auth" else 0x14 if defect == "missing-protocol" else
                     2 if defect in ("unknown-protocol", "unsupported-protocol") else 0x33) if strict else 2 if target == 3 else 0

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 RS-Key contributors
 
-//! authenticatorVendor (0x41) — wallet-style seed backup over an MSE channel.
+//! authenticatorVendor (0x52) — wallet-style seed backup over an MSE channel.
 //!
 //! Lets the host read the device's 32-byte master seed once, at setup, to render
 //! it as a BIP-39 / SLIP-39 mnemonic, and write a seed back when restoring onto a
-//! fresh device. Six subcommands under CTAP command `0x41`:
+//! fresh device. Six subcommands under CTAP command `0x52`:
 //!
 //! - `MSE` (0x01) — P-256 ECDH key agreement → a ChaCha20-Poly1305 channel.
 //! - `BACKUP_EXPORT` (0x02) — hand the seed to the host over that channel (gated).
@@ -850,7 +850,7 @@ fn mlkem_leg<R: Rng>(
 
 /// Common gate for the seed-moving commands: an established MSE channel, physical
 /// presence (touch), and — when a PIN is configured — a pinUvAuthToken with the
-/// `acfg` permission over `0xff×32 ‖ 0x41 ‖ subcommand ‖ rawSubCommandParams`.
+/// `acfg` permission over `0xff×32 ‖ 0x52 ‖ subcommand ‖ rawSubCommandParams`.
 ///
 /// `title` is the trusted-display consent line: each caller names the *specific*
 /// operation (e.g. exporting the master seed) so the on-screen prompt matches the

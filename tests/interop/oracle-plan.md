@@ -179,9 +179,10 @@ orders and an unsupported first element. Current RS-Key includes classic
 EC/EdDSA, supported alternative COSE identifiers, and ML-DSA-44/65/87.
 Implemented support and getInfo advertisement are separate properties.
 
-Command `0x41` requires particular care: the legacy credential-management
-preview and RS-Key's vendor protocol use the same command byte. Select its
-meaning from the confirmed profile and capability context.
+RS-Key 0.5.3 uses `0x52` for vendor commands and rejects `0x41`.
+Keep the legacy Credential Management preview (`0x41`) confined to
+the profiled authenticator that advertises it. Do not retry a command
+under a different number.
 
 ## 5. FIDO2 extensions and response properties
 

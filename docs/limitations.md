@@ -124,7 +124,7 @@ The [FIPS-style profile guide](guides/fips.md) covers its validation status.
 - **ML-KEM scope.** The vendor MSE channel can combine P-256 with
   ML-KEM-768 when the host supplies an encapsulation key. Standard CTAP
   PIN/UV protocols still use P-256. See the
-  [MSE protocol](protocol.md#91-the-mse-channel-0x41--0x01).
+  [MSE protocol](protocol.md#91-the-mse-channel-0x52--0x01).
 
 ### Dependency advisories
 

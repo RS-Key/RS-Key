@@ -20,7 +20,7 @@ class Hid(Tokens):
         self.config = config
 
     def transfer(self, command, wire, deadline, observe):
-        if command in (0x42, 0x43) or wire[:1] == b"\x41":
+        if command in (0x42, 0x43) or wire[:1] == b"\x52":
             return self.config.transfer(command, wire, deadline, observe)
         return super().transfer(command, wire, deadline, observe)
 

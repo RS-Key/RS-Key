@@ -9,7 +9,7 @@ import sys
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info, pin_token, token_mac, verified, verify
 from .lifecycle import Action, change, require_action
 from .vendor_cases import vendor, AUDIT_CHECKPOINT_DOMAIN
@@ -24,7 +24,7 @@ def authorized(session, grant, sub, parameters=None):
     fields = {1: sub, **({2: parameters} if parameters is not None else {})}
     if grant is not None:
         version, token = grant
-        message = b"\xff" * 32 + bytes([0x41, sub]) + (codec.encode(parameters) if parameters is not None else b"")
+        message = b"\xff" * 32 + bytes([VENDOR_COMMAND, sub]) + (codec.encode(parameters) if parameters is not None else b"")
         fields.update({3: version, 4: token_mac(version, token, message)})
     return fields
 
@@ -36,7 +36,7 @@ def grant(session, version=2):
 
 
 def call(session, fields):
-    return session.ctap(0x41, fields)
+    return session.ctap(VENDOR_COMMAND, fields)
 
 
 def window(session, token):

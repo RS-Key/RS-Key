@@ -25,7 +25,7 @@ impl UserPresence for Counting {
 }
 
 /// Issue #122: which vendor config commands a build serves was in protocol.md's prose
-/// alone. `0x41`/`0x0F` answers `{1: [id, …]}` in that order, with a PIN set or not,
+/// alone. `0x52`/`0x0F` answers `{1: [id, …]}` in that order, with a PIN set or not,
 /// asking no touch and no token.
 #[test]
 fn config_commands_lists_every_vendor_config_id_the_build_serves() {

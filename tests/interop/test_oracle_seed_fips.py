@@ -42,7 +42,7 @@ class FipsPeer(Peer):
             observe("tx", wire)
             observe("rx", output)
             return Reply(output, status=0x9000)
-        if wire[0] == 0x41 and codec.decode(wire[1:])[1] == 2 and self.fault != "permits-export":
+        if wire[0] == 0x52 and codec.decode(wire[1:])[1] == 2 and self.fault != "permits-export":
             self.vendor.channel = None
             return self.reply(wire, 0x30, {}, observe)
         return super().transfer(command, wire, deadline, observe)

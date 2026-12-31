@@ -7,6 +7,10 @@
 adjust the LED, back up a seed, read the audit journal, verify identity
 or reboot. The dashboard runs independently of the Python CLI.
 
+Use rsk-tui 0.4.0 with RS-Key 0.5.3. For older firmware, check the
+[client version table](cli.md#match-the-client-to-the-firmware)
+before using backup or audit actions.
+
 To look around first, [run the demo](#running-it) with no board attached.
 With a real key, check the selected device in **Overview** before taking
 an action. If FIDO works but the card fields show `CCID unavailable`,

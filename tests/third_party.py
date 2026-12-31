@@ -167,7 +167,7 @@ DIVERGENCES: dict[str, dict[str, str]] = {
         # where §12.9 does define an output — getAssertion, and credMgmt 0x0C.
         "test_040_cred_mgmt.py::test_credential_management_reports_third_party_payment": "§12.9 defines NO makeCredential extension output for thirdPartyPayment",
         # The CTAPHID MSG channel exposes the RS-Key vendor AID (`F0 00 00 00 01`),
-        # not the Yubico Management one — device config over FIDO is CTAPHID `0x41`
+        # not the Yubico Management one — device config over FIDO is CTAPHID `0x52`
         # here (docs/protocol.md §9), and ykman reaches management over CCID or its
         # own CTAPHID vendor commands, never an AID SELECT on MSG. The property the
         # test is named for holds: with the vendor applet selected a U2F VERSION is

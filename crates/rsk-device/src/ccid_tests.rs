@@ -1480,7 +1480,7 @@ fn an_led_write_over_ccid_reapplies_the_configuration() {
     assert_eq!(
         env.board.borrow().config_written,
         0,
-        "a failed 0x41 reloaded"
+        "a failed 0x52 reloaded"
     );
     let write = crate::tests::vendor_config_write(rsk_fido::consts::CONFIG_TARGET_LED, &LED_BLOCK);
     exchange_chained(&mut ccid, &ctap_msg(&write));
@@ -1526,7 +1526,7 @@ fn a_phy_write_that_disables_the_power_reset_reboots_nothing() {
 
 /// A phy write over CCID changes the boot-only USB identity, so it must warm-reboot on
 /// the write. Left unhandled, the flag it set was taken by the next unrelated CTAPHID
-/// 0x41 command, rebooting on that one — even an audit read.
+/// 0x52 command, rebooting on that one — even an audit read.
 #[test]
 fn a_phy_write_over_ccid_reboots_on_the_write_not_a_later_command() {
     let env = Env::new();
@@ -1551,7 +1551,7 @@ fn a_phy_write_over_ccid_reboots_on_the_write_not_a_later_command() {
         1,
         "a phy write over CCID must warm-reboot on the write"
     );
-    // The one-shot flag must be gone: a later unrelated CTAPHID 0x41 does not inherit it.
+    // The one-shot flag must be gone: a later unrelated CTAPHID 0x52 does not inherit it.
     let mut ctap = env.ctap();
     ctap.handle_cbor(1, &[rsk_fido::consts::CTAP_VENDOR], 0);
     assert_eq!(

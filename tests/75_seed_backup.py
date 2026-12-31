@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 RS-Key contributors
 
-"""Device test: wallet-style seed backup over the vendor (0x41) MSE channel.
+"""Device test: wallet-style seed backup over the vendor (0x52) MSE channel.
 
 Non-destructive and idempotent — it exports the seed, checks BIP-39 and SLIP-39
 encode the SAME 32 bytes, restores that same seed back (so the live FIDO identity

@@ -73,7 +73,7 @@ pub const USB_ITF_ALL: u8 = USB_ITF_CCID | USB_ITF_WCID | USB_ITF_HID | USB_ITF_
 pub const USB_ITF_SUPPORTED: u8 = USB_ITF_CCID | USB_ITF_HID | USB_ITF_KB;
 
 /// The interfaces over which the phy record can be rewritten — CCID (rescue applet)
-/// and HID (FIDO vendor `0x41` config). If a stored mask leaves *neither* enabled,
+/// and HID (FIDO vendor `0x52` config). If a stored mask leaves *neither* enabled,
 /// no software path can undo it, so the device would be permanently bricked
 /// (BOOTSEL reflash only) — even when a "supported" but management-incapable
 /// interface like the OTP keyboard survives.

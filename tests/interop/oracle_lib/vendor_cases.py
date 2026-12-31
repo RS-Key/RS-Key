@@ -9,10 +9,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info, pin_token, token_mac, verified
 
-VENDOR_COMMAND = 0x41
 MSE_PQ_SALT = b"RSK-MSE-PQ-v1"
 AUDIT_ENTRY_BYTES = 20
 AUDIT_CHECKPOINT_DOMAIN = b"RSK-AUDIT-CKPT-v1"

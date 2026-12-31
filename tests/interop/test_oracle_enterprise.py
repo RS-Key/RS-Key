@@ -84,7 +84,7 @@ class Peer(SeedPeer):
                     self.rps = fields[2][4]
             else:
                 raise AssertionError("unexpected configuration operation")
-        elif operation == 0x41 and fields[1] in (9, 10, 11):
+        elif operation == 0x52 and fields[1] in (9, 10, 11):
             if fields[1] == 9:
                 blob = fields[2][1]
                 key, aad = self.vendor.channel

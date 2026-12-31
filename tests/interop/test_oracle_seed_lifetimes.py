@@ -160,7 +160,7 @@ class Peer(SeedPeer):
             else:
                 raise AssertionError("unprofiled synthetic CONFIG")
             return self.reply(wire, status, {}, observe)
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         sub, params = fields[1], fields.get(2, {})

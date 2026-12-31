@@ -147,7 +147,7 @@ pub(crate) fn persist_pin_lock<S: rsk_fs::Storage>(
         .store_pin_lock(fido_state.borrow().pin_lock());
 }
 
-/// Re-apply what a vendor (0x41) config write left outside the file system — the LED
+/// Re-apply what a vendor (0x52) config write left outside the file system — the LED
 /// atomics, and a warm reboot for a changed USB identity. Both transports call this
 /// after every command: the signal is the write itself, however it was framed.
 pub(crate) fn apply_vendor_config<S: rsk_fs::Storage>(

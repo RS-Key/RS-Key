@@ -434,7 +434,7 @@ pub fn wrong_pin_token_request() -> Vec<u8> {
     body
 }
 
-/// A vendor `CONFIG_WRITE` (0x41) CBOR command `{1: subcmd, 2: {1: target, 2: blob}}`,
+/// A vendor `CONFIG_WRITE` (0x52) CBOR command `{1: subcmd, 2: {1: target, 2: blob}}`,
 /// unauthenticated — the same request `rsk-fido`'s `config_write_req` builds.
 pub fn vendor_config_write(target: u64, blob: &[u8]) -> Vec<u8> {
     use minicbor::Encoder;

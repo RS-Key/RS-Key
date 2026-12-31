@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info, u2f_apdu, verified
 from .fido_fixtures import credential
 from .rescue_presence import cue, require as require_consent
@@ -51,7 +51,7 @@ def gates(session):
                 else:
                     key, aad = handshake(session)
                     params = None
-                result = authenticated(session, 0x41, sub, params, defect, version=version, mse_pub=aad)
+                result = authenticated(session, VENDOR_COMMAND, sub, params, defect, version=version, mse_pub=aad)
                 session.check("seed authorization has its specific refusal", result.status, auth_status(defect))
                 if sub == 2 and defect == "valid":
                     blob = session.ctap_value(result)[1]
@@ -201,7 +201,7 @@ def fips(session):
             for defect in AUTH:
                 if live:
                     handshake(session)
-                session.check("FIPS export refuses before channel, PIN and confirmation gates", authenticated(session, 0x41, 2, None, defect).status, 0x30)
+                session.check("FIPS export refuses before channel, PIN and confirmation gates", authenticated(session, VENDOR_COMMAND, 2, None, defect).status, 0x30)
                 channel_spent(session)
         with credential(session, session.current.name + ".new") as fresh:
             fresh.assertion(session)

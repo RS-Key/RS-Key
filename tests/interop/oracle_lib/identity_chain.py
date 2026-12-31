@@ -10,7 +10,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info, u2f_apdu, verified
 from .fido_fixtures import credential
 from .vendor_cases import handshake, vendor
@@ -115,7 +115,7 @@ def run(session):
                         imported_scalar = scalar if label == "framing" else candidate
                         blob = wrap(session, imported_scalar)
                         params = {1: blob, 2: chain}
-                        result = authenticated(session, 0x41, 9, params, defect, version=version)
+                        result = authenticated(session, VENDOR_COMMAND, 9, params, defect, version=version)
                         expected = status if status else 0x36 if defect == "missing-auth" else 0x14 if defect == "missing-protocol" else 2 if defect == "unknown-protocol" else 0x33 if defect != "valid" else 0
                         # A scalar is checked after the gate; framing is checked before it.
                         if label == "scalar" and defect != "valid":

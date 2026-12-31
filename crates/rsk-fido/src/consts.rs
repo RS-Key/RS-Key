@@ -31,9 +31,9 @@ pub const CTAP_CREDENTIAL_MGMT: u8 = 0x0A;
 pub const CTAP_SELECTION: u8 = 0x0B;
 pub const CTAP_LARGE_BLOBS: u8 = 0x0C;
 pub const CTAP_CONFIG: u8 = 0x0D;
-pub const CTAP_VENDOR: u8 = 0x41; // vendor range: seed backup + MSE channel
+pub const CTAP_VENDOR: u8 = 0x52; // vendor range: seed backup + MSE channel
 
-// authenticatorVendor (0x41) subcommands. Backup export hands the raw 32-byte seed
+// authenticatorVendor (0x52) subcommands. Backup export hands the raw 32-byte seed
 // *value* over the encrypted MSE channel, for a host to render as a BIP-39 / SLIP-39
 // mnemonic; restore re-seals it under this chip's kbase.
 pub const VENDOR_MSE: u64 = 0x01; // establish the ECDH key-agreement channel

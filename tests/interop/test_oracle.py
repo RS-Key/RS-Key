@@ -235,7 +235,7 @@ def test_trezor_vendor_and_card_paths_never_reach_device(tmp_path):
 
     session = Session(trace, card=card, hid=Fido(), profile="trezor", options=Options(exercise=True))
     with session.case("wallet-vendor"):
-        session.ctap(0x41, {1: 3})
+        session.ctap(0x52, {1: 3})
     with session.case("wallet-card"):
         session.apdu(b"\x00\x1f\x01\x00")
     with session.case("wallet-pin-change"):

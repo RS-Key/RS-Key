@@ -11,6 +11,25 @@ For an interactive view, open the [terminal dashboard](tui.md).
 [PicoForge](https://github.com/librekeys/picoforge) is a separate graphical
 client for the [same configuration protocol](../protocol.md#11-integration-notes-for-picoforge).
 
+## Match the client to the firmware
+
+| Firmware | rsk | rsk-tui | CTAP vendor command |
+|---|---|---|---|
+| 0.5.2 | 0.3.65 | 0.3.29 | `0x41` |
+| 0.5.3 | 0.4.0 | 0.4.0 | `0x52` |
+
+Before upgrading, finish any backup with the matching client. Update
+the firmware and both clients together. Check the release of the image
+you installed. The [device version](../versioning.md#firmware-version)
+can read `5.8.0` on both releases. On a standard build, look for USB
+`bcdDevice` `0x0C1B` in the dashboard for 0.5.3. Run `rsk status` and
+check that the backup state appears before making changes.
+Standard FIDO commands can still work with a mismatched client even
+when backup, audit and configuration commands fail. If the key rejects
+the [vendor command](../protocol.md#9-ctap-authenticatorvendor-0x52--seed-backup-attestation-audit),
+check the versions before trying again. The new clients never retry
+with the old command.
+
 ## Running it
 
 For a standalone installation, [install the CLI with Python](#without-nix).
@@ -102,7 +121,7 @@ confirmation. Use `rsk storage status` to read the resulting state.
 
 If an upgrade leaves only the Rescue applet available, run
 `rsk storage status` before attempting any recovery command.
-With CLI 0.3.65 and firmware 0.5.3 or later you may see
+With CLI 0.3.65 or later and firmware 0.5.3 or later you may see
 
 ```text
 storage v2: recovery required

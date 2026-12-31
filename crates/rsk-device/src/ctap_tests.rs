@@ -253,7 +253,7 @@ fn an_led_write_reapplies_the_configuration_outside_flash() {
     assert_eq!(
         env.board.borrow().config_written,
         0,
-        "a failed 0x41 reloaded"
+        "a failed 0x52 reloaded"
     );
     let write = crate::tests::vendor_config_write(rsk_fido::consts::CONFIG_TARGET_LED, &[0x11; 32]);
     ctap.handle_cbor(1, &write, 0);

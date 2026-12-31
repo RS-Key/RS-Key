@@ -31,10 +31,10 @@ class Hid(TokenPeer):
             observe("tx", wire)
             observe("rx", output)
             return Reply(output, "success" if not status else "applet_error", status)
-        if wire[0] == 0x41:
+        if wire[0] == 0x52:
             fields = codec.decode(wire[1:])
             assert fields[1] == 7
-            message = b"\xff" * 32 + bytes([0x41, 7])
+            message = b"\xff" * 32 + bytes([0x52, 7])
             status = 0 if fields[4] == self.mac(message) and self.permissions & 32 else 0x33
             output = bytes([status]) + (codec.encode({1: 0, 2: 0, 3: bytes(32), 4: b""}) if not status else b"")
             observe("tx", wire)

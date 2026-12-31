@@ -18,6 +18,8 @@ chaining visible.
   4. U2F VERSION on the same AID        -> 9000 with "U2F_V2"
   5. two clientPIN getKeyAgreement calls, one per transport
                                         -> the SAME ephemeral key
+  6. polling, chaining, END and prefix selection
+  7. BACKUP_STATE on both transports    -> 0x52 works, 0x41 is refused
 
 Step 5 is the one worth the suite: the transports share one `FidoState`, so a
 power cycle has exactly one key agreement. Two states would answer two — and
@@ -64,6 +66,22 @@ def ctap2(conn, payload):
     """NFCCTAP_MSG: one CTAP2 command in the data field, Le appended."""
     apdu = [0x80, 0x10, 0x00, 0x00, len(payload)] + list(payload) + [0x00]
     return chain(conn, apdu)
+
+
+def vendor_state(conn, dev, cid):
+    """Only the current vendor byte can read state, on either transport."""
+    for command in (0x52, 0x41):
+        request = bytes([command, 0xA1, 0x01, 0x05])
+        hid = send_cbor(dev, cid, request)
+        card, sw = ctap2(conn, request)
+        if sw != (0x90, 0) or hid != card:
+            fail(f"vendor command {command:#x} disagrees across HID and CCID")
+        if command == 0x41:
+            if card != b"\x01":
+                fail("retired vendor command did not return INVALID_COMMAND")
+        elif card[:1] != b"\x00" or not isinstance(decode(card[1:]).get(1), bool):
+            fail("BACKUP_STATE did not return the sealed flag")
+    print("7. vendor state agrees over HID and CCID, retired command refused")
 
 
 def polling(conn, expected):
@@ -158,6 +176,7 @@ def main():
                  "state is forked, which also forks the per-boot PIN retry budget")
         print("5. one clientPIN key agreement for both transports: state is shared")
         polling(conn, over_ccid)
+        vendor_state(conn, dev, cid)
     finally:
         dev.close()
         conn.disconnect()

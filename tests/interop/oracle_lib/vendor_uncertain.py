@@ -4,7 +4,7 @@
 """Recover unknown vendor mutations from seed, lock, identity and config readback."""
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .binding import require_pair
 from .fido import pin_token, token_mac
 from .fido_fixtures import credential, provision_after_reset
@@ -58,7 +58,7 @@ def run(session):
                         session.ctap_value(vendor(session, 6, {1: wrap(session, lock)}))
                     session.select("fido")
                     with session.route(CtapRoute.CARD):
-                        command, sub, params = 0x41, 3, None
+                        command, sub, params = VENDOR_COMMAND, 3, None
                         if operation == "LOAD":
                             params = {1: wrap(session, replacement)}
                             needs_seed_restore = True

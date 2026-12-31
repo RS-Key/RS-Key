@@ -389,7 +389,7 @@ class ManagementPeer:
             writer = "hid"
             if command == 0x10:
                 fields = codec.decode(payload[1:])
-                assert payload[0] == 0x41 and fields[1] == 12
+                assert payload[0] == 0x52 and fields[1] == 12
                 writer, command, payload = "fido", "write", fields[2][2]
             else:
                 command = "read" if command == 0x42 else "write"

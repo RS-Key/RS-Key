@@ -76,6 +76,13 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ### Compatibility
 
+- **Breaking change.** Update the firmware and both clients together.
+  Pair RS-Key 0.5.3 with rsk and rsk-tui 0.4.0. For RS-Key 0.5.2 keep
+  rsk 0.3.65 and rsk-tui 0.3.29. Run `rsk status` before using backup,
+  configuration or audit commands. The CTAP vendor command and its PIN
+  authentication now use `0x52`. Firmware rejects `0x41` and clients
+  never retry with the old byte. Standard Credential Management and
+  CTAPHID configuration commands are unchanged. **bcdDevice → 0x0C1B**.
 - If a key exposes only Rescue after an upgrade, keep the contents intact.
   Read [storage status](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/cli.md#storage-initialization-and-upgrades)
   before taking any recovery action. The new status can identify the

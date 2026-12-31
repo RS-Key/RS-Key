@@ -56,7 +56,7 @@ class Peer(EnterprisePeer):
             leaf = split_chain(self.chain)[0]
             signature = self.org.sign(b"\x00" + application + challenge + handle + point, ec.ECDSA(hashes.SHA256()))
             return Reply(b"\x05" + point + bytes([len(handle)]) + handle + leaf + signature + b"\x90\x00", status=0x9000)
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         sub, params = fields[1], fields.get(2, {})
@@ -85,7 +85,7 @@ class Peer(EnterprisePeer):
             elif 3 not in fields:
                 status = 0x14
             else:
-                payload = b"\xff" * 32 + bytes([0x41, sub]) + (codec.encode(params) if 2 in fields else b"")
+                payload = b"\xff" * 32 + bytes([0x52, sub]) + (codec.encode(params) if 2 in fields else b"")
                 if fields[4] != self.mac(payload) or not self.permissions & 32:
                     status = 0x33
         if not status and channel is None:

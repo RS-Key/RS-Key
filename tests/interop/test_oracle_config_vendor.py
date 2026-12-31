@@ -39,7 +39,7 @@ class Hid(PolicyPeer):
         return 0
 
     def transfer(self, command, wire, deadline, observe):
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         if fields[1] == 13:

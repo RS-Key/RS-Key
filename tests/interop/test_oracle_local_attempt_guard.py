@@ -130,7 +130,7 @@ def test_device_PIN_gated_vendor_commands_stop_before_repeated_local_entry(tmp_p
     with session.route(route):
         for ordinal in range(2):
             with session.case("vendor.local-PIN." + str(ordinal)):
-                session.ctap(0x41, {1: sub, 2: {1: 1}})
+                session.ctap(0x52, {1: sub, 2: {1: 1}})
     trace.finish()
     assert len(peer.requests) == 1
     assert trace.cases[1]["applicability"] == "blocked_by_precondition"
@@ -146,6 +146,6 @@ def test_ungated_vendor_status_MSE_and_config_are_not_local_PIN_comparisons(tmp_
     with session.route(route):
         for sub, target in ((1, 0), (5, 0), (11, 0), (13, 1), (15, 0), (14, 2), (12, 2)):
             with session.case(f"vendor.public.sub-{sub}.target-{target}"):
-                session.check("public request is transmitted despite a stopped local PIN", session.ctap(0x41, {1: sub, 2: {1: target}}).status, 0x3f)
+                session.check("public request is transmitted despite a stopped local PIN", session.ctap(0x52, {1: sub, 2: {1: target}}).status, 0x3f)
     trace.finish()
     assert len(peer.requests) == 7 and all(row["verdict"] == "pass" for row in trace.cases)

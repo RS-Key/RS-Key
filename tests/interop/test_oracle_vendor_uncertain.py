@@ -18,7 +18,7 @@ class Peer(SeedPeer):
         self.led, self.audit = bytes(range(17)), False
 
     def transfer(self, *args):
-        if len(args) == 4 and args[1][:1] == b"\x41":
+        if len(args) == 4 and args[1][:1] == b"\x52":
             command, wire, deadline, observe = args
             fields = codec.decode(wire[1:])
             sub, params = fields[1], fields.get(2, {})
@@ -67,9 +67,9 @@ class Card:
             assert reply.data[0] == 0
             body = apdu_parts(wire)[3]
             fields = codec.decode(body[1:])
-            if body[0] == 0x41 and fields[1] == 12 and self.fault == "partial-LED":
+            if body[0] == 0x52 and fields[1] == 12 and self.fault == "partial-LED":
                 self.peer.led = self.peer.led[:8]
-            elif body[0] == 0x41 and fields[1] == 3 and self.fault == "wrong-seed":
+            elif body[0] == 0x52 and fields[1] == 3 and self.fault == "wrong-seed":
                 self.peer.vendor.seed = b"\x01" * 32
             elif body[0] == 13 and self.peer.lock_key is not None and self.fault == "wrong-lock-RAM":
                 self.peer.unlocked = True

@@ -93,12 +93,12 @@ class Peer(PinPeer):
                 return [materialize(child) for child in value] if isinstance(value, list) else value
             parsed = materialize(codec.decode(normalized, lossless=True))
             keys = map_keys(normalized)
-            if wire[0] != 0x41 and any(left >= right for left, right in zip(keys, keys[1:])):
+            if wire[0] != 0x52 and any(left >= right for left, right in zip(keys, keys[1:])):
                 raise ValueError("nonascending outer key")
             if isinstance(parsed.get(100), dict) and parsed[100].get("type") == "cbor_tag":
                 raise ValueError("tag on skipped value")
         except (ValueError, IndexError):
-            if wire[0] == 0x41:
+            if wire[0] == 0x52:
                 try:
                     pairs = codec.decode(wire[1:], lossless=True)
                     if pairs.get("type") == "cbor_map" and len({key for key, value in pairs["entries"]}) != len(pairs["entries"]):
@@ -143,7 +143,7 @@ def test_generic_encoding_controls_stop_before_fixture_or_mutator_on_unset_PIN(t
             observe("tx", wire)
             observe("rx", output)
             return Reply(output, status=0)
-    monkeypatch.setattr(cbor_matrix, "commands", lambda: iter((("FINALIZE", 0x41, {1: 4, 2: {}, 3: 2, 4: bytes(32)}, "V04", ()),)))
+    monkeypatch.setattr(cbor_matrix, "commands", lambda: iter((("FINALIZE", 0x52, {1: 4, 2: {}, 3: 2, 4: bytes(32)}, "V04", ()),)))
     trace = Trace(tmp_path / "unset-PIN-CBOR", {})
     session = Session(trace, hid=Unset(), profile="rsk", options=Options(exercise=True, touch=True))
     oracle.execute(session, ["cbor-matrix"])

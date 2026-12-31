@@ -20,7 +20,7 @@ class Peer(AuditPeer):
         self.device_retries, self.mse = 8, VendorPeer()
 
     def handle(self, command, wire, deadline, observe):
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         sub, params = fields[1], fields.get(2, {})

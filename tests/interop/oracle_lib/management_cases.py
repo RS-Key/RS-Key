@@ -17,7 +17,7 @@ def require_writer(session, writer):
         session.require(session.otp_hid is not None, "no selected OTP HID", "excluded_by_mode")
     else:
         session.require(session.card is not None, "no selected PC/SC reader", "excluded_by_mode")
-    session.require(writer != "fido" or session.profile == "rsk", "0x41 management writer is RS-Key-specific", "excluded_by_profile")
+    session.require(writer != "fido" or session.profile == "rsk", "RS-Key vendor writes require the RS-Key profile", "excluded_by_profile")
 
 
 def read(session, writer, required=False):

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 RS-Key contributors
 
 """Encoding gates are isolated from semantic refusals on every parsed schema."""
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .field_matrix import commands, halt, paths, read_path
 from .fido import info
 from .fido_fixtures import credential
@@ -30,8 +30,8 @@ def variants(command, fields):
     for suffix in (b"\x00", b"\xa0", b"\xc0\x00"):
         yield "trailing-" + suffix.hex(), body + suffix, 0x12
     yield "indefinite-map", map_wire(items, b"\xbf") + b"\xff", 0x12
-    yield "duplicate-last-key", map_wire([*items, items[-1]]), None if command == 0x41 else 0x12
-    yield "reordered-last-keys", map_wire([*items[:-2], *reversed(items[-2:])]), None if command == 0x41 else 0x12
+    yield "duplicate-last-key", map_wire([*items, items[-1]]), None if command == VENDOR_COMMAND else 0x12
+    yield "reordered-last-keys", map_wire([*items[:-2], *reversed(items[-2:])]), None if command == VENDOR_COMMAND else 0x12
     yield "wide-map-length", map_wire(items, b"\xb8" + bytes([len(items)])), None
     yield "wide-outer-keys", codec._head(5, len(items)) + b"".join(b"\x1b" + key.to_bytes(8, "big") + value for key, value in items), None
     yield "unknown-key", map_wire([*items, (100, codec.encode({1: [0, b"x", "valid UTF-8"]}))]), None

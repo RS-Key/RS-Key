@@ -2,7 +2,7 @@
 # Copyright (C) 2026 RS-Key contributors
 
 """Every applet rejects next to already populated private neighbors and a live lock."""
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .apdu_dispatch import READS
 from .cross_reset import Fixtures
 from .fido import info
@@ -48,7 +48,7 @@ def reject(session, fixture, applet, kind):
         vacant(session)
         value = point()
         value[-2] = value[-2][:-1]
-        session.check("vendor rejects a single coordinate width defect", session.ctap(0x41, {1: 1, 2: {1: value}}).status, 2)
+        session.check("vendor rejects a single coordinate width defect", session.ctap(VENDOR_COMMAND, {1: 1, 2: {1: value}}).status, 2)
     else:
         session.check("rescue refuses short digest before requesting a signature", session.apdu(codec.apdu(0x10, 1, data=bytes(31), cla=0x80)).status, 0x6700)
 

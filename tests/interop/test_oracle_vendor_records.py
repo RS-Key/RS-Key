@@ -82,7 +82,7 @@ class Hid(PinPeer):
         self.card = card
 
     def transfer(self, command, wire, deadline, observe):
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         sub, parameters = fields[1], fields.get(2, {})
@@ -93,7 +93,7 @@ class Hid(PinPeer):
             assert sub == 12
             data = parameters.get(2, b"")
             if self.card.strict:
-                payload = b"\xff" * 32 + b"\x41\x0c" + codec.encode(parameters)
+                payload = b"\xff" * 32 + b"\x52\x0c" + codec.encode(parameters)
                 if 3 in fields and fields[3] not in (1, 2):
                     status = 2
                 elif 4 not in fields:

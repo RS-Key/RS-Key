@@ -19,7 +19,7 @@ storage, cryptography and build internals.
 > **Stability.** The transports and the **standard** applets (FIDO2, U2F, PIV,
 > OATH, OTP, OpenPGP, Yubico Management) are stable. They follow public specs.
 > The **RS-Key-specific** surface (Rescue applet, Vendor/LED applet, CTAP
-> `authenticatorVendor 0x41`) is versioned by `bcdDevice` and may grow; new
+> `authenticatorVendor 0x52`) is versioned by `bcdDevice` and may grow; new
 > tags/subcommands are added, existing ones are not silently repurposed. Probe the
 > version handshakes (§3, §6.1) and treat unknown tags as skippable.
 
@@ -399,7 +399,7 @@ Source: `crates/rsk-sdk/src/sw.rs`.
 ### 2.2 CTAP2 errors
 
 Standard CTAP2 status bytes (`0x00` = success), returned by CTAP2 and by the
-`0x41` vendor command. Source: `crates/rsk-fido/src/error.rs`. The ones the vendor
+`0x52` vendor command. Source: `crates/rsk-fido/src/error.rs`. The ones the vendor
 surface returns:
 
 | Byte | Name | Meaning here |
@@ -418,7 +418,7 @@ surface returns:
 | `0x36` | PUAT_REQUIRED | the request requires a PIN token or on-device PIN entry (§9.2) |
 | `0x39` | REQUEST_TOO_LARGE | `subCommandParams` over the limit |
 | `0x3D` | INTEGRITY_FAILURE | blob failed authenticated decryption |
-| `0x3E` | INVALID_SUBCOMMAND | unknown `vendorCommandId` under `authenticatorConfig`'s `0xFF`. A `0x41` **subcommand** this build does not implement is `0x02`, matching a YubiKey |
+| `0x3E` | INVALID_SUBCOMMAND | unknown `vendorCommandId` under `authenticatorConfig`'s `0xFF`. A `0x52` **subcommand** this build does not implement is `0x02`, matching a YubiKey |
 | `0x7F` | OTHER | internal failure, for example an unreadable CONFIG_READ record |
 
 ---
@@ -780,7 +780,7 @@ RS-Key implements:
   ACTIVATE FILE put back 3, 3, 3.
 
 The management extensions are in §6 (DeviceInfo), §7 (Rescue), §8 (Vendor/LED)
-and §9 (CTAP `0x41`).
+and §9 (CTAP `0x52`).
 
 ### 5.1 Where a standard command answers differently
 
@@ -1564,10 +1564,18 @@ APDU `00 10 10 24 02 02 0F`.
 
 ---
 
-## 9. CTAP `authenticatorVendor` (`0x41`) — seed backup, attestation, audit
+## 9. CTAP `authenticatorVendor` (`0x52`) — seed backup, attestation, audit
 
-A CTAP2 vendor command with command byte `0x41` followed by a CBOR map.
+A CTAP2 vendor command with command byte `0x52` followed by a CBOR map.
 Send it inside `CTAPHID_CBOR` or over CTAP on CCID (§5.3).
+
+**Breaking change in 0.5.3.** Use `0x52` for both the command byte and
+the PIN authentication message (§9.2). Firmware 0.5.2 used `0x41`.
+On 0.5.3 the old byte returns `01` (`CTAP1_ERR_INVALID_COMMAND`) before
+the device parses the body. Never retry a write with the other byte.
+Credential Management (`0x0A`) and the outer CTAPHID configuration
+commands (`0x42` and `0x43`) are unchanged.
+
 It can export the device master seed. Source:
 `crates/rsk-fido/src/vendor.rs`, constants in
 `crates/rsk-fido/src/consts.rs`.
@@ -1606,7 +1614,12 @@ invalid encrypted key blob.
 
 ### ML-DSA enterprise enrollment
 
-Vendor `0x41` subcommands `0x10–0x14` require `pqc-attestation`.
+Vendor `0x52` subcommands `0x10–0x14` require `pqc-attestation`.
+Use CTAPHID for enrollment. The 3072-byte CCID buffer (§5.3) cannot hold
+the public key and proof for `PQ_GENERATE` or the record assembled by
+`PQ_INSTALL`. Both return `CTAP2_ERR_LIMIT_EXCEEDED` (`15`) over CCID
+even if the first certificate chunk was accepted.
+
 Each write requires a configured Client PIN, fresh MSE, the existing
 `acfg` authorization over the exact request and a separate confirmation.
 The public request file adds key `3` containing the original challenge.
@@ -1734,7 +1747,7 @@ ATT_STATE digest with a known chain, hash the packed form
 > `BACKUP_FINALIZE` closes the export window. The `fips-profile` build
 > refuses export entirely.
 
-### 9.1 The MSE channel (`0x41 / 0x01`)
+### 9.1 The MSE channel (`0x52 / 0x01`)
 
 Establishes an encrypted channel for the seed-moving subcommands.
 
@@ -1781,7 +1794,7 @@ With a host `clientPIN` configured, commands marked **PIN gate** require
 carry the `acfg` permission (`0x20`).
 
 ```text
-HMAC-SHA256(pinUvAuthToken, FF × 32 ‖ 41 ‖ subcommand ‖ rawSubCommandParams)
+HMAC-SHA256(pinUvAuthToken, FF × 32 ‖ 52 ‖ subcommand ‖ rawSubCommandParams)
 ```
 
 `BACKUP_EXPORT` always requires top-level key `5`, a byte string containing the
@@ -1887,8 +1900,8 @@ SELECT  00 A4 04 00 05 F0 00 00 00 01 00
 SET     00 10 40 11        # P1=0x40 brightness, P2 = color 1 | status 1<<4 = 0x11
 ```
 
-**Read backup state over CTAPHID.** Send CTAP2 message `41 A1 01 05`
-(`0x41` + CBOR `{1: 5}`) → on a fresh provisioned device
+**Read backup state over CTAPHID.** Send CTAP2 message `52 A1 01 05`
+(`0x52` + CBOR `{1: 5}`) → on a fresh provisioned device
 `00 A5 01 F4 02 F5 03 F4 04 F4 05 F4`. After the `00` status byte,
 the map sets `has_seed` to true and `sealed`, `locked`, `unlocked`
 and `rescrub_refused` to false.
@@ -1923,7 +1936,7 @@ with subcommand `vendorPrototype` (`0xFF`) and parameters
 
 getInfo lists `0xFF` in `authenticatorConfigCommands` (`0x1F`) and returns
 an empty `vendorPrototypeConfigCommands` array (`0x15`). Use
-`authenticatorVendor` CONFIG_COMMANDS (`41 / 0F`) to retrieve the 64-bit IDs.
+`authenticatorVendor` CONFIG_COMMANDS (`52 / 0F`) to retrieve the 64-bit IDs.
 The list includes soft-lock enable and disable (`0x03e43f56b34285e2` and
 `0x1831a40f04a25ed9`) and the enterprise-attestation RP list
 (`0x0e6841934e719be7`, RP IDs at key 4). Soft-lock enable also uses MSE.
