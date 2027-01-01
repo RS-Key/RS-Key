@@ -917,7 +917,16 @@ def test_only_the_pr_guide_signal_can_exempt_the_assurance_job():
     assert "    needs: changes" in header
     assert "    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.guides_only != 'true') }}" in header
     docs = job("docs")
-    assert not re.search(r"^\s+if:", docs, re.M)
+    assert "    if: ${{ !cancelled() }}" in docs.splitlines()
+    assert "    needs: changes" in docs.splitlines()
+    assert docs.count("        if:") == 2
+    assert "        if:" not in docs.partition("      - name: Betterleaks")[0]
+    assert "    if: needs.changes.outputs.docs_only != 'true'" in job("check").splitlines()
+    for name in ("Betterleaks", "workflow lint"):
+        assert f"      - name: {name}\n        if: needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'false'\n" in docs
+    check_sh = (ROOT / "scripts/check.sh").read_text()
+    assert 'run "workflow lint"            actionlint -no-color -oneline' in check_sh
+    assert 'run "betterleaks (history)"    betterleaks git --config .betterleaks.toml --redact --no-banner' in check_sh
     commands = [body for body, run in gate_lines.yaml_runs(docs) if run]
     for check in ("./scripts/docs.sh check", "betterleaks git", "actionlint"):
         assert any(check in cmd for cmd in commands)

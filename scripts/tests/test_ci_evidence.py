@@ -20,8 +20,14 @@ ROWS = {
 }
 
 
+PAIR_ROWS = {
+    "check": ("ci", "Run check.sh including host tests"),
+    "clients": ("integration", "Exercise USB/IP and usbredir in the guest"),
+}
+
+
 def workflow(job):
-    name, _ = ROWS[job]
+    name, _ = (ROWS | PAIR_ROWS)[job]
     text = (ROOT / f".github/workflows/{name}.yml").read_text()
     return re.split(r"\n  [a-z-]+:\n", text.split(f"\n  {job}:\n", 1)[1])[0]
 
@@ -45,6 +51,7 @@ REPO = {"id": 1266469959}
 OK = {"status": "completed", "conclusion": "success"}
 PR = "pull_request"
 VARIANTS = {
+    "clients": ("ubuntu-24.04", "ubuntu-24.04-arm"),
     "image": ("platform", "operations-core", "rsa-piv-4096", "rsa-openpgp", "rsa-openpgp-4096"),
     "knob-builds": ("vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc"),
 }
@@ -86,10 +93,13 @@ class Actions:
         self.base = self.commit("docs/guides/device.md", "old")
         self.head = self.commit("firmware/usb.rs", "usb")
         self.runs = []
-        self.workflow, self.test = ROWS[job]
+        self.workflow, self.test = (ROWS | PAIR_ROWS)[job]
         self.listing = f"actions/workflows/{self.workflow}.yml/runs?branch=dev&per_page=30"
         self.api[self.listing] = {"workflow_runs": self.runs}
-        self.env = {}
+        self.env = {"HOST_TARGET": "x86_64-unknown-linux-gnu"}
+        if job == "clients":
+            self.env.update(CLIENT_MODE="full", GUEST_INPUTS="b" * 64,
+                            RUNNER_ARCH="ARM64" if variant.endswith("-arm") else "X64")
 
     def commit(self, path, value):
         file = self.folder / path
@@ -163,15 +173,18 @@ class Actions:
         self.run.update(OK)
         test = self.test.replace("${{ matrix.group }}", self.variant)
         commands = [test] + (["prove the security-state crates"] if self.job == "proofs" else [])
+        if self.job == "clients":
+            commands.extend(["Verify guest user verification", "Build and save the standalone client images",
+                             "Run every guest example and the SDK tests on both backends"])
         steps = [dict(OK, name=cmd, number=i) for i, cmd in enumerate(commands, 1)]
         if "hit" in self.outputs:
             for step in steps:
                 step["conclusion"] = "skipped"
-        steps.append(dict(OK, name="CI evidence " + self.outputs["evidence"], number=3))
+        steps.append(dict(OK, name="CI evidence " + self.outputs["evidence"], number=len(steps) + 1))
         jobs = [dict(OK, name="changes")]
         for variant in VARIANTS.get(self.job, ("",)):
             name = self.job + (f" ({variant})" if variant else "")
-            job = dict(OK, name=name, id=900 + len(jobs), labels=["ubuntu-latest"],
+            job = dict(OK, name=name, id=900 + len(jobs), labels=[variant if self.job == "clients" else "ubuntu-latest"],
                        run_id=self.run_id, run_attempt=1, head_sha=self.head, steps=[])
             if variant == self.variant:
                 self.checked = job
@@ -337,12 +350,85 @@ def test_no_lookup_for_other_events_or_jobs(tmp_path):
     ci.env = {}
     (ci.tools / "gh").write_text("#!/bin/sh\nexit 1\n")
     assert not ci.lookup()
-    for file, jobs in [("ci", ["check", "assurance", "docs", "miri-smoke", "flavors"]),
-                       ("integration", ["clients"])]:
+    for file, jobs in [("ci", ["assurance", "docs", "miri-smoke", "flavors"])]:
         text = (ROOT / f".github/workflows/{file}.yml").read_text()
         for job in jobs:
             block = re.split(r"\n  [a-z-]+:\n", text.split(f"\n  {job}:\n", 1)[1])[0]
             assert "steps.reuse" not in block and "evidence.py" not in block
+
+
+@pytest.mark.parametrize("event", ["dev", PR])
+@pytest.mark.parametrize(("job", "variant"), [
+    ("check", ""), ("clients", "ubuntu-24.04"), ("clients", "ubuntu-24.04-arm"),
+])
+def test_same_candidate_only(tmp_path, job, variant, event):
+    ci = Actions(tmp_path, job, variant)
+    ci.start(event)
+    assert not ci.lookup()
+    ci.finish()
+    ci.start("dev" if event == PR else PR)
+    assert ci.lookup() and "run 10, attempt 1" in ci.summary
+    block = workflow(job)
+    assert "needs.changes.outputs.pair" in block and "cancel-in-progress:" not in block
+    assert "actions: read" in block and "pull-requests: read" in block
+    assert "CI evidence ${{ steps.reuse.outputs.evidence }}" in block
+    for step in ci.checked["steps"][:-1]:
+        step["conclusion"] = "skipped"
+        assert not ci.lookup()
+        step["conclusion"] = "success"
+    ci.env["ImageVersion"] = "456"
+    assert not ci.lookup()
+    ci.env.pop("ImageVersion")
+    if job == "clients":
+        assert ci.outputs["head"] == ci.head
+        for field in ("CLIENT_MODE", "RUNNER_ARCH", "GUEST_INPUTS"):
+            ci.env[field] = {"CLIENT_MODE": "quick", "RUNNER_ARCH": "other", "GUEST_INPUTS": "8" * 64}[field]
+            assert not ci.lookup()
+            del ci.env[field]
+        ci.env["GUEST_INPUTS"] = ""
+        assert not ci.lookup() and not ci.outputs
+        del ci.env["GUEST_INPUTS"]
+        ci.matrix["jobs"].pop()
+        ci.matrix["total_count"] -= 1
+        assert not ci.lookup()
+    ci.start("main")
+    assert not ci.lookup() and not ci.outputs
+
+
+def test_reuse_never_replaces_sha_sensitive_checks():
+    clients = workflow("clients")
+    for step in clients.split("\n      - name: ")[1:]:
+        conditional = "steps.reuse.outputs.hit" in step
+        assert conditional == step.startswith(("Exercise USB/IP and usbredir", "Verify guest user verification",
+                                               "Build and save the standalone", "Run every guest example"))
+    assert 'nix build .#rsk-emu -o "$RUNNER_TEMP/launcher"' in clients
+    assert 'git+file://$GITHUB_WORKSPACE?rev=$HEAD_SHA#rsk-emu' in clients
+    assert "matrix.runner" in clients.split("concurrency:")[1].splitlines()[0]
+    assert "GUEST_INPUTS: ${{ steps.guest.outputs.inputs }}" in clients
+    check = workflow("check")
+    assert check.count("run: nix develop -c ./scripts/check.sh") == 2
+    assert "if: steps.reuse.outputs.hit != 'true'" in check
+    assert "if: steps.reuse.outputs.hit == 'true'" in check
+    assert check.count("RSK_HOST_EVIDENCE: ${{ steps.reuse.outputs.evidence }}") == 1
+
+
+def test_host_receipt_limited_to_current_upstream_check(tmp_path):
+    ci = Actions(tmp_path, "check")
+    ci.start("dev")
+    assert not ci.lookup()
+    ci.finish()
+    ci.start(PR)
+    assert ci.lookup()
+    gate = (ROOT / "scripts/check.sh").read_text()
+    functions = gate[gate.index("run_tests() {"):gate.index("lock_in_sync() {")]
+    script = 'set -euo pipefail\nGATE_TMP=()\n' + functions + '\nrun_tests fixture false'
+    env = dict(os.environ, GITHUB_ACTIONS="true", GITHUB_JOB="check", GITHUB_REPOSITORY="RS-Key/RS-Key",
+               HOST="x86_64-unknown-linux-gnu", GITHUB_SHA=ci.current, RSK_HOST_EVIDENCE=ci.outputs["evidence"])
+    for override in [{}, {"GITHUB_ACTIONS": ""}, {"GITHUB_JOB": "other"}, {"HOST": "other"},
+                     {"GITHUB_SHA": ci.head}, {"RSK_HOST_EVIDENCE": ""}, {"GITHUB_REPOSITORY": "fork/RS-Key"},
+                     {"RSK_HOST_EVIDENCE": ci.current + " " + "c" * 64 + " 0"}]:
+        result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env={**env, **override})
+        assert (result.returncode == 0) == (not override)
 
 
 def test_two_guide_pushes_and_merge_trace_back_to_the_real_execution(tmp_path):

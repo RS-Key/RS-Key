@@ -294,6 +294,11 @@ jobs:
       matrix:
         runner: ${{ fromJSON(needs.changes.outputs.client_mode == 'quick' && '["ubuntu-24.04"]' || '["ubuntu-24.04","ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-clients-${{ matrix.runner }}-${{ needs.changes.outputs.client_mode }}-${{ needs.changes.outputs.pair || github.run_id }}
     timeout-minutes: 120
     steps:
       - name: Check the client selection
@@ -340,40 +345,77 @@ jobs:
           echo "$work/venv/bin" >> "$GITHUB_PATH"
 
       - name: Prepare the guest VM and standalone examples
+        id: guest
         if: needs.changes.outputs.client_mode == 'full'
         run: |
           git archive HEAD:tests/compat/guest/examples | tar -x -C "$WORK"
           nix build .#rs-key-tests-vm -o "$WORK/resources.json"
           nix build .#rs-key-tests-smoke -o tests.tar
           echo "RSK_TEST_VM=$WORK/resources.json" >> "$GITHUB_ENV"
-          cd "$WORK"
-          wheel=(sdk-wheel-dist/*.whl)
-          python -I -m pip install "${wheel[0]}[pytest]"
+          wheel=("$WORK"/sdk-wheel-dist/*.whl)
+          python -I -m pip install --only-binary=:all: --report "$WORK/install.json" "${wheel[0]}[pytest]"
+          # The ROM path contains the launcher's revision. Compare its bytes.
+          if bash -eo pipefail > "$WORK/inputs" <<'INPUTS'
+            jq -Sc 'del(.rom)' "$WORK/resources.json"
+            sha256sum "$(jq -er .rom "$WORK/resources.json")" | cut -d' ' -f1
+            readlink -f tests.tar "${wheel[0]}"
+            python -VV
+            python -I -m pip list --format=json --disable-pip-version-check
+            jq -ec '[.install[].download_info.archive_info.hashes.sha256] | sort |
+              select(all(.[]; test("^[a-f0-9]{64}$")))' "$WORK/install.json"
+            docker version --format '{{.Server.Version}}'
+            docker buildx version
+          INPUTS
+          then
+            echo "inputs=$(sha256sum "$WORK/inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "Incomplete guest inputs, running all tests"
+          fi
+
+      - name: Check both guest transports for this architecture
+        id: reuse
+        if: needs.changes.outputs.pair != '' && needs.changes.outputs.client_mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VARIANT: ${{ matrix.runner }}
+          CLIENT_MODE: ${{ needs.changes.outputs.client_mode }}
+          GUEST_INPUTS: ${{ steps.guest.outputs.inputs }}
+        run: python3 scripts/ci/evidence.py
 
       - name: Exercise USB/IP and usbredir in the guest
-        if: needs.changes.outputs.client_mode == 'full'
+        if: needs.changes.outputs.client_mode == 'full' && steps.reuse.outputs.hit != 'true'
+        env:
+          HEAD_SHA: ${{ steps.reuse.outputs.head }}
         run: |
+          # Pin shared guest tests to dev. Package checks above use the event SHA.
+          if [[ -n "$HEAD_SHA" && "$HEAD_SHA" != "$GITHUB_SHA" ]]; then
+            nix build "git+file://$GITHUB_WORKSPACE?rev=$HEAD_SHA#rsk-emu" -o "$WORK/guest-launcher"
+            export PATH="$WORK/guest-launcher/bin:$PATH"
+            echo "$WORK/guest-launcher/bin" >> "$GITHUB_PATH"
+          fi
           cd "$WORK"
           bash "$GITHUB_WORKSPACE/tests/compat/smoke.sh" "$GITHUB_WORKSPACE/tests.tar"
 
       - name: Verify guest user verification
-        if: needs.changes.outputs.client_mode == 'full'
+        if: needs.changes.outputs.client_mode == 'full' && steps.reuse.outputs.hit != 'true'
         run: |
           cd "$WORK"
           python -I "$GITHUB_WORKSPACE/tests/compat/uv_check.py" "$GITHUB_WORKSPACE/tests.tar"
 
       - name: Build and save the standalone client images
-        if: needs.changes.outputs.client_mode == 'full'
+        if: needs.changes.outputs.client_mode == 'full' && steps.reuse.outputs.hit != 'true'
         run: |
-          cd "$WORK"
-          for file in */Dockerfile; do
-            name=${file%/Dockerfile}
-            time docker build -t "rsk-example:$name" "$name"
-            time docker save -o "$name.tar" "rsk-example:$name"
+          for name in hello c-fido python-fido pcsc otp upgrade sdk; do
+            time docker build --target "$name" -t "rsk-example:$name" tests/compat/guest/examples
+            time docker save -o "$WORK/$name.tar" "rsk-example:$name"
           done
 
       - name: Run every guest example and the SDK tests on both backends
-        if: needs.changes.outputs.client_mode == 'full'
+        if: needs.changes.outputs.client_mode == 'full' && steps.reuse.outputs.hit != 'true'
         run: |
           cd "$WORK"
           bash "$GITHUB_WORKSPACE/tests/compat/guest-examples.sh"
+
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"

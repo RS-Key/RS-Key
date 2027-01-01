@@ -828,9 +828,27 @@ against the previous successful run on the same base. A failed or
 cancelled run breaks that chain. Missing evidence, a rerun or an
 incomplete matrix sends the job through its usual commands.
 
-History scans, previews, mutations and the package tests run on their
-own inputs. In particular, the client builds embed the actual firmware
-revision. Nightly, manual and release runs never use PR job results.
+Two more results can be shared only between a push to `dev` and its
+current PR on the same head and base.
+
+- `check.sh` can reuse the host Cargo test rows. Both events still run
+  the rest of the script, including the firmware builds, dependency
+  audits and Git history scan. When `check` is out of scope, `docs`
+  runs the history scan and workflow lint.
+- Each full Linux client job can reuse the guest tests for its own
+  architecture. The guests run the launcher built from the verified
+  `dev` head. CI compares the VM inputs, ROM bytes, SDK wheel, Python
+  packages and Docker tools. The package build and TypeScript startup
+  check always use the event's own revision.
+
+The [guest Dockerfile](https://github.com/RS-Key/RS-Key/blob/main/tests/compat/guest/examples/Dockerfile)
+builds seven targets. Update base image digests for both Linux
+architectures together. For a Debian snapshot update, verify the signed
+indexes and refresh both hashes. For Python, include the hashes of all
+transitive wheels on both architectures.
+
+Previews and mutations run on their own inputs. Nightly, manual and
+release runs never use PR job results.
 
 ## Reproducing a result
 

@@ -4,6 +4,7 @@
 """Check standalone examples."""
 
 import os
+import re
 from pathlib import Path
 import subprocess
 
@@ -18,6 +19,22 @@ def test_standalone_examples_parse():
             compile(path.read_text(), str(path), "exec")
         elif path.suffix == ".sh":
             subprocess.run(["bash", "-n", path], check=True)
+
+
+def test_guest_images_have_fixed_inputs():
+    root = ROOT / "tests/compat/guest/examples"
+    recipe = (root / "Dockerfile").read_text()
+    stages = set()
+    for line in recipe.splitlines():
+        if line.startswith("FROM "):
+            _, source, _, name = line.split()
+            assert source in stages or re.fullmatch(r".+@sha256:[0-9a-f]{64}", source)
+            stages.add(name)
+    assert "--only-binary=:all: --require-hashes -r /requirements.txt" in recipe
+    assert "apt-get update --error-on=any" in recipe
+    for archive, suite in (("debian", "bookworm"), ("debian-security", "bookworm-security")):
+        assert re.search(rf"snapshot\.debian\.org/archive/{archive}/\d{{8}}T\d{{6}}Z/ {suite} main", recipe)
+        assert re.search(rf"[0-9a-f]{{64}}  %s\\n' \*_{suite}_InRelease \| sha256sum -c -", recipe)
 
 
 def test_sdk_example_waits_for_a_new_hid_node(tmp_path, monkeypatch):
@@ -60,7 +77,12 @@ def test_linux_ci_runs_standalone_examples_with_installed_sdk(tmp_path, failure)
     assert "git archive HEAD:tests/compat/guest/examples" in linux
     assert "tests/compat/boards.mjs" in linux and "tests/compat/smoke.sh" in linux
     assert "host-clients" in linux and ".#typescript-rs-key-sdk" in linux
-    assert "docker build " in linux and "*/Dockerfile" in linux
+    assert 'docker build --target "$name"' in linux and 'docker save -o "$WORK/$name.tar"' in linux
+    targets = "hello c-fido python-fido pcsc otp upgrade sdk"
+    assert f"for name in {targets}; do" in linux
+    recipe = (ROOT / "tests/compat/guest/examples/Dockerfile").read_text()
+    for name in targets.split():
+        assert f" AS {name}\n" in recipe
     examples = str(program.relative_to(ROOT))
     assert linux.index("[pytest]") < linux.index("docker save") < linux.index(examples)
     script = """
@@ -78,9 +100,9 @@ source "$1"
         assert "pytest" not in result.stdout
         return
     assert "-I -m pytest -v sdk --rskey-backend=both" in result.stdout
-    for path in (ROOT / "tests/compat/guest/examples").glob("*/Dockerfile"):
-        if path.parent.name != "sdk":
-            assert f"--docker-archive {path.parent.name}.tar" in result.stdout
+    for name in targets.split():
+        if name != "sdk":
+            assert f"--docker-archive {name}.tar" in result.stdout
 
 
 @pytest.mark.parametrize("session, attachment, purpose, valid", [

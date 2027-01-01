@@ -7,13 +7,8 @@
 #             `if:` on the jobs rather than `paths:` on the trigger: a skipped
 #             JOB still reports, a skipped WORKFLOW reports nothing, and the
 #             second kind is the one that quietly hides a missing check.
-#   docs    — the mdBook build + link check, Betterleaks, and the workflow lint.
-#             Always. It is the only job a documentation-only change runs, so the
-#             secret scan lives here too — `check.sh` runs it as well, and one
-#             that can be skipped is not a secret scan. Same argument for
-#             actionlint, and it has a case: `pages.yml` is inside ci-scope.sh's
-#             DOCS_ONLY set, so a change to that workflow alone skips `check`
-#             entirely and would never be parsed by anything.
+#   docs    — book and links on every change. Run the history scan and
+#             workflow lint here when check.sh does not own them.
 #   check   — the merge gate, the same single source of truth as local work:
 #             `nix develop -c ./scripts/check.sh` (docs/testing.md, "CI parity").
 #             Green locally means green here; no CI-only logic to drift.
@@ -102,6 +97,8 @@ jobs:
         run: ./scripts/ci/ci-scope.sh --github | tee -a "$GITHUB_OUTPUT"
 
   docs:
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -116,18 +113,24 @@ jobs:
         run: nix develop -c ./scripts/docs.sh check
 
       - name: Betterleaks
+        if: needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'false'
         run: nix develop -c betterleaks git --config .betterleaks.toml --redact --no-banner
 
-      # The same command check.sh's first row runs, for the one change shape that
-      # skips check.sh: a `pages.yml`-only edit reads as docs_only.
       - name: workflow lint
+        if: needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'false'
         run: nix develop -c actionlint -no-color -oneline
 
   check:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    # Build from source on every run. Only dependency downloads can cross runs.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    concurrency: evidence-check-${{ needs.changes.outputs.pair || github.run_id }}
+    env:
+      HOST_TARGET: x86_64-unknown-linux-gnu
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -146,11 +149,28 @@ jobs:
           key: cargo-check-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.lock') }}
           restore-keys: cargo-check-${{ runner.os }}-
 
-      - name: check.sh — fmt, clippy, host tests, fips flavor, firmware builds, audit, deny, betterleaks
+      - name: Check host test evidence for this candidate
+        id: reuse
+        if: needs.changes.outputs.pair != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/evidence.py
+
+      - name: Run check.sh including host tests
+        if: steps.reuse.outputs.hit != 'true'
         timeout-minutes: 150
         run: nix develop -c ./scripts/check.sh
+
+      - name: Run check.sh with verified host tests
+        if: steps.reuse.outputs.hit == 'true'
+        timeout-minutes: 150
         env:
-          HOST_TARGET: x86_64-unknown-linux-gnu
+          RSK_HOST_EVIDENCE: ${{ steps.reuse.outputs.evidence }}
+        run: nix develop -c ./scripts/check.sh
+
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        run: echo "Checked $GITHUB_SHA"
 
   proofs:
     needs: changes
