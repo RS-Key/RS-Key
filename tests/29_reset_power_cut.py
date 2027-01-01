@@ -124,7 +124,7 @@ STATUS_PROCESSING, STATUS_UPNEEDED = 0x01, 0x02
 # `rsk_usb::ctaphid::KEEPALIVE_MS`: the transport races the handler against this
 # timer, so the FIRST keepalive is this far into the command and there is no
 # earlier device-sourced proof that the reset began.
-KEEPALIVE_MS = 100
+KEEPALIVE_MS = 90
 # The relay's default cut, above the keepalive so a default run can be confirmed
 # at all, and well inside the 487.2 ms the wipe measured on the cited board.
 DEFAULT_DELAY_MS = 2 * KEEPALIVE_MS

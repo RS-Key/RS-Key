@@ -118,6 +118,8 @@ class Peer(TokenPeer):
                 4: {"clientPin": self.pin_value is not None, "rk": True, "credMgmt": True, "pinUvAuthToken": True, "perCredMgmtRO": True,
                     "authnrCfg": True, "setMinPINLength": True, "alwaysUv": self.always, "ep": self.ep},
                 6: [1, 2], 12: self.force, 13: self.floor, 16: 8, 27: self.complexity, 29: 63}
+            if hasattr(self, "config_ids"):
+                value[21] = self.config_ids
             output = b"\x00" + codec.encode(value)
         elif wire[0] == 13:
             output = bytes([self.configuration(codec.decode(wire[1:]))])

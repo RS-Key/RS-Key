@@ -70,9 +70,9 @@ pub const STATUS_PROCESSING: u8 = 0x01;
 // KEEPALIVE status byte: waiting for a user-presence touch (clients show "touch
 // your security key"); selected over PROCESSING via the `up_pending` hook.
 pub const STATUS_UPNEEDED: u8 = 0x02;
-// Stream a KEEPALIVE this often while the worker runs a long synchronous op
-// (slow P-521, flash GC) — well under any host CTAP timeout.
-pub const KEEPALIVE_MS: u64 = 100;
+// Leave 10 ms for scheduling and the USB transfer within the 100 ms
+// interval in CTAP §11.2.9.1.7. Native HID uses the same timer.
+pub const KEEPALIVE_MS: u64 = 90;
 /// CTAP 2.1 §11.2.9.1.5: cancellation answers the original CBOR request.
 pub const CTAP_KEEPALIVE_CANCEL: u8 = 0x2d;
 
@@ -118,14 +118,6 @@ pub const CTAPHID_IF_VERSION: u8 = 2;
 pub const CAPFLAG_WINK: u8 = 0x01;
 pub const CAPFLAG_LOCK: u8 = 0x02; // pre-standard U2FHID; CTAP reserves it, INIT leaves it clear
 pub const CAPFLAG_CBOR: u8 = 0x04;
-
-// Device version reported in CTAPHID_INIT / CTAPHID_VERSION — the shared firmware
-// version (default 5.8.0). ykman/yubikit read these three bytes from the INIT
-// response as the device firmware version and require >= 4.1.0 before they will
-// read the YubiKey Management DeviceInfo over the FIDO interface.
-const VERSION_MAJOR: u8 = rsk_sdk::FIRMWARE_VERSION.0;
-const VERSION_MINOR: u8 = rsk_sdk::FIRMWARE_VERSION.1;
-const VERSION_BUILD: u8 = rsk_sdk::FIRMWARE_VERSION.2;
 
 // The first channel id CTAPHID_INIT hands out; each further allocation takes the
 // next one (§11.2.9.1.3 wants a *unique* CID per requesting application).
@@ -262,6 +254,10 @@ pub const FIDO_REPORT_DESCRIPTOR: &[u8] = &[
 /// task stays responsive and streams keepalives while slow crypto/flash runs.
 #[allow(async_fn_in_trait)] // crate-internal, single-threaded executor — no Send bound needed
 pub trait MsgHandler {
+    /// Native emulation can reboot the worker without recreating the USB class.
+    fn firmware_version(&self) -> [u8; 3] {
+        rsk_sdk::DEFAULT_VERSION
+    }
     /// A new epoch invalidates in-flight replies when the USB session changes.
     fn session_epoch() -> u32 {
         0
@@ -812,9 +808,7 @@ impl<'d, D: Driver<'d>, H: MsgHandler> CtapHid<'d, D, H> {
                 };
                 resp[8..12].copy_from_slice(&assigned.to_le_bytes());
                 resp[12] = CTAPHID_IF_VERSION;
-                resp[13] = VERSION_MAJOR;
-                resp[14] = VERSION_MINOR;
-                resp[15] = VERSION_BUILD;
+                resp[13..16].copy_from_slice(&self.handler.firmware_version());
                 resp[16] = init_capabilities(self.handler.can_wink());
                 Dispatch::Reply(CTAPHID_INIT, &resp)
             }
@@ -832,10 +826,10 @@ impl<'d, D: Driver<'d>, H: MsgHandler> CtapHid<'d, D, H> {
                 [_] => Dispatch::Reply(CTAPHID_ERROR, &[ERR_INVALID_PAR]),
                 _ => Dispatch::Reply(CTAPHID_ERROR, &[ERR_INVALID_LEN]),
             },
-            CTAPHID_VERSION => Dispatch::Reply(
-                CTAPHID_VERSION,
-                &[VERSION_MAJOR, VERSION_MINOR, VERSION_BUILD, 0],
-            ),
+            CTAPHID_VERSION => {
+                resp[..3].copy_from_slice(&self.handler.firmware_version());
+                Dispatch::Reply(CTAPHID_VERSION, &resp[..4])
+            }
             CTAPHID_UUID => Dispatch::Reply(CTAPHID_UUID, &DEVICE_UUID),
             // An idle CANCEL is silent; run_with_keepalive observes an active one.
             CTAPHID_CANCEL => Dispatch::Ignore,

@@ -80,7 +80,7 @@ fn render_public_view<D: DrawTarget<Color = Rgb565>>(
             let rows = [RpRow {
                 id: domain,
                 nick: if flag { name } else { Label::default() },
-                accounts: selector,
+                accounts: u16::from(data.get(3).copied().unwrap_or(selector)) + 1,
             }; PK_ROWS_MAX];
             rsk_ui::render_passkeys_list(sink, &rows[..count], page, total)
         }

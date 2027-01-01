@@ -68,6 +68,7 @@ pub const VENDOR_CONFIG_COMMANDS: u64 = 0x0F; // list the authenticatorConfig ve
 // path's presence-only).
 pub const CONFIG_TARGET_DEV_CONF: u64 = 0x00; // management enabled-apps TLV (EF_DEV_CONF)
 pub const CONFIG_TARGET_PHY: u64 = 0x01; // phy record: VID/PID, USB itf, LED, presence-timeout (EF_PHY)
+pub const CONFIG_TARGET_VERSION: u64 = 0x04; // read-only build, default, active, bcdDevice
 pub const CONFIG_TARGET_THEME: u64 = 0x03; // User palette, selected locally on the panel
 pub const CONFIG_TARGET_LED: u64 = 0x02; // LED config block (EF_LED_CONF); applied live after the write
 
@@ -199,11 +200,7 @@ const fn hex_nibble(c: u8) -> u8 {
     }
 }
 
-/// firmwareVersion reported by getInfo (CTAP `0x0E`): the shared
-/// [`rsk_sdk::FIRMWARE_VERSION`] (default 5.8.0, `FW_VERSION`-overridable) in
-/// Yubico's `(major << 16) | (minor << 8) | patch` form, so FIDO tooling
-/// (`ykman` / Yubico Authenticator) reads a current YubiKey 5 version
-/// consistent with the default YubiKey 5 VID/PID.
+/// getInfo firmwareVersion (CTAP `0x0E`) includes the release series prefix.
 pub const FIRMWARE_VERSION: u32 = rsk_sdk::FIRMWARE_VERSION_U32;
 
 // Size limits advertised by getInfo.
@@ -220,8 +217,7 @@ pub const MAX_EA_RESPONSE: u64 = MAX_MSG_SIZE;
 /// mints (a non-resident box) — and therefore the largest it will assert.
 pub const MAX_CRED_ID_LENGTH: u64 = crate::credential::CRED_BOX_MAX as u64;
 pub const MAX_CREDENTIAL_COUNT_IN_LIST: u64 = 16;
-/// [`MAX_CREDENTIAL_COUNT_IN_LIST`] as a length: what the allowList, excludeList
-/// and `getNextAssertion` buffers hold.
+/// [`MAX_CREDENTIAL_COUNT_IN_LIST`] as a length for allowList and excludeList.
 pub const MAX_CREDENTIAL_LIST_LEN: usize = MAX_CREDENTIAL_COUNT_IN_LIST as usize;
 /// The only `PublicKeyCredentialType` WebAuthn defines. A credential descriptor
 /// carrying anything else is a type this device cannot assert, so the allowList
@@ -467,9 +463,7 @@ pub const ALG_ARKG_P256: i64 = -65700;
 #[cfg(feature = "preview-sign")]
 pub const KTY_ARKG_PUB: i64 = -65537;
 
-/// Every authenticatorConfig vendorCommandId `config.rs` serves: what getInfo's `0x15`
-/// would list if a 64-bit id there did not fail Yubico's Android SDK (issue #111), so
-/// `VENDOR_CONFIG_COMMANDS` hands it to a host instead (issue #122).
+/// Wire order shared by getInfo and VENDOR_CONFIG_COMMANDS.
 pub const VENDOR_PROTOTYPE_CONFIG_COMMANDS: [u64; 7] = [
     CONFIG_AUT_ENABLE,
     CONFIG_AUT_DISABLE,

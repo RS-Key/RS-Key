@@ -33,7 +33,8 @@ def variants(command, fields):
     yield "duplicate-last-key", map_wire([*items, items[-1]]), None if command == VENDOR_COMMAND else 0x12
     yield "reordered-last-keys", map_wire([*items[:-2], *reversed(items[-2:])]), None if command == VENDOR_COMMAND else 0x12
     yield "wide-map-length", map_wire(items, b"\xb8" + bytes([len(items)])), None
-    yield "wide-outer-keys", codec._head(5, len(items)) + b"".join(b"\x1b" + key.to_bytes(8, "big") + value for key, value in items), None
+    wide = codec._head(5, len(items)) + b"".join(b"\x1b" + key.to_bytes(8, "big") + value for key, value in items)
+    yield "wide-outer-keys", wide, 0x11 if command == 6 else None
     yield "unknown-key", map_wire([*items, (100, codec.encode({1: [0, b"x", "valid UTF-8"]}))]), None
     yield "tagged-unknown-value", map_wire([*items, (100, b"\xc0\x00")]), 0x12
     for index, (key, value) in enumerate(items):

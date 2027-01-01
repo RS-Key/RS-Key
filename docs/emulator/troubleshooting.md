@@ -246,7 +246,7 @@ The [FIDO-only profile](reference/profile.md#expose-only-fido) produced `ready=y
 a keyboard driver would leave that configuration unchanged.
 
 <details>
-<summary>FIDO-only and default builds on Linux</summary>
+<summary>FIDO-only and default builds on Linux, captured before RS-Key 0.5.3</summary>
 
 [![Linux ARM64. The FIDO-only build has no OTP handle. On a separate default key the OTP firmware report reads 5.8.0.](../images/emulator/linux-otp-check.png)](../images/emulator/linux-otp-check.png)
 

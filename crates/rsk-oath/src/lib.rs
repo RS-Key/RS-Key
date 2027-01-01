@@ -1320,7 +1320,7 @@ impl<S: Storage> Applet<Fs<S>> for OathApplet<'_> {
     /// SELECT response: version + device id, plus a fresh challenge (and its
     /// algorithm) when an access code is set.
     fn select(&mut self, reselect: bool, fs: &mut Fs<S>, res: &mut ResBuf) -> Sw {
-        let (maj, min, patch) = VERSION;
+        let [maj, min, patch] = fs.reported_version();
         res.push(TAG_T_VERSION);
         res.push(3);
         res.push(maj);

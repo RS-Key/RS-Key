@@ -5,7 +5,11 @@ use super::*;
 
 #[test]
 fn invalid_public_walk_counters_cannot_select_a_credential_or_write_output() {
-    for (counter, total) in [(2, 2), (3, 2), (MAX_ASSERTION_CREDS as u8, 255)] {
+    for (counter, total) in [
+        (2, 2),
+        (3, 2),
+        (MAX_RESIDENT_CREDENTIALS, MAX_RESIDENT_CREDENTIALS + 1),
+    ] {
         let (mut fs, mut rng, mut state) = open_walk();
         state.gna.counter = counter;
         state.gna.total = total;

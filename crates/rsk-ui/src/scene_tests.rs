@@ -309,7 +309,7 @@ fn tab_switches_match_complete_frames_and_keep_unchanged_chrome() {
     let rows = [RpRow {
         id: max_entropy_label(),
         nick: alternate_max_entropy_label(),
-        accounts: u8::MAX,
+        accounts: 256,
     }; crate::PK_ROWS_MAX];
     let tabs = [
         TabView::Home(&HomeView {
@@ -968,7 +968,7 @@ fn every_semantic_renderer_fits_the_damage_rectangle_capacity() {
     let next_rps = [RpRow {
         id: next_label,
         nick: next_label,
-        accounts: u8::MAX,
+        accounts: 256,
     }; crate::PK_ROWS_MAX];
     retained_damage_fits("render_passkeys_page", |frame| {
         crate::render_passkeys_page(
@@ -1154,7 +1154,7 @@ fn census_full_frames(label: crate::Label) {
     let rp_rows = [RpRow {
         id: label,
         nick: label,
-        accounts: u8::MAX,
+        accounts: 256,
     }; crate::PK_ROWS_MAX];
     let account_rows = [AccountRow {
         name: label,

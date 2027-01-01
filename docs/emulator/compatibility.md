@@ -13,6 +13,9 @@ Record the OS, USB client and backend with the result.
 
 ## Local USB on three systems
 
+The table preserves the firmware version observed during the test.
+Default builds since RS-Key 0.5.3 report the RS-Key release number.
+
 On 23 December 2026 we ran the same disconnect and recovery test on
 **Native and Picoem** with a button board. Each row covers a separate
 temporary key launched with `--wait-pcsc`. The probes opened the FIDO HID

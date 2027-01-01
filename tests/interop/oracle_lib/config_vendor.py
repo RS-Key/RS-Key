@@ -24,7 +24,7 @@ def catalog(session):
         session.require(session.profile == "rsk", "vendor CONFIG IDs require RS-Key", "excluded_by_profile")
         advertised = session.ctap_value(vendor(session, 15))[1]
         session.check("vendor catalog lists every defined ID exactly once", isinstance(advertised, list) and len(advertised) == len(DEFINED_IDS) and set(advertised) == DEFINED_IDS)
-        session.check("standard getInfo does not invent a second vendor catalog", info(session).get(21, []), [])
+        session.check("getInfo lists the same vendor IDs in wire order", info(session).get(21), advertised)
 
 
 def integers(session):

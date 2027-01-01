@@ -13,6 +13,7 @@ use minicbor::Decoder;
 fn advertised_algs() -> std::vec::Vec<i64> {
     let mut out = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         false,
         6,
         false,
@@ -92,6 +93,7 @@ fn algorithms_advertisement_policy() {
 fn get_info_fields() {
     let mut buf = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         true,
         4,
         false,
@@ -234,7 +236,7 @@ fn get_info_fields() {
 
     // 0x0E firmwareVersion
     assert_eq!(d.u8().unwrap(), 0x0E);
-    assert_eq!(d.u32().unwrap(), FIRMWARE_VERSION);
+    assert_eq!(d.u32().unwrap(), crate::consts::FIRMWARE_VERSION);
 
     // 0x0F maxCredBlobLength
     assert_eq!(d.u8().unwrap(), 0x0F);
@@ -248,10 +250,12 @@ fn get_info_fields() {
     assert_eq!(d.u8().unwrap(), 0x14);
     assert_eq!(d.u16().unwrap(), 200);
 
-    // 0x15 vendorPrototypeConfigCommands — present and empty. §6.11.3 ties this
-    // member to the 0xFF entry in 0x1F below: neither may appear alone.
     assert_eq!(d.u8().unwrap(), 0x15);
-    assert_eq!(d.array().unwrap().unwrap(), 0);
+    let ids = crate::consts::VENDOR_PROTOTYPE_CONFIG_COMMANDS;
+    assert_eq!(d.array().unwrap(), Some(ids.len() as u64));
+    for id in ids {
+        assert_eq!(d.u64().unwrap(), id);
+    }
 
     // Self and certificate-based statements share the "packed" format.
     assert_eq!(d.u8().unwrap(), 0x16);
@@ -303,6 +307,7 @@ fn get_info_fields() {
 fn str_member(key: u32) -> std::vec::Vec<std::string::String> {
     let mut out = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         false,
         4,
         false,
@@ -381,6 +386,7 @@ fn transports_for_reset_matches_transports() {
 fn option_pairs(builtin_uv: bool, pin_set: bool) -> std::vec::Vec<(std::string::String, bool)> {
     let mut buf = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         pin_set,
         4,
         false,
@@ -435,6 +441,7 @@ fn client_pin_reflects_pin_state() {
     let mut buf = [0u8; 1024];
     for pin_set in [false, true] {
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             pin_set,
             4,
             false,
@@ -481,6 +488,7 @@ fn min_pin_policy_reflected() {
     // 0x0D mirrors minPINLength, 0x0C the forceChangePin flag.
     let mut buf = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         true,
         8,
         true,
@@ -515,6 +523,7 @@ fn ep_reflects_ea_enabled() {
     for ea in [false, true] {
         let mut buf = [0u8; 1024];
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             true,
             4,
             false,
@@ -549,6 +558,7 @@ fn always_uv_reflects_state() {
     for always_uv in [false, true] {
         let mut buf = [0u8; 1024];
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             true,
             4,
             false,
@@ -592,6 +602,7 @@ fn u2f_v2_dropped_when_always_uv() {
     for (always_uv, want) in cases {
         let mut buf = [0u8; 1024];
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             true,
             4,
             false,
@@ -632,6 +643,7 @@ fn u2f_v2_survives_always_uv_behind_a_configured_pad() {
     for (builtin_uv, pin_set, want_u2f) in cases {
         let mut buf = [0u8; 1024];
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             pin_set,
             4,
             false,
@@ -662,6 +674,7 @@ fn get_info_buffer_too_small() {
     let mut tiny = [0u8; 8];
     assert_eq!(
         get_info(
+            rsk_sdk::DEFAULT_VERSION,
             false,
             4,
             false,
@@ -688,6 +701,7 @@ fn make_cred_uv_not_rqd_is_cleared_by_always_uv() {
     for always_uv in [false, true] {
         let mut buf = [0u8; 1024];
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             true,
             4,
             false,
@@ -730,6 +744,7 @@ fn enc_identifier_is_conditional_and_sorts_between_its_neighbours() {
     let blob = [0x5Au8; ENC_GETINFO_MEMBER_LEN];
     let mut with = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         true,
         4,
         false,
@@ -745,6 +760,7 @@ fn enc_identifier_is_conditional_and_sorts_between_its_neighbours() {
     .unwrap();
     let mut without = [0u8; 1024];
     let m = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         true,
         4,
         false,
@@ -792,6 +808,7 @@ fn enc_cred_store_state_is_conditional_and_sorts_between_its_neighbours() {
     let blob = [0xC3u8; ENC_GETINFO_MEMBER_LEN];
     let mut with = [0u8; 1024];
     let n = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         true,
         4,
         false,
@@ -807,6 +824,7 @@ fn enc_cred_store_state_is_conditional_and_sorts_between_its_neighbours() {
     .unwrap();
     let mut without = [0u8; 1024];
     let m = get_info(
+        rsk_sdk::DEFAULT_VERSION,
         true,
         4,
         false,
@@ -853,12 +871,12 @@ fn enc_cred_store_state_is_conditional_and_sorts_between_its_neighbours() {
     );
 }
 
-/// Issue #111: Yubico's Android SDK decodes getInfo with a CBOR subset — heads up to
-/// four bytes and below 2³¹, no tags, simple values 20..=23 — and one member outside
-/// it fails the whole response. Walked structurally, with every optional member on.
+/// Older YubiKit Android decoders reject 64-bit heads (#111). Only the seven
+/// Config IDs may exceed their integer range, even with every optional field.
 #[test]
-fn getinfo_stays_inside_the_cbor_subset_yubikit_decodes() {
+fn getinfo_uses_wide_integers_only_for_the_config_catalog() {
     fn walk(b: &[u8], at: &mut usize, path: &str) {
+        let root = *at == 0;
         let (major, info) = (b[*at] >> 5, b[*at] & 0x1F);
         *at += 1;
         assert_ne!(major, 6, "{path}: a tag");
@@ -885,13 +903,25 @@ fn getinfo_stays_inside_the_cbor_subset_yubikit_decodes() {
             4 => (0..arg).for_each(|i| walk(b, at, &std::format!("{path}[{i}]"))),
             5 => {
                 for i in 0..arg {
+                    let catalog = root && b[*at] == 0x15;
                     let key = match b[*at] {
                         k @ 0..=0x17 => std::format!("{path}.{k:#04x}"),
                         0x18 => std::format!("{path}.{:#04x}", b[*at + 1]),
                         _ => std::format!("{path}.{{{i}}}"),
                     };
                     walk(b, at, &std::format!("{key} key"));
-                    walk(b, at, &key);
+                    if catalog {
+                        let ids = crate::consts::VENDOR_PROTOTYPE_CONFIG_COMMANDS;
+                        assert_eq!(b[*at], 0x80 + ids.len() as u8);
+                        *at += 1;
+                        for id in ids {
+                            assert_eq!(b[*at], 0x1b);
+                            assert_eq!(b[*at + 1..*at + 9], id.to_be_bytes());
+                            *at += 9;
+                        }
+                    } else {
+                        walk(b, at, &key);
+                    }
                 }
             }
             _ => {}
@@ -902,6 +932,7 @@ fn getinfo_stays_inside_the_cbor_subset_yubikit_decodes() {
     for (pin_set, always_uv, builtin_uv) in [(false, false, false), (true, true, true)] {
         let mut buf = [0u8; 1024];
         let n = get_info(
+            rsk_sdk::DEFAULT_VERSION,
             pin_set,
             63,
             true,

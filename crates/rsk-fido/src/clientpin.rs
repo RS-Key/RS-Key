@@ -63,13 +63,37 @@ struct Req<'a> {
     rp_id: Option<&'a str>,
 }
 
+fn field(d: &mut Decoder<'_>) -> Result<u64, CtapError> {
+    if matches!(cbor(d.datatype())?, minicbor::data::Type::U64) {
+        return Err(CtapError::CborUnexpectedType);
+    }
+    Ok(u64::from(cbor(d.u32())?))
+}
+
+// YubiKey 5.8.0 accepts reordered or repeated fields and an omitted protocol
+// for getPINRetries. Only a read with unambiguous fields can take this path.
+fn retry_query(data: &[u8]) -> bool {
+    let mut d = Decoder::new(data);
+    let Ok(n) = def_map(&mut d) else { return false };
+    let mut proto = None;
+    let mut retries = false;
+    for _ in 0..n {
+        match (field(&mut d), d.u32()) {
+            (Ok(1), Ok(p @ (1 | 2))) if proto.is_none_or(|v| v == p) => proto = Some(p),
+            (Ok(2), Ok(1)) => retries = true,
+            _ => return false,
+        }
+    }
+    retries && d.position() == data.len()
+}
+
 fn parse(data: &[u8]) -> Result<Req<'_>, CtapError> {
     let mut d = Decoder::new(data);
     let mut req = Req::default();
     let n = def_map(&mut d)?;
     let mut expected = 1u64;
     for _ in 0..n {
-        let key = cbor(d.u32())? as u64;
+        let key = field(&mut d)?;
         // Keys 1 (pinUvAuthProtocol) and 2 (subCommand) are mandatory and first.
         if expected <= 2 && key != expected {
             return Err(CtapError::MissingParameter);
@@ -132,7 +156,11 @@ pub fn client_pin<S: Storage, R: Rng>(
     data: &[u8],
     out: &mut [u8],
 ) -> CtapResult {
-    let req = parse(data)?;
+    let req = match parse(data) {
+        Ok(req) => req,
+        Err(_) if retry_query(data) => return get_pin_retries(ctx, out),
+        Err(err) => return Err(err),
+    };
     ctx.state.ensure_initialized(ctx.rng);
 
     // One owner, ahead of the subcommand: a YubiKey 5.7.4 answers INVALID_PARAMETER
@@ -143,17 +171,25 @@ pub fn client_pin<S: Storage, R: Rng>(
     let proto = PinProto::from_u64(req.proto).ok_or(CtapError::InvalidParameter)?;
 
     match req.subcommand {
-        0x0 => Err(CtapError::MissingParameter),
         0x1 => get_pin_retries(ctx, out),
         0x2 => get_key_agreement(ctx, out),
         0x3 => set_pin(ctx, &req, proto, out),
         0x4 => change_pin(ctx, &req, proto, out),
         CP_GET_PIN_TOKEN | CP_GET_PIN_UV_TOKEN_USING_PIN => get_pin_token(ctx, &req, proto, out),
-        // Built-in UV (0x06 token / 0x07 retries) exists only where the firmware can
-        // collect a PIN on its own UI; elsewhere it is a subcommand this build does
-        // not implement, which §8.1 covers along with every undefined value.
         0x6 if ctx.presence.uv_available() => get_uv_token(ctx, &req, proto, out),
         0x7 if ctx.presence.uv_available() => get_uv_retries(ctx, out),
+        0x6 | 0x7 => Err(CtapError::InvalidSubcommand),
+        // YubiKey 5.8.0 uses the request protocol for unsupported commands.
+        // These are dispatch errors only. No PIN verification or retry is spent.
+        0 => Err(if matches!(proto, PinProto::Two) && pin_is_set(ctx.fs) {
+            CtapError::InvalidCommand
+        } else {
+            CtapError::PinAuthInvalid
+        }),
+        _ if pin_is_set(ctx.fs) => Err(match proto {
+            PinProto::One => CtapError::PinAuthInvalid,
+            PinProto::Two => CtapError::InvalidCommand,
+        }),
         _ => Err(CtapError::InvalidSubcommand),
     }
 }

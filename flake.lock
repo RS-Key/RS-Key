@@ -117,11 +117,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798735662,
-        "narHash": "sha256-wr5jT9mFB2/UM1wVzyy5SkWz0AvjN8po9NWsDL88ilM=",
+        "lastModified": 1798770548,
+        "narHash": "sha256-6FofrkMdVNeY03qBPdnU+6FkpFW87OYa5GCI+frdSNg=",
         "owner": "RS-Key",
         "repo": "rsk-cli",
-        "rev": "13b788cd1d0489423f6bc9ddda2199645a35e95e",
+        "rev": "f95744df41b8fefcca359631856d48f4cad17b28",
         "type": "github"
       },
       "original": {

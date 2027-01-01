@@ -737,7 +737,7 @@ def _(r):
 @check("S15: the remedy names the refusal instead of a later cut", "S15-refused")
 def _(r):
     """A RESET refused past CTAP 2.1 §6.6 comes back 0x30 well under the
-    keepalive floor. `cut later than 100 ms` is the wrong remedy for it, and
+    keepalive floor. A later cut cannot help with that refusal, and
     `sender` was the clue the record held and the console never printed."""
     said, console = str(r.exit_code), r.said("what the RESET sender came back with")
     return ("0x30" in said and "no cut delay changes that" in said

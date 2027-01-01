@@ -117,12 +117,12 @@ fn getassertion_empty_params_is_invalid_cbor() {
 
 #[test]
 fn clientpin_missing_subcommand() {
-    // {1: proto} with no subCommand → MISSING_PARAMETER.
+    // A fresh YubiKey 5.8.0 answers PIN_AUTH_INVALID with no PIN set.
     let req = enc(|e| {
         e.map(1).unwrap();
         e.u8(1).unwrap().u64(2).unwrap();
     });
-    expect(CTAP_CLIENT_PIN, &req, CtapError::MissingParameter);
+    expect(CTAP_CLIENT_PIN, &req, CtapError::PinAuthInvalid);
 }
 
 #[test]

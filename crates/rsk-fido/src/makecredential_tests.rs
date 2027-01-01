@@ -181,7 +181,7 @@ fn all_extension_outputs_fit_the_makecredential_buffer() {
     let bytes = build_request(false);
     let mut req = parse(&bytes).unwrap();
     req.ext_uvm = true;
-    req.ext_cred_blob = &[0xaa];
+    req.ext_cred_blob = Some(&[0xaa]);
     req.ext_cred_protect = Some(3);
     req.ext_hmac_secret = true;
     req.ext_min_pin_length = true;
@@ -1026,7 +1026,7 @@ fn build_request_pin(param: &[u8], proto: u64) -> std::vec::Vec<u8> {
 }
 
 // A resident makeCredential request carrying credBlob + credProtect.
-fn mc_request_ext() -> std::vec::Vec<u8> {
+fn mc_request_ext(blob: &[u8], rk: bool) -> std::vec::Vec<u8> {
     let mut buf = [0u8; 512];
     let n = {
         let mut e = Encoder::new(Cursor::new(&mut buf[..]));
@@ -1047,10 +1047,7 @@ fn mc_request_ext() -> std::vec::Vec<u8> {
         e.str("alg").unwrap().i64(ALG_ES256).unwrap();
         e.str("type").unwrap().str("public-key").unwrap();
         e.u8(6).unwrap().map(2).unwrap();
-        e.str("credBlob")
-            .unwrap()
-            .bytes(&[0xAA, 0xBB, 0xCC])
-            .unwrap();
+        e.str("credBlob").unwrap().bytes(blob).unwrap();
         e.str("credProtect").unwrap().u64(2).unwrap();
         e.u8(7)
             .unwrap()
@@ -1058,7 +1055,7 @@ fn mc_request_ext() -> std::vec::Vec<u8> {
             .unwrap()
             .str("rk")
             .unwrap()
-            .bool(true)
+            .bool(rk)
             .unwrap();
         e.writer().position()
     };
@@ -1079,8 +1076,26 @@ fn auth_data_ext(ad: &[u8]) -> std::vec::Vec<u8> {
 }
 
 #[test]
+fn requested_cred_blob_reports_empty_and_boundary_lengths() {
+    for rk in [false, true] {
+        for len in [0, 1, MAX_CREDBLOB_LENGTH, MAX_CREDBLOB_LENGTH + 1] {
+            let (resp, _) = run(&mc_request_ext(&std::vec![0xab; len], rk));
+            let ad = verify_response(&resp, &[0xCD; 32]);
+            let ext = auth_data_ext(&ad);
+            let mut d = Decoder::new(&ext);
+            assert_eq!(d.map().unwrap(), Some(2), "rk={rk} len={len}");
+            assert_eq!(d.str().unwrap(), "credBlob");
+            assert_eq!(d.bool().unwrap(), len <= MAX_CREDBLOB_LENGTH);
+            assert_eq!(d.str().unwrap(), "credProtect");
+            assert_eq!(d.u64().unwrap(), 2);
+            assert_eq!(d.position(), ext.len());
+        }
+    }
+}
+
+#[test]
 fn make_credential_extensions_stored_and_emitted() {
-    let req = mc_request_ext();
+    let req = mc_request_ext(&[0xAA, 0xBB, 0xCC], true);
     let (resp, mut fs) = run(&req);
     let ad = verify_response(&resp, &[0xCD; 32]);
     assert_eq!(ad[32] & FLAG_ED, FLAG_ED, "ED flag set");
@@ -3796,7 +3811,7 @@ fn direct_response_encoding_handles_large_blob_output_in_every_profile() {
                         ea_performed: false,
                         statement: Statement::None,
                     },
-                    large_blob_key,
+                    large_blob_key.as_ref(),
                     supported,
                     #[cfg(feature = "preview-sign")]
                     None,
@@ -3888,7 +3903,7 @@ fn packed_response_budget_matches_the_encoder_for_the_largest_akp() {
         &ad,
         &att,
         with_optional,
-        Some([0; 32]),
+        Some(&[0; 32]),
         true,
         #[cfg(feature = "preview-sign")]
         None,

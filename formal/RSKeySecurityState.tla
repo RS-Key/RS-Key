@@ -58,7 +58,7 @@ CONSTANTS
 (* defect; `formal/README.md` maps every switch to its commit or audit id.   *)
 CONSTANTS
     BugResetGatesFirst,           \* reset.rs::wipe[is_fido_fid…sweep]   two-phase wipe order
-    BugCredBeforeRp,              \* credential.rs::credential_store[// leaves an RP…Ok(()) }] registration order
+    BugCredBeforeRp,              \* credential.rs::store_registration[// leaves an RP…Ok(()) }] registration order
     BugTokenSurvivesPinChange,    \* clientpin.rs::change_pin[ctx.state.reset_pin_uv_auth_token]  resetPinUvAuthToken
     BugSetPinKeepsPpuat,          \* clientpin.rs::set_pin[// No PIN…let res]
     BugChangePinKeepsPpuat,       \* clientpin.rs::change_pin[// power cut…let res]
@@ -992,7 +992,7 @@ RegisterRefused ==
     /\ UNCHANGED << pin, gate, store, lock, tok, plat, walk, sys, snap,
                     upSpent, viol, ram >>
 
-\* credential.rs::credential_store[let total…Ok(()) }]. Order so that any truncation leaves an RP entry
+\* credential.rs::store_registration[let total…Ok(()) }]. Order so that any truncation leaves an RP entry
 \* without a credential -- rolled back best-effort, never reclaimed -- never a
 \* without an RP entry, which enumerateRPs and the display can neither list
 \* nor delete while getAssertion authenticates with it happily (audit run-35).
@@ -1016,7 +1016,7 @@ RegisterWriteB ==
                     viol, ram >>
 
 \* THE NON-DISCOVERABLE REGISTRATION, and the reason it is not `RegisterStart`
-\* with a flag: it writes NOTHING. makecredential.rs::make_credential_inner[if req.rk && let Err(err) = credential_store] stores only under
+\* with a flag: it writes NOTHING. makecredential.rs::make_credential_inner[let registration = req .rk .then(|| plan_registration] stores only under
 \* `req.rk`, and makecredential.rs::make_credential_inner[// resident record. A non-discoverable…// an absent input] says why -- "a non-discoverable
 \* credential keeps no on-device state at all". So there is no `rp` to carry
 \* either: `store` is exactly what it observes per relying party, and a
@@ -1849,7 +1849,7 @@ NoLiveTokenWithoutPinRecord == tok.live => pin.set
 \* Every live credential is reachable by the management surface: enumerateRPs
 \* and the trusted-display Passkeys view both walk EF_RP, so a credential
 \* without its RP entry can be authenticated with but neither listed nor
-\* deleted (credential.rs::credential_store[let total…// scans EF_CRED], audit run-35).
+\* deleted (credential.rs::store_registration[let total…// scans EF_CRED], audit run-35).
 NoUnmanageableCredential == Idle => store.cred \subseteq store.rpent
 
 \* No prefix of an authenticatorReset -- torn or complete -- leaves a

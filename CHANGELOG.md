@@ -7,9 +7,8 @@ All notable changes to RS-Key are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and **releases** are
 versioned with [SemVer](https://semver.org/).
 
-Two other version numbers live in the firmware and are deliberately **not** this
-tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
-`FW_VERSION` — the YubiKey-compatibility version reported to host tools (5.8.0).
+Starting with 0.5.3, `FW_VERSION` defaults to the release version.
+The USB `bcdDevice` build counter advances on every firmware behavior change.
 
 > ## ⚠️ Upgrading a 16 MB key provisioned before 0.4.8 wipes it
 >
@@ -40,7 +39,7 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 <!-- Add changes for the next release here. -->
 
-## [0.5.3] - 2026-12-31
+## [0.5.3] - 2027-01-01
 
 > **Upgrading a 16 MB key provisioned before 0.4.8 wipes its credentials.**
 > The storage location changed in 0.4.8. Before upgrading, register a
@@ -51,6 +50,28 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ### Firmware
 
+- CTAPHID and the applets report RS-Key 0.5.3. CTAP getInfo encodes it
+  as `0x01000503`, above previous versions for the same AAGUID.
+  Some Yubico clients may hide features based on the version.
+  Custom builds can set `FW_VERSION=X.Y.Z`. **bcdDevice → 0x0C1E**.
+- Save or clear a reported version without reflashing via `rsk hw
+  --firmware-version` in rsk 0.5.1. It applies after a restart, including
+  to getInfo, which can then differ from the published metadata. Diagnostics
+  and attestations retain the compiled release. The AAGUID and USB revision
+  are independent of this setting. **bcdDevice → 0x0C1F**.
+- Discoverable passkeys now keep their registration order across restarts
+  and account renames. Button keys and silent requests return all matches
+  beyond the old 16-entry limit. All 256 resident slots can belong to
+  one site. Keep firmware 0.5.3 or later on a key with 256 passkeys
+  for one site to avoid losing the last account from the index on deletion.
+  Each assertion can return its own requested
+  `largeBlobKey`. Registration acknowledges an empty `credBlob`.
+- Both getInfo (`0x15`) and CONFIG_COMMANDS (`52 / 0F`) list all seven
+  64-bit Config IDs. Older Android clients may reject the entire
+  getInfo response. Update the client before upgrading the key.
+- Client PIN accepts the read-only retry queries used by YubiKey 5.8.0
+  clients. Unsupported subcommands can return different status bytes by
+  protocol. The key schedules USB keepalives every 90 ms.
 - OpenPGP keys can sign and authenticate with Ed448 and decrypt with
   X448. Choose **Ed448 + X448** on the display or configure individual
   slots with GnuPG. You can generate keys on the device or import them.
@@ -78,7 +99,7 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 
 ### Compatibility
 
-- **Breaking change for older clients.** Install rsk 0.5.0 and rsk-tui 0.4.0
+- **Breaking change for older clients.** Install rsk 0.5.1 and rsk-tui 0.4.0
   before updating the firmware. Both clients work with RS-Key 0.5.2 and
   0.5.3. Run `rsk status` to check the backup state after the upgrade.
   The clients use each key's USB release number to select `0x41` below

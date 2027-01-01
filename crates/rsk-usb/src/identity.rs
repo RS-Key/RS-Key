@@ -14,7 +14,7 @@
     )
 )]
 
-const HEADER: usize = 11;
+const HEADER: usize = 14;
 const YUBICO_ATR: u8 = 1;
 const PINPAD_VERIFY: u8 = 2;
 pub const STRING_BYTES: usize = 64;
@@ -27,12 +27,13 @@ pub struct Identity {
 impl Identity {
     #[expect(
         clippy::too_many_arguments,
-        reason = "the boot record carries five scalar fields and three descriptor strings"
+        reason = "the boot record carries six scalar fields and three descriptor strings"
     )]
     pub fn new(
         vid: u16,
         pid: u16,
         release: u16,
+        version: [u8; 3],
         interfaces: u8,
         yubico_atr: bool,
         manufacturer: &str,
@@ -40,6 +41,7 @@ impl Identity {
         serial: &str,
     ) -> Option<Self> {
         let mut bytes = [0; SIZE];
+        bytes.get_mut(11..HEADER)?.copy_from_slice(&version);
         bytes.get_mut(0..2)?.copy_from_slice(&vid.to_le_bytes());
         bytes.get_mut(2..4)?.copy_from_slice(&pid.to_le_bytes());
         bytes.get_mut(4..6)?.copy_from_slice(&release.to_le_bytes());
@@ -82,6 +84,9 @@ impl Identity {
     }
     pub fn release(&self) -> Option<u16> {
         self.word(4)
+    }
+    pub fn firmware_version(&self) -> Option<[u8; 3]> {
+        self.bytes.get(11..HEADER)?.try_into().ok()
     }
     pub fn interfaces(&self) -> u8 {
         self.bytes.get(6).copied().unwrap_or(0)

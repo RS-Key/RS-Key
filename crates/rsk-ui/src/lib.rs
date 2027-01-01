@@ -1158,7 +1158,7 @@ pub struct RpRow {
     pub id: Label,
     /// The device-local nickname, or empty for none (then the rpId `id` shows).
     pub nick: Label,
-    pub accounts: u8,
+    pub accounts: u16,
 }
 
 impl RpRow {

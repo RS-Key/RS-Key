@@ -64,7 +64,7 @@ FIDO_USAGE_PAGE_ITEM = b"\x06\xd0\xf1"
 RSK_MARKERS = ("RSK", "RS-Key")
 # The firmware version every applet reports, and the build var that changes it
 # (crates/rsk-sdk/build.rs, docs/build.md).
-FW_VERSION_DEFAULT = "5.8.0"
+FW_VERSION_DEFAULT = "0.5.3"
 ENV_FW_VERSION = "FW_VERSION"
 FW_VERSION_HINT = "(an image built FW_VERSION=X.Y.Z needs the same value in the environment)"
 ENV_GLOBAL_COUNTER = "RSK_TEST_GLOBAL_COUNTER"

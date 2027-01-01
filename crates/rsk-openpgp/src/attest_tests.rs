@@ -325,6 +325,7 @@ fn attest_refuses_in_a_yubikeys_order() {
 #[test]
 fn a_generated_key_is_attested_as_a_yubikey_attests_it() {
     with_card(|app, fs| {
+        fs.set_boot_version([255, 0, 254], 0x0c1f);
         verify(app, fs, PW3_MODE83);
         let sig = generate(app, fs, CRT_SIG, P256);
         assert_eq!(put(app, fs, EF_CH_NAME, b"Doe<<John"), Sw::OK);
@@ -354,7 +355,7 @@ fn a_generated_key_is_attested_as_a_yubikey_attests_it() {
         let bc = cert.basic_constraints().unwrap().unwrap();
         assert!(!bc.value.ca, "a statement is no CA");
 
-        let (major, minor, patch) = rsk_sdk::FIRMWARE_VERSION;
+        let [major, minor, patch] = rsk_sdk::BUILD_VERSION;
         let serial = rsk_sdk::serial4(SERIAL_ID);
         assert_eq!(
             serial[0] & 0x80,

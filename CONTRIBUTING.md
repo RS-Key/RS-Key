@@ -192,6 +192,17 @@ Review the lock diff and run
 
 ## Firmware changes bump bcdDevice
 
+When preparing a release, match `const RELEASE` in `crates/rsk-sdk/build.rs`
+to the new X.Y.Z changelog entry and tag. Update the SDK test,
+`tests/_device.py`, the build tests and both metadata statements.
+Check the three version bytes in CTAPHID INIT and each applet, and check
+the four-byte [getInfo version](docs/versioning.md#firmware-version).
+Keep the AAGUID of each model unchanged. Test a custom `FW_VERSION`, then
+set and clear the reported version on an isolated key. The diagnostic
+build bytes and the version in PIV and OpenPGP attestations must match
+the release across reboots. Check that the stored override takes priority
+over the build default and that clearing it restores the default.
+
 Any change to device behavior bumps `config.device_release` in
 `firmware/src/main.rs` by one (hex). It's the build counter: `rsk inventory
 list` reports it, fleet records key on it, and "which build is this key

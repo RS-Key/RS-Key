@@ -37,6 +37,13 @@ project — see [README.md](README.md) and
   (CLI, docs, CI) do **not** bump it. (Background, plus the separate
   anti-rollback epoch it must not be confused with: CONTRIBUTING.md →
   "Firmware changes bump bcdDevice".)
+- **For each firmware release**, set `const RELEASE` in
+  [crates/rsk-sdk/build.rs](crates/rsk-sdk/build.rs) to the release X.Y.Z.
+  Update the version tests, device fixtures, both metadata statements and
+  [Versions](docs/versioning.md). Check the tag against the changelog and
+  the version diagnostic. Test CTAPHID INIT and getInfo with the default and
+  a saved override. Attestation always uses `BUILD_VERSION`. Keep each
+  model's AAGUID stable and choose vendor commands by USB `bcdDevice`.
 - **`no_std`, no alloc.** If a firmware change needs a heap, it's the wrong
   change. Clippy runs `-D warnings`; justify any `#[allow]` inline at the
   smallest scope. The lint policy is `[workspace.lints]` in the root

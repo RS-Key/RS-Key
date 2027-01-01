@@ -44,21 +44,33 @@ const fn env_u8(s: &str) -> u8 {
     acc
 }
 
-/// Reported device firmware version `(major, minor, patch)` — the single source
+/// Build default for the reported device firmware version `(major, minor, patch)`
 /// for CTAPHID INIT/VERSION, FIDO getInfo (0x0E), the management DeviceInfo,
 /// the OATH/OTP/PIV version fields and OpenPGP's vendor VERSION (INS 0xF1).
-/// Defaults to 5.8.0 (a current YubiKey 5), overridden at build time by
-/// `FW_VERSION=X.Y.Z`; the OpenPGP card version (3.4) is a separate number.
+/// Defaults to the RS-Key release. Override with `FW_VERSION=X.Y.Z`.
+/// The OpenPGP card version (3.4) is a separate number.
 pub const FIRMWARE_VERSION: (u8, u8, u8) = (
     env_u8(env!("PK_FW_VERSION_MAJOR")),
     env_u8(env!("PK_FW_VERSION_MINOR")),
     env_u8(env!("PK_FW_VERSION_PATCH")),
 );
 
-/// [`FIRMWARE_VERSION`] packed as the FIDO getInfo 0x0E `u32` (`0xMM_mm_pp`).
-pub const FIRMWARE_VERSION_U32: u32 = ((FIRMWARE_VERSION.0 as u32) << 16)
-    | ((FIRMWARE_VERSION.1 as u32) << 8)
-    | (FIRMWARE_VERSION.2 as u32);
+/// Signed statements and diagnostics identify the compiled release even on
+/// images with a different default for host compatibility.
+pub const BUILD_VERSION: [u8; 3] = [
+    env_u8(env!("PK_BUILD_VERSION_MAJOR")),
+    env_u8(env!("PK_BUILD_VERSION_MINOR")),
+    env_u8(env!("PK_BUILD_VERSION_PATCH")),
+];
+
+pub const DEFAULT_VERSION: [u8; 3] = [FIRMWARE_VERSION.0, FIRMWARE_VERSION.1, FIRMWARE_VERSION.2];
+
+/// The series byte keeps getInfo 0x0E above the legacy three-byte values.
+pub const fn ctap_version([major, minor, patch]: [u8; 3]) -> u32 {
+    u32::from_be_bytes([1, major, minor, patch])
+}
+
+pub const FIRMWARE_VERSION_U32: u32 = ctap_version(DEFAULT_VERSION);
 
 /// The form factor the device reports: a USB-A keychain. The management DeviceInfo
 /// `FORM_FACTOR` byte and the PIV and OpenPGP attestation statements all carry it.

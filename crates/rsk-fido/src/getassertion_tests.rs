@@ -547,14 +547,11 @@ fn unscoped_pin_token_binds_rpid_on_first_getassertion() {
 }
 
 #[test]
-fn numberofcredentials_clamped_to_queue_capacity() {
-    // With more resident creds for one rp than the getNextAssertion queue holds
-    // (MAX_ASSERTION_CREDS), numberOfCredentials must be clamped to what is
-    // servable, not over-report and strand the excess behind a NOT_ALLOWED.
+fn numberofcredentials_exceeds_the_client_list_limit() {
     let (mut fs, mut rng) = setup();
     let mut state = crate::FidoState::new();
     let mut out = [0u8; 1024];
-    for i in 0..(crate::state::MAX_ASSERTION_CREDS + 1) {
+    for i in 0..=MAX_CREDENTIAL_LIST_LEN {
         let mut presence = crate::AlwaysConfirm;
         let mut ctx = Ctx {
             presence: &mut presence,
@@ -581,11 +578,7 @@ fn numberofcredentials_clamped_to_queue_capacity() {
         get_assertion(&mut ctx, &req, &mut o).unwrap()
     };
     let (_user, count) = user_and_count(&o[..n]);
-    assert_eq!(
-        count,
-        Some(crate::state::MAX_ASSERTION_CREDS as u32),
-        "count clamped to what the queue can serve"
-    );
+    assert_eq!(count, Some(MAX_CREDENTIAL_LIST_LEN as u32 + 1));
 }
 
 fn ga_request(allow: Option<&[u8]>) -> std::vec::Vec<u8> {
@@ -3107,6 +3100,10 @@ fn credblob_at_the_advertised_maximum_round_trips() {
 
 // A resident makeCredential request that opts into largeBlobKey (+ hmac-secret).
 fn mc_request_lbk_hmac() -> std::vec::Vec<u8> {
+    mc_request_lbk_user(&[9, 8, 7, 6])
+}
+
+fn mc_request_lbk_user(uid: &[u8]) -> std::vec::Vec<u8> {
     let mut buf = [0u8; 512];
     let n = {
         let mut e = Encoder::new(Cursor::new(&mut buf[..]));
@@ -3121,7 +3118,7 @@ fn mc_request_lbk_hmac() -> std::vec::Vec<u8> {
             .str("example.com")
             .unwrap();
         e.u8(3).unwrap().map(2).unwrap();
-        e.str("id").unwrap().bytes(&[9, 8, 7, 6]).unwrap();
+        e.str("id").unwrap().bytes(uid).unwrap();
         e.str("name").unwrap().str("bob").unwrap();
         e.u8(4).unwrap().array(1).unwrap().map(2).unwrap();
         e.str("alg").unwrap().i64(ALG_ES256).unwrap();

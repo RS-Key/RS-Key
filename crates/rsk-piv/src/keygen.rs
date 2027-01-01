@@ -769,7 +769,7 @@ pub(crate) fn attest<S: Storage>(
         Err(sw) => return sw,
     };
     let att = x509::AttestExt {
-        firmware: [crate::VERSION.0, crate::VERSION.1, crate::VERSION.2],
+        firmware: rsk_sdk::BUILD_VERSION,
         serial: serial4,
         policy: [meta[1], meta[2]],
     };

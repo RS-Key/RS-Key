@@ -44,7 +44,8 @@ For `ykman` commands, use `VIDPID=Yubikey5` so it recognizes the
 <details>
 <summary>Reported version and conformance results</summary>
 
-FIDO tools report `5.8.0` regardless of the RS-Key release. Self-run FIDO
+For 0.5.3, CTAPHID reports `0.5.3` and getInfo reports
+[`0x01000503`](../versioning.md#firmware-version). Self-run FIDO
 Alliance Conformance Tools results were CTAP2.3 235/0 and U2F 55/0.
 These results carry no certification. See [testing](../testing.md#fido-conformance)
 and the [FIDO2 interop results](https://github.com/RS-Key/RS-Key/blob/main/assurance/reports/interop.md#fido2--webauthn--u2f).
@@ -126,10 +127,13 @@ Tap an account, lift your finger, then check the sign-in prompt and hold
 to approve. Tap **Cancel** if you're unsure which account to use.
 
 The key sends only the account you approve. A single match goes straight
-to the sign-in prompt. On a button key the browser can offer the newest
-16 matches. The site can also send a list of credential IDs to use.
+to the sign-in prompt. On a button key the browser can request every
+match, newest first. A site can supply up to 16 credential IDs per request.
 
-Capacity: **256** resident passkeys (and 256 relying parties), flash-bound. When
+The key holds up to **256** resident passkeys. Since 0.5.3 they can all
+belong to one site. If you have 256 passkeys for one site, stay on 0.5.3
+or later. Earlier firmware can lose track of the last account when
+you delete other accounts on that site. When
 the store is full, makeCredential returns `KEY_STORE_FULL` (`0x28`) and the
 browser reports the key is out of space. Delete some first.
 
@@ -476,9 +480,13 @@ refuses does it prompt for the replug and retry.
   power cycle opens the window.
 - **A site demands UV but you have no PIN**. Set one (`rsk fido set-pin`); UV on
   this device means the FIDO PIN.
-- **"no space" / store-full at registration**. 256 resident passkeys is the cap
-  (`KEY_STORE_FULL 0x28`). Delete some with `ykman fido credentials delete` (needs
+- **"no space" / store-full at registration**. The key can hold up to
+  256 resident passkeys, including on a single site. Delete some
+  with `ykman fido credentials delete` (needs
   the `VIDPID=Yubikey5` build) or your browser/OS passkey manager.
+- **An older Android client cannot read the key.** Try an updated
+  client. Older YubiKit decoders can reject the whole getInfo response
+  when reading the seven 64-bit Config IDs published since 0.5.3.
 - **`rsk fido …` reports a missing Python dependency.** Check
   `rsk --version`. Your shell may still run the Python client.
   [Install the Go CLI](cli.md#without-nix) or run `rsk` inside `nix develop`.

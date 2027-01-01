@@ -1881,6 +1881,60 @@ fn config_read_returns_the_phy_record_ungated() {
 }
 
 #[test]
+fn firmware_report_is_boot_local_and_version_patch_defers_reboot() {
+    let (mut fs, mut rng, mut st) = setup();
+    fs.set_boot_version([5, 8, 0], 0x0c1f);
+    let mut req = [0; 128];
+    let mut out = [0; 128];
+    for blob in [&[16, 3, 255, 1, 2][..], &[16, 0]] {
+        let n = config_write_req(CONFIG_TARGET_PHY, blob, false, &mut req);
+        call(
+            &mut fs,
+            &mut rng,
+            &mut st,
+            &mut AlwaysConfirm,
+            &req[..n],
+            &mut out,
+        )
+        .unwrap();
+        assert!(!st.take_phy_written());
+        assert_eq!(
+            rsk_phy::load(&mut fs).unwrap().firmware_version,
+            (blob.len() == 5).then_some([255, 1, 2])
+        );
+        let n = config_read_req(CONFIG_TARGET_VERSION, &mut req);
+        let len = call(
+            &mut fs,
+            &mut rng,
+            &mut st,
+            &mut Decline,
+            &req[..n],
+            &mut out,
+        )
+        .unwrap();
+        let mut d = Decoder::new(&out[..len]);
+        assert_eq!(d.map().unwrap(), Some(1));
+        assert_eq!(d.u8().unwrap(), 1);
+        let report = d.bytes().unwrap();
+        assert_eq!(&report[..3], &rsk_sdk::BUILD_VERSION);
+        assert_eq!(&report[3..6], &rsk_sdk::DEFAULT_VERSION);
+        assert_eq!(&report[6..], &[5, 8, 0, 0x0c, 0x1f]);
+        assert_eq!(d.position(), len);
+    }
+    let n = config_write_req(CONFIG_TARGET_PHY, &[16, 0, 4, 1, 2], false, &mut req);
+    call(
+        &mut fs,
+        &mut rng,
+        &mut st,
+        &mut AlwaysConfirm,
+        &req[..n],
+        &mut out,
+    )
+    .unwrap();
+    assert!(st.take_phy_written());
+}
+
+#[test]
 fn config_write_read_led_block_over_fido() {
     let (mut fs, mut rng, mut st) = setup();
     // A distinctive 17-byte block [steady, (effect, color, brightness, speed)×4].

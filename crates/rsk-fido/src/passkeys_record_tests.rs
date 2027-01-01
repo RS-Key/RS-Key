@@ -4,6 +4,49 @@
 use super::*;
 
 #[test]
+fn one_rp_can_fill_every_slot_and_remains_visible_until_the_last_delete() {
+    let (mut fs, seed) = provisioned();
+    let hash = sha256(b"example.com");
+    add(&mut fs, &seed, 1, "example.com", b"first", "", "", 0);
+    let mut rp = [0; RP_REC_MAX];
+    let n = fs.read(EF_RP, &mut rp).unwrap();
+    rp[0] = u8::MAX;
+    fs.put(EF_RP, &rp[..n]).unwrap();
+    // Populate the old index with headers. Only the first and last boxes need to open.
+    let mut header = [0; RECORD_PREFIX];
+    header[..32].copy_from_slice(&hash);
+    for i in 1..255 {
+        fs.put(EF_CRED + i, &header).unwrap();
+    }
+    let check = |fs: &mut Fs<_>, count: usize| {
+        assert_eq!(crate::credential::rp_count(fs, &hash), Ok(count));
+        assert_eq!(
+            for_each_rp(&dev(), fs, |rp| assert_eq!(usize::from(rp.count), count)),
+            usize::from(count > 0)
+        );
+    };
+    check(&mut fs, 255);
+    add(&mut fs, &seed, 2, "example.com", b"last", "", "", 0);
+    check(&mut fs, 256);
+    // A previous interrupted index update must heal even with all 256 slots live.
+    rp[0] = 254;
+    fs.put(EF_RP, &rp[..n]).unwrap();
+    crate::credmgmt::settle_rp_records(&mut fs).unwrap();
+    check(&mut fs, 256);
+    let mut repaired = [0; RP_REC_MAX];
+    assert_eq!(fs.read(EF_RP, &mut repaired), Some(n));
+    assert_eq!(repaired[0], u8::MAX);
+    assert_eq!(repaired[1..n], rp[1..n]);
+    let mut rng = SeqRng(8);
+    for i in (0..256).rev() {
+        assert!(delete_cred(&mut fs, &mut rng, EF_CRED + i));
+        if matches!(i, 255 | 254 | 1 | 0) {
+            check(&mut fs, usize::from(i));
+        }
+    }
+}
+
+#[test]
 fn a_header_only_legacy_rp_preserves_its_empty_domain_and_count() {
     let (mut fs, _) = provisioned();
     let hash = sha256(b"");

@@ -397,6 +397,10 @@ impl<'a> RescueApplet<'a> {
                 );
                 Sw::OK
             }
+            0x0a if apdu.p2 == 0 => {
+                res.extend(&fs.version_report());
+                Sw::OK
+            }
             _ => Sw::INCORRECT_P1P2,
         }
     }

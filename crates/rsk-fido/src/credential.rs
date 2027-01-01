@@ -808,7 +808,6 @@ pub(crate) fn remaining_rk<S: Storage>(fs: &mut Fs<S>, used_ef_cred: u16) -> u16
 // Each argument is a record field, the store, or the RNG its tag renews from; a
 // struct would add indirection for the single makeCredential call site.
 #[allow(clippy::too_many_arguments)]
-/// Refines `RSKeySecurityState!NoUnmanageableCredential` — SEC-FIDO-005.
 pub fn credential_store<S: Storage>(
     seed: &[u8; 32],
     dev: &Device,
@@ -820,6 +819,25 @@ pub fn credential_store<S: Storage>(
     user_id: &[u8],
     pubkey: &[u8],
 ) -> Result<()> {
+    let plan = plan_registration(seed, fs, rp_id_hash, user_id)?;
+    store_registration(plan, seed, dev, fs, rng, cred_id, rp_id_hash, rp_id, pubkey)
+}
+
+pub(crate) struct Registration {
+    slot: u16,
+    new_record: bool,
+    pub earliest_ms: u64,
+}
+
+/// Reuse the duplicate scan for the creation order. Uptime can start over
+/// and a replacement can reuse a lower slot than the previous registration.
+pub(crate) fn plan_registration<S: Storage>(
+    seed: &[u8; 32],
+    fs: &mut Fs<S>,
+    rp_id_hash: &[u8; 32],
+    user_id: &[u8],
+) -> Result<Registration> {
+    let mut earliest_ms = 0;
     let mut slot: Option<u16> = None;
     let mut new_record = true;
     let mut unread = false;
@@ -853,11 +871,12 @@ pub fn credential_store<S: Storage>(
         if let Some(stored) = rec.get(..n)
             && let Some(c) =
                 credential_load(seed, cred_record_box(stored), rp_id_hash, &mut scratch)
-            && c.user_id == user_id
         {
-            slot = Some(i);
-            new_record = false;
-            break;
+            earliest_ms = earliest_ms.max(c.created.checked_add(1).ok_or(Error::MemoryFatal)?);
+            if new_record && c.user_id == user_id {
+                slot = Some(i);
+                new_record = false;
+            }
         }
     }
 
@@ -868,6 +887,33 @@ pub fn credential_store<S: Storage>(
         return Err(Error::MemoryFatal);
     }
     let slot = slot.ok_or(Error::NoMemory)?; // KEY_STORE_FULL
+    Ok(Registration {
+        slot,
+        new_record,
+        earliest_ms,
+    })
+}
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "The registration replaces the user id in credential_store"
+)]
+/// Refines `RSKeySecurityState!NoUnmanageableCredential` — SEC-FIDO-005.
+pub(crate) fn store_registration<S: Storage>(
+    plan: Registration,
+    seed: &[u8; 32],
+    dev: &Device,
+    fs: &mut Fs<S>,
+    rng: &mut impl crate::Rng,
+    cred_id: &[u8],
+    rp_id_hash: &[u8; 32],
+    rp_id: &str,
+    pubkey: &[u8],
+) -> Result<()> {
+    let Registration {
+        slot, new_record, ..
+    } = plan;
+    let mut rec = [0u8; CRED_REC_MAX];
     let resident = derive_resident(cred_id, dev);
     let total = compose_cred_record(rp_id_hash, &resident, pubkey, cred_id, &mut rec)
         .ok_or(Error::NoMemory)?;
@@ -925,6 +971,29 @@ pub fn credential_store<S: Storage>(
     Ok(())
 }
 
+/// A full counter in the original one-byte index can mean 255 or 256.
+/// At that boundary count the live headers, including after a delete or rollback.
+pub(crate) fn rp_population<S: Storage>(
+    fs: &mut Fs<S>,
+    rp_id_hash: &[u8; 32],
+    cached: u8,
+) -> Result<u16> {
+    if cached != u8::MAX {
+        return Ok(u16::from(cached));
+    }
+    let mut count = 0;
+    let mut hash = [0; 32];
+    for i in 0..MAX_RESIDENT_CREDENTIALS {
+        if let Some(n) = fs.try_read(EF_CRED + i, &mut hash)?
+            && n >= RECORD_PREFIX
+            && hash == *rp_id_hash
+        {
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
 /// How many credentials `rp_id_hash`'s EF_RP record counts, 0 without one. `Err`
 /// when a record the flash would not serve could be it. Never below the live
 /// credentials of a store this build wrote (a torn reset leaves only ones that no
@@ -941,7 +1010,7 @@ pub(crate) fn rp_count<S: Storage>(fs: &mut Fs<S>, rp_id_hash: &[u8; 32]) -> Res
         }
         match fs.try_read(EF_RP + j, &mut rec) {
             Ok(Some(n)) if n >= RP_PREFIX && rec[1..RP_PREFIX] == *rp_id_hash => {
-                return Ok(usize::from(rec[0]));
+                return rp_population(fs, rp_id_hash, rec[0]).map(usize::from);
             }
             Ok(_) => {}
             Err(_) => unread = true,
@@ -993,14 +1062,12 @@ fn bump_rp<S: Storage>(
             && n >= RP_PREFIX
             && rec[1..RP_PREFIX] == *rp_id_hash
         {
-            // Existing rp: bump the count, re-storing the boxed tail verbatim.
-            // Refuse rather than saturate: the count is a u8 while
-            // `MAX_RESIDENT_CREDENTIALS` is 256, so a 256th credential for one rp
-            // used to record 255 — and `decrement_rp` then deleted the EF_RP record
-            // one delete early, with a credential still live and unreachable from
-            // every enumeration surface (audit run-35).
+            // At saturation rp_population reads EF_CRED directly. The index and
+            // its sealed domain are already in place before the final slot commits.
+            let Some(bumped) = rec[0].checked_add(1) else {
+                return Ok(());
+            };
             let n = n.min(rec.len());
-            let bumped = rec[0].checked_add(1).ok_or(Error::NoMemory)?;
             rec[0] = bumped;
             return fs.put(fid, rec.get(..n).ok_or(Error::NoMemory)?);
         }

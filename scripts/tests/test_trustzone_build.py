@@ -448,13 +448,29 @@ def test_knob_invalid_inputs(firmware_build_script, tmp_path, name, value, error
 
 
 @pytest.mark.parametrize("version,expected", [
-    (None, ("5", "8", "0")), ("1", ("1", "0", "0")), ("1.4", ("1", "4", "0")),
+    (None, ("0", "5", "3")), ("1", ("1", "0", "0")), ("1.4", ("1", "4", "0")),
     ("1.4.0", ("1", "4", "0")), ("0.255.7", ("0", "255", "7")),
 ])
 def test_knob_version(version_build_script, tmp_path, version, expected):
     options = {} if version is None else {"FW_VERSION": version}
     output = resolve_knobs(version_build_script, tmp_path, **options)
-    assert tuple(output["PK_FW_VERSION_" + k] for k in ("MAJOR", "MINOR", "PATCH")) == expected
+    fields = ("MAJOR", "MINOR", "PATCH")
+    assert tuple(output["PK_FW_VERSION_" + k] for k in fields) == expected
+    assert tuple(output["PK_BUILD_VERSION_" + k] for k in fields) == ("0", "5", "3")
+
+
+def test_release_version_matches_both_metadata_statements(version_build_script, tmp_path):
+    output = resolve_knobs(version_build_script, tmp_path)
+    version = bytes(int(output["PK_FW_VERSION_" + k]) for k in ("MAJOR", "MINOR", "PATCH"))
+    release = next(line for line in (ROOT / "CHANGELOG.md").read_text().splitlines()
+                   if line.startswith("## [") and line[4:5].isdigit())
+    assert release.startswith("## [" + ".".join(map(str, version)) + "]")
+    packed = int.from_bytes(b"\x01" + version, "big")
+    for profile in ("rs-key", "rs-key.conformance"):
+        statement = json.loads((ROOT / f"metadata/{profile}.metadata.json").read_text())
+        assert statement["aaguid"] == "2479c7bf-6b30-5683-9ec8-0e8171a918b7"
+        assert statement["authenticatorVersion"] == packed
+        assert statement["authenticatorGetInfo"]["firmwareVersion"] == packed
 
 
 def test_knob_invalid_version(version_build_script, tmp_path):

@@ -58,7 +58,7 @@ pub struct RpView<'a> {
     /// The rpIdHash — the stable key the per-RP credential walk takes.
     pub rp_id_hash: [u8; 32],
     /// How many resident credentials this RP holds.
-    pub count: u8,
+    pub count: u16,
     /// The device-local display nickname ([`set_rp_nickname`]), if one is set —
     /// borrowed from internal scratch like `rp_id`. `None` falls back to the rpId.
     pub nickname: Option<&'a str>,
@@ -118,6 +118,9 @@ where
         }
         let mut rp_id_hash = [0u8; 32];
         rp_id_hash.copy_from_slice(&buf[1..RP_PREFIX]);
+        let Ok(count) = crate::credential::rp_population(fs, &rp_id_hash, buf[0]) else {
+            continue;
+        };
         let Some((rp_id, _)) = unseal_rp_id(
             seed.expose(),
             &rp_id_hash,
@@ -144,7 +147,7 @@ where
         f(RpView {
             rp_id,
             rp_id_hash,
-            count: buf[0],
+            count,
             nickname,
         });
     }

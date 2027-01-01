@@ -174,8 +174,12 @@ fn cancel() {
     session::cancel_fido();
 }
 
-struct CtapClient;
+struct CtapClient([u8; 3]);
 impl MsgHandler for CtapClient {
+    fn firmware_version(&self) -> [u8; 3] {
+        self.0
+    }
+
     fn bind_response_epoch(epoch: u32) {
         usb::bind_response_epoch(usb::Transport::Fido, epoch);
     }
@@ -308,6 +312,7 @@ fn init() {
     config.product = identity.product();
     config.serial_number = identity.serial();
     config.device_release = identity.release().unwrap();
+    let version = identity.firmware_version().unwrap();
     config.max_power = 100;
     config.max_packet_size_0 = 64;
     static DESCRIPTORS: StaticCell<[u8; 256]> = StaticCell::new();
@@ -331,7 +336,7 @@ fn init() {
             KEYBOARD.init(State::new()),
             hid::Config {
                 report_descriptor: rsk_usb::kbd::KEYBOARD_REPORT_DESCRIPTOR,
-                request_handler: Some(KEYBOARD_HANDLER.init(keyboard::Handler)),
+                request_handler: Some(KEYBOARD_HANDLER.init(keyboard::Handler(version))),
                 poll_ms: 10,
                 max_packet_size: 8,
                 hid_subclass: hid::HidSubclass::No,
@@ -389,7 +394,7 @@ fn init() {
             CtapHid::new(
                 reader,
                 writer,
-                CtapClient,
+                CtapClient(version),
                 up_pending,
                 cancel,
                 CTAP_BUFFERS.take(),

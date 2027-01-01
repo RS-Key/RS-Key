@@ -26,7 +26,7 @@ MGMT_AID = [0xA0, 0x00, 0x00, 0x05, 0x27, 0x47, 0x11, 0x17]
 SELECT = [0x00, 0xA4, 0x04, 0x00, len(MGMT_AID)] + MGMT_AID
 READ_CONFIG = [0x00, 0x1D, 0x00, 0x00, 0x00]  # case 2 (Le = 0 → 256)
 
-# Expected reported version (matches getInfo 0x0E): FW_VERSION, through `fw_version()`.
+# Management reports the low three bytes of getInfo 0x0E.
 WANT_VERSION = list(fw_version())
 WANT_VERSION_STR = ".".join(map(str, WANT_VERSION))
 # SELECT answers it in a YubiKey 5.8.0's words.

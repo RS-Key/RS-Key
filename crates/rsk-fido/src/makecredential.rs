@@ -53,8 +53,8 @@ use crate::consts::{
 use crate::credential::{
     CRED_BOX_MAX, CRED_PUBKEY_MAX, CRED_REC_MAX, CRED_RESIDENT_LEN, CredExt, CredInput, Credential,
     RECORD_PREFIX, RP_ID_MAX, USER_ID_MAX, USER_NAME_MAX, cred_record_box, credential_create,
-    credential_load, credential_store, derive_large_blob_key, derive_resident, resident_key_input,
-    slot_map, truncate_utf8,
+    credential_load, derive_large_blob_key, derive_resident, plan_registration, resident_key_input,
+    slot_map, store_registration, truncate_utf8,
 };
 use crate::ec::{CredKey, MAX_SIG_LEN, P256Key};
 use crate::error::{CtapError, CtapResult};
@@ -173,7 +173,7 @@ pub(crate) struct Request<'a> {
     pin_uv_auth_protocol: Option<u64>,
     /// `None` = no credProtect extension. `Some(0)` is an out-of-range level.
     ext_cred_protect: Option<u64>,
-    ext_cred_blob: &'a [u8],
+    ext_cred_blob: Option<&'a [u8]>,
     ext_min_pin_length: bool,
     ext_pin_complexity: bool,
     ext_uvm: bool,
@@ -225,7 +225,7 @@ fn parse(data: &[u8]) -> Result<Request<'_>, CtapError> {
         pin_uv_auth_param: None,
         pin_uv_auth_protocol: None,
         ext_cred_protect: None,
-        ext_cred_blob: &[],
+        ext_cred_blob: None,
         ext_min_pin_length: false,
         ext_pin_complexity: false,
         ext_uvm: false,
@@ -380,7 +380,7 @@ fn parse_extensions<'a>(d: &mut Decoder<'a>, req: &mut Request<'a>) -> Result<()
     for _ in 0..m {
         match cbor(d.str())? {
             "credProtect" => req.ext_cred_protect = Some(cbor(d.u32())? as u64),
-            "credBlob" => req.ext_cred_blob = cbor(d.bytes())?,
+            "credBlob" => req.ext_cred_blob = Some(cbor(d.bytes())?),
             "minPinLength" => req.ext_min_pin_length = cbor(d.bool())?,
             "pinComplexityPolicy" => req.ext_pin_complexity = cbor(d.bool())?,
             "uvm" => req.ext_uvm = cbor(d.bool())?,
@@ -689,7 +689,15 @@ fn make_credential_inner<S: Storage, R: Rng>(
         return Err(refusal);
     }
 
-    // Seal the credential.
+    // Keep storage failures behind the presence check. No credential can
+    // change between this scan and the write in the same worker command.
+    let registration = req
+        .rk
+        .then(|| plan_registration(seed, ctx.fs, rp_id_hash, req.user_id));
+    let created_ms = match &registration {
+        Some(Ok(plan)) => ctx.now_ms.max(plan.earliest_ms),
+        _ => ctx.now_ms,
+    };
     let mut iv = [0u8; 12];
     ctx.rng.fill(&mut iv);
     let input = CredInput {
@@ -699,12 +707,12 @@ fn make_credential_inner<S: Storage, R: Rng>(
         user_display_name: req.user_display_name,
         use_sign_count: true,
         rk: req.rk,
-        created_ms: ctx.now_ms,
+        created_ms,
         alg: req.sel_alg,
         curve: req.sel_curve,
         ext: CredExt {
             cred_protect: req.ext_cred_protect.unwrap_or(0),
-            cred_blob: req.ext_cred_blob,
+            cred_blob: req.ext_cred_blob.unwrap_or_default(),
             hmac_secret: req.ext_hmac_secret,
             large_blob_key: req.ext_large_blob_key == Some(true),
             third_party_payment: req.ext_third_party_payment,
@@ -903,7 +911,7 @@ fn make_credential_inner<S: Storage, R: Rng>(
 
     // largeBlobKey response field (0x05) — resident credentials only.
     let large_blob_key = if req.ext_large_blob_key == Some(true) && req.rk {
-        Some(derive_large_blob_key(seed, key_input))
+        Some(Secret::new(derive_large_blob_key(seed, key_input)))
     } else {
         None
     };
@@ -932,37 +940,35 @@ fn make_credential_inner<S: Storage, R: Rng>(
             ea_performed,
             statement,
         },
-        large_blob_key,
+        large_blob_key.as_ref().map(Secret::expose),
         large_blob_supported,
         #[cfg(feature = "preview-sign")]
         preview_att.as_ref(),
     )?;
 
-    if req.rk
-        && let Err(err) = credential_store(
-            seed,
-            &ctx.dev,
-            ctx.fs,
-            ctx.rng,
-            cred_box,
-            rp_id_hash,
-            req.rp_id,
-            req.user_id,
-            cached_pubkey
-                .get(..cached_pubkey_len)
-                .ok_or(CtapError::Other)?,
-        )
-    {
-        // A full store and a medium that would not answer are different answers to
-        // the platform: `KeyStoreFull` tells it to delete passkeys, which cannot
-        // help a flash fault and destroys data to no end.
-        return Err(match err {
-            rsk_sdk::error::Error::MemoryFatal => CtapError::Other,
-            _ => CtapError::KeyStoreFull,
-        });
+    if let Some(registration) = registration {
+        let public = cached_pubkey
+            .get(..cached_pubkey_len)
+            .ok_or(CtapError::Other)?;
+        registration
+            .and_then(|plan| {
+                store_registration(
+                    plan, seed, &ctx.dev, ctx.fs, ctx.rng, cred_box, rp_id_hash, req.rp_id, public,
+                )
+            })
+            .map_err(registration_error)?;
     }
     journal::append(ctx, journal::EV_MAKE_CRED, 0, &rp_id_hash[..8]);
     Ok(resp_len)
+}
+
+// KeyStoreFull prompts the user to delete passkeys. A flash fault cannot
+// be fixed by deleting credentials.
+fn registration_error(err: rsk_sdk::error::Error) -> CtapError {
+    match err {
+        rsk_sdk::error::Error::MemoryFatal => CtapError::Other,
+        _ => CtapError::KeyStoreFull,
+    }
 }
 
 /// Copy `bytes` into `buf` at `*p` and advance `p` past them: the authData writer.
@@ -996,7 +1002,7 @@ fn encode_mc_response(
     ad: &[u8],
     att: &AttBufs,
     shape: AttShape,
-    large_blob_key: Option<[u8; 32]>,
+    large_blob_key: Option<&[u8; 32]>,
     large_blob_supported: bool,
     #[cfg(feature = "preview-sign")] preview: Option<&previewsign::Attested<'_>>,
 ) -> CtapResult {
@@ -1069,7 +1075,7 @@ fn write_mc_response<W: Write>(
     ad: &[u8],
     att: &AttBufs,
     shape: &AttShape,
-    large_blob_key: Option<[u8; 32]>,
+    large_blob_key: Option<&[u8; 32]>,
     large_blob_supported: bool,
     #[cfg(feature = "preview-sign")] preview: Option<&previewsign::Attested<'_>>,
 ) -> Result<(), CtapError> {
@@ -1118,7 +1124,7 @@ fn write_mc_response<W: Write>(
     }
     if let Some(lbk) = large_blob_key {
         enc.u8(5)
-            .and_then(|e| e.bytes(&lbk))
+            .and_then(|e| e.bytes(lbk))
             .map_err(|_| CtapError::Other)?;
     }
     #[cfg(not(feature = "preview-sign"))]
@@ -1440,7 +1446,6 @@ fn encode_mc_extensions<S: Storage>(
     #[cfg(feature = "preview-sign")] preview: Option<&previewsign::GeneratedKey>,
     out: &mut [u8],
 ) -> Result<usize, CtapError> {
-    let blob_present = !req.ext_cred_blob.is_empty();
     let min_pin = if req.ext_min_pin_length || req.ext_pin_complexity {
         rp_min_pin_len(fs, rp_id_hash)
     } else {
@@ -1457,7 +1462,7 @@ fn encode_mc_extensions<S: Storage>(
     };
     let l = u64::from(req.ext_uvm)
         + u64::from(complexity.is_some())
-        + u64::from(blob_present)
+        + u64::from(req.ext_cred_blob.is_some())
         + u64::from(req.ext_cred_protect.is_some())
         + u64::from(req.ext_hmac_secret)
         + u64::from(req.ext_min_pin_length && min_pin > 0)
@@ -1472,11 +1477,11 @@ fn encode_mc_extensions<S: Storage>(
     if req.ext_uvm {
         crate::uvm::write(&mut enc, method, up).map_err(|_| CtapError::Other)?;
     }
-    if blob_present {
-        // The flag reports whether the blob was short enough to seal — inclusive of
-        // the advertised maxCredBlobLength, matching `CredExt::cred_blob_ok`.
+    if let Some(blob) = req.ext_cred_blob {
+        // A requested empty blob reads back as an empty byte string even
+        // when the record omits the zero-length value.
         enc.str("credBlob")
-            .and_then(|e| e.bool(req.ext_cred_blob.len() <= MAX_CREDBLOB_LENGTH))
+            .and_then(|e| e.bool(blob.len() <= MAX_CREDBLOB_LENGTH))
             .map_err(|_| CtapError::Other)?;
     }
     if let Some(level) = req.ext_cred_protect {

@@ -6,6 +6,26 @@ use rsk_fs::Sealed;
 use rsk_fs::storage::faults::Cut;
 
 #[test]
+fn boot_version_read_requires_zero_p2_and_never_writes() {
+    let rng = RefCell::new(LcgRng(7));
+    let platform = RefCell::new(FakePlatform::default());
+    let presence = RefCell::new(AlwaysConfirm);
+    let mut app = lock_app(&rng, &platform, &presence, None);
+    let mut fs = Fs::new(RamStorage::new());
+    fs.set_boot_version([4, 3, 2], 0x1234);
+    let before = fs.write_gen();
+    let (sw, body) = run(&mut app, &mut fs, &apdu(0x80, INS_READ, 0x0a, 0, &[]));
+    assert_eq!(sw, Sw::OK);
+    assert_eq!(body, fs.version_report());
+    for p2 in 1..=u8::MAX {
+        let (sw, body) = run(&mut app, &mut fs, &apdu(0x80, INS_READ, 0x0a, p2, &[]));
+        assert_eq!(sw, Sw::INCORRECT_P1P2);
+        assert!(body.is_empty());
+    }
+    assert_eq!(fs.write_gen(), before);
+}
+
+#[test]
 fn malformed_commands_do_not_write_or_request_a_reboot() {
     let rng = RefCell::new(LcgRng(7));
     let platform = RefCell::new(FakePlatform::default());

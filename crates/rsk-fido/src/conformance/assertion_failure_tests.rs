@@ -49,8 +49,9 @@ fn records<S: Storage>(fs: &mut Fs<S>) -> Vec<(u16, Vec<u8>)> {
 #[derive(Debug, PartialEq, Eq)]
 struct WalkPosition {
     active: bool,
-    counter: u8,
-    total: u8,
+    counter: u16,
+    total: u16,
+    ext_large_blob_key: bool,
     started_ms: u64,
     channel: u32,
     slots: Vec<u16>,
@@ -63,6 +64,7 @@ fn position(g: &AssertionState) -> WalkPosition {
         active: g.active,
         counter: g.counter,
         total: g.total,
+        ext_large_blob_key: g.ext_large_blob_key,
         started_ms: g.started_ms,
         channel: g.channel,
         slots: g.slots.to_vec(),

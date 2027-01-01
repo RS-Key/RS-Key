@@ -12,9 +12,9 @@ use rsk_crypto::pinproto::{self, PinProto, public_xy};
 
 use crate::Rng;
 use crate::consts::{
-    CTAP_CREDENTIAL_MGMT, CTAP_GET_NEXT_ASSERTION, CTAP_LARGE_BLOBS, MAX_CREDENTIAL_LIST_LEN,
-    MAX_LARGE_BLOB_SIZE, MAX_RESIDENT_CREDENTIALS, PUAT_INITIAL_USAGE_LIMIT_MS,
-    PUAT_MAX_USAGE_PERIOD_MS, STATEFUL_WALK_IDLE_MS,
+    CTAP_CREDENTIAL_MGMT, CTAP_GET_NEXT_ASSERTION, CTAP_LARGE_BLOBS, MAX_LARGE_BLOB_SIZE,
+    MAX_RESIDENT_CREDENTIALS, PUAT_INITIAL_USAGE_LIMIT_MS, PUAT_MAX_USAGE_PERIOD_MS,
+    STATEFUL_WALK_IDLE_MS,
 };
 use crate::hmacsecret::{SALT_AUTH_MAX, SALT_ENC_MAX};
 
@@ -27,8 +27,8 @@ pub const PERM_LBW: u8 = 0x10; // largeBlobWrite
 pub const PERM_ACFG: u8 = 0x20; // authenticatorConfiguration
 pub const PERM_PCMR: u8 = 0x40; // per-credential-management read-only
 
-/// Max credentials tracked for `getNextAssertion` (`MAX_CREDENTIAL_COUNT_IN_LIST`).
-pub const MAX_ASSERTION_CREDS: usize = MAX_CREDENTIAL_LIST_LEN;
+/// Discovery has no client list. Every matching resident slot can be returned.
+pub const MAX_ASSERTION_CREDS: usize = MAX_RESIDENT_CREDENTIALS as usize;
 
 /// State carried between `getAssertion` and `getNextAssertion` when resident
 /// discovery finds more than one credential. Holds EF_CRED slot offsets (newest
@@ -52,8 +52,8 @@ pub struct AssertionState {
     /// so a silent discovery stays silent across the whole walk.
     pub up: bool,
     pub slots: [u16; MAX_ASSERTION_CREDS],
-    pub total: u8,
-    pub counter: u8,
+    pub total: u16,
+    pub counter: u16,
     /// Uptime at the originating getAssertion — the 30 s validity window.
     pub started_ms: u64,
     /// The originating request's extension inputs, re-evaluated per credential
@@ -67,6 +67,7 @@ pub struct AssertionState {
     pub hmac_salt_auth: [u8; SALT_AUTH_MAX],
     pub hmac_salt_auth_len: u8,
     pub ext_cred_blob: bool,
+    pub ext_large_blob_key: bool,
     pub ext_third_party_payment: bool,
 }
 
@@ -95,6 +96,7 @@ impl AssertionState {
             hmac_salt_auth: [0; SALT_AUTH_MAX],
             hmac_salt_auth_len: 0,
             ext_cred_blob: false,
+            ext_large_blob_key: false,
             ext_third_party_payment: false,
         }
     }
@@ -108,6 +110,7 @@ impl AssertionState {
         self.uvm_up = false;
         self.uv_method = crate::uvm::Method::None;
         self.ext_cred_blob = false;
+        self.ext_large_blob_key = false;
         self.ext_third_party_payment = false;
     }
 }

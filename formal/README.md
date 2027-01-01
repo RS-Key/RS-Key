@@ -106,7 +106,7 @@ reviewing the trial and recording both tiers together.
 | `NoCrossTransportTouchConsumption` | A presence decision produced for one transport is never applied to another — neither a confirm nor a cancel | `crates/rsk-device/src/presence.rs`: `Arbiter::pending_for` · `::request_cancel` / `::cancel_otp_wait` (the scope guards) · `ButtonWait::wait` (the `spent` latch). `firmware/src/presence.rs` keeps only the board half. **The stale-cancel drop that carries this property is the one at the wait's ENTRY.** The exit clear cannot substitute for it — a cancel latched by a dispatch that never entered `wait` is never seen by the exit — see "The cancel that no wait was open for" |
 | `NoTokenAfterInvalidation` | A grant invalidated by a PIN change, PIN set, reset, `stopUsingPinUvAuthToken` or power cycle never authorizes again | `crates/rsk-fido/src/`: `state.rs::reset_pin_uv_auth_token[// random token…}]` (`reset_pin_uv_auth_token`) · `state.rs::stop_using_token[// state, permissions…}]` (`stop_using_token`) · `state.rs::expire_stale_token[// usage timer…}]` (`expire_stale_token`) · `clientpin.rs::change_pin[// power cut…needs_power_cycle]` · `seed.rs[fn clear_ppuat…}]` (`clear_ppuat`) |
 | `NoAccessibleSecretWithoutGate` | No live secret is reachable while the gate record that protects it is gone | `crates/rsk-fido/src/`: `reset.rs[// The FIDO records…EF_BACKUP_SEALED ) }]` (`is_fido_gate_fid`) · `reset.rs::wipe[// Two phases…sweep(ctx, is_fido_gate_fid)]` (phase order) · `credmgmt.rs::authorized_by_ppuat[// Whether the MAC…load_ppuat]` (`authorized_by_ppuat`) · `clientpin.rs::set_pin[// No PIN…let res]`, `clientpin.rs::write_pin_verifier[if fid == EF_PIN…}]` |
-| `NoUnmanageableCredential` | Every live credential is reachable by the management surface (its `EF_RP` entry exists) | `crates/rsk-fido/src/`: `credential.rs::credential_store[// leaves an RP…Ok(()) }]` (registration write order) · `credmgmt.rs[// Locate the resident…ok_or(CtapError::NotAllowed)?; fs.put(EF_RP + j, record)]` (`delete_credential` / `decrement_rp`) · `passkeys.rs[fn for_each_rp…}]` (`for_each_rp`, the `EF_RP` walk the display lists from) |
+| `NoUnmanageableCredential` | Every live credential is reachable by the management surface (its `EF_RP` entry exists) | `crates/rsk-fido/src/`: `credential.rs::store_registration[// leaves an RP…Ok(()) }]` (registration write order) · `credmgmt.rs[// Locate the resident…ok_or(CtapError::NotAllowed)?; fs.put(EF_RP + j, record)]` (`delete_credential` / `decrement_rp`) · `passkeys.rs[fn for_each_rp…}]` (`for_each_rp`, the `EF_RP` walk the display lists from) |
 | `ResetNeverWeakensSurvivingState` | No prefix of an `authenticatorReset` — torn or complete — leaves a surviving usable secret whose gate has already gone, where "surviving" counts the RAM copy of the seed as well as the flash record | `crates/rsk-fido/src/`: `reset.rs[fn reset…refused) }]` (`reset` and its flash half `wipe`: session then seed then two phases) · `reset.rs::wipe[// load_keydev…ctx.state.reset();]` (`ctx.state.reset()` ahead of every flash write) · `reset.rs::sweep[// fid matching…}]` (`sweep`, and the `Err` at `crates/rsk-fido/src/reset.rs::sweep[return if complete {…CtapError::Other) };]` that leaves the device running) · `reset.rs[// The FIDO records…EF_BACKUP_SEALED ) }]` (`is_fido_gate_fid`, incl. `EF_BACKUP_SEALED`) · `reset.rs::survives_factory_reset[// survives an on-device…EF_PQ_ATT_CERT]` (`survives_factory_reset`) · `crates/rsk-fido/src/lib.rs[fn load_keydev…}]` (`Ctx::load_keydev`, the RAM copy that wins) · `state.rs::reset[fn reset…channel; }]` (`FidoState::reset`, what drops it). Shipped twin for its third clause: `reset_tests.rs::a_torn_reset_never_unseals_a_surviving_seed` |
 
 **SeedReachable restatement.** In the shipped model `ram => store.seed`
@@ -149,7 +149,7 @@ reachable when a second guard independently prevents the defect.
 |---|---|---|
 | `BugResetGatesFirst` | `reset.rs::wipe[is_fido_fid…sweep]` phase order | `ResetNeverWeakensSurvivingState` |
 | `BugBackupSealedNotAGate` | `reset.rs[// gate of the same shape…EF_BACKUP_SEALED )]` — `EF_BACKUP_SEALED` back in phase 1 (audit run-36) | `ResetNeverWeakensSurvivingState` |
-| `BugCredBeforeRp` | `credential.rs::credential_store[// leaves an RP…Ok(()) }]` write order | `NoUnmanageableCredential` |
+| `BugCredBeforeRp` | `credential.rs::store_registration[// leaves an RP…Ok(()) }]` write order | `NoUnmanageableCredential` |
 | `BugDeleteRpBeforeCred` | `credmgmt.rs::delete_credential[ctx.fs .delete…rp_id_hash]` — `decrement_rp` ahead of the `EF_CRED` delete | `NoUnmanageableCredential` |
 | `BugTokenSurvivesPinChange` | `clientpin.rs::change_pin[ctx.state.reset_pin_uv_auth_token]` | `NoTokenAfterInvalidation` |
 | `BugSetPinKeepsPpuat` | `clientpin.rs::set_pin[// No PIN…let res]` | `NoTokenAfterInvalidation` |
@@ -290,7 +290,7 @@ workspace each claim covers.
 **Interrupted reset, resident credentials and soft-lock limits**
 
 - `fs.rs::for_each_key[// live key…// pass is O(items)]`
-- `credential.rs::credential_store[let total…// scans EF_CRED]`
+- `credential.rs::store_registration[let total…// scans EF_CRED]`
 - `credmgmt.rs::authorize_cm[if authorized_by_ppuat(ctx, proto, payload, param)…}]`
 - `state.rs[// UNLOCK…pub keydev_dec:]`
 - `vendor.rs::unlock[fn unlock…InvalidParameter]`
@@ -385,7 +385,7 @@ workspace each claim covers.
 
 - `makecredential.rs::enforce_pin[// makeCredUvNotRqd…Ok(UvOutcome::NONE)]`
 - `makecredential.rs::enforce_pin[let always_uv…// always an advertised option]`
-- `credential.rs::credential_store[RECORD_PREFIX…break; }]`
+- `credential.rs::plan_registration[RECORD_PREFIX…new_record = false; }]`
 
 **Induction, failure paths and supporting sites**
 

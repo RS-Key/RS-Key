@@ -257,7 +257,8 @@ print("Firmware:", ".".join(map(str, version)))
 python otp_status.py alice
 ```
 
-On the default Linux test key the script printed `Firmware: 5.8.0`.
+The original Linux capture shows `Firmware: 5.8.0`. With the default
+RS-Key 0.5.3 build, expect `Firmware: 0.5.3`.
 This is the version reported by the OTP interface. Use
 `rsk-emu --version` for the application version.
 

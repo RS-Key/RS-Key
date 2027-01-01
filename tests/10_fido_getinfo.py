@@ -30,9 +30,9 @@ AAGUID = bytes(
      0x9E, 0xC8, 0x0E, 0x81, 0x71, 0xA9, 0x18, 0xB7]
 )
 # getInfo firmwareVersion (field 0x0E) is the version the management applet also
-# reports, packed as (major<<16)|(minor<<8)|patch; `fw_version()` follows FW_VERSION.
+# reports, prefixed with the RS-Key release series byte.
 _MAJOR, _MINOR, _PATCH = fw_version()
-FIRMWARE_VERSION = (_MAJOR << 16) | (_MINOR << 8) | _PATCH
+FIRMWARE_VERSION = int.from_bytes(bytes([1, _MAJOR, _MINOR, _PATCH]), "big")
 
 
 def write(dev, payload):
@@ -76,8 +76,7 @@ def _decode(b, i):
     elif info == 26:
         val, i = int.from_bytes(b[i : i + 4], "big"), i + 4
     elif info == 27:
-        # getInfo carried 8-byte uints in 0x15 until 0x09D5, and they are legal
-        # CBOR: without this arm the decoder rejected the device's own response.
+        # vendorPrototypeConfigCommands carries eight-byte unsigned IDs.
         val, i = int.from_bytes(b[i : i + 8], "big"), i + 8
     else:
         raise ValueError(f"unsupported additional info {info}")
@@ -136,6 +135,8 @@ def main():
         algs = [e.get("alg") for e in m[0x0A]]
         assert -7 in algs, f"ES256 (-7) not in algorithms {algs}"
         assert m[0x0E] == FIRMWARE_VERSION, f"firmwareVersion={m[0x0E]:#x}"
+        ids = m[0x15]
+        assert len(set(ids)) == len(ids) == 7 and all(2**32 <= x < 2**64 for x in ids), ids
 
         print("\nPASS")
     finally:

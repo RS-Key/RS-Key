@@ -15,11 +15,11 @@ client for the [same configuration protocol](../protocol.md#11-integration-notes
 
 | Firmware | rsk | rsk-tui | CTAP vendor command |
 |---|---|---|---|
-| 0.5.2 | 0.3.65, 0.4.0 or 0.5.0 | 0.3.29 or 0.4.0 | `0x41` |
-| 0.5.3 | 0.4.0 or 0.5.0 | 0.4.0 | `0x52` |
+| 0.5.2 | 0.3.65, 0.4.0, 0.5.0 or 0.5.1 | 0.3.29 or 0.4.0 | `0x41` |
+| 0.5.3 | 0.4.0, 0.5.0 or 0.5.1 | 0.4.0 | `0x52` |
 
 **Update the clients first.** Finish any backup in progress. Install
-rsk 0.5.0 and, if you use the dashboard, rsk-tui 0.4.0. Run `rsk status`
+rsk 0.5.1 and, if you use the dashboard, rsk-tui 0.4.0. Run `rsk status`
 before and after the firmware update. Check that the backup state appears.
 The Python CLI 0.4.0 also works with both releases. Earlier clients can
 still read standard FIDO information on 0.5.3, but their backup, audit
@@ -29,7 +29,7 @@ Run `rsk inventory list` to see each key's USB `bcdDevice`. The clients
 choose the [vendor command](../protocol.md#9-ctap-authenticatorvendor-0x52--seed-backup-attestation-audit)
 for each key separately. They use `0x41` below `0x0C1B` and `0x52`
 from `0x0C1B` onward. The [device version](../versioning.md#firmware-version)
-can read `5.8.0` on both releases. If the USB release number is missing
+can be overridden at build time. If the USB release number is missing
 or zero, the clients skip vendor commands. They never retry a failed
 request with the other command byte.
 
@@ -64,7 +64,7 @@ go install ./cmd/rsk
 rsk --help
 ```
 
-Run `rsk --version` and expect `rsk 0.5.0`. If an older copy runs, check `command -v rsk` on
+Run `rsk --version` and expect `rsk 0.5.1`. If an older copy runs, check `command -v rsk` on
 Linux or macOS and `Get-Command rsk -All` in PowerShell. Put the Go
 installation directory (`GOBIN`, normally the `bin` directory under
 `go env GOPATH`) ahead of the old Python command on your `PATH`.
@@ -81,6 +81,32 @@ The Nix shell also includes `picotool`, `ykman`, `gpg` and the test suites.
 CCID reader selection recognizes `RS-Key`, `RSK`, or the firmware's appended
 `(rs-key-0001)` USB serial in the PC/SC reader name. Linux pcscd uses the
 driver's friendly name in place of the USB product string on some systems.
+
+## Reported firmware version
+
+With rsk 0.5.1 and RS-Key 0.5.3, run `rsk hw --firmware-version info`
+to see the compiled release, build default, active version, saved
+override and USB build counter. To make the key report 5.8.0 to an
+application that checks the version, run the following commands with
+only the intended key connected.
+
+```console
+rsk hw --firmware-version 5.8.0 --no-reboot
+rsk hw --firmware-version info
+```
+
+The client reads back the setting. Reconnect the key and run the second
+command again. The active version should now read `5.8.0`. Each number
+must be between 0 and 255. To restore the build default, run
+`rsk hw --firmware-version default`. CCID requests a reboot after
+verification unless you pass `--no-reboot`. For FIDO, append
+`--transport fido` and reconnect manually after saving. Follow any
+PIN and presence prompts. Use a separate command for other hardware
+settings.
+
+This setting affects [getInfo and the applets](../versioning.md#firmware-version).
+It can affect compatibility with clients that check metadata. It leaves
+the firmware image, attestation version, model ID and USB revision intact.
 
 ## Command groups
 

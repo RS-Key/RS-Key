@@ -282,7 +282,7 @@ fn write_statement<S: Storage>(
     } else {
         [0; 3]
     };
-    let (major, minor, patch) = rsk_sdk::FIRMWARE_VERSION;
+    let [major, minor, patch] = rsk_sdk::BUILD_VERSION;
     let (mut serial_der, mut counter_der) = ([0u8; 7], [0u8; 7]);
     let serial_len = rsk_x509::der_uint(&serial, &mut serial_der).map_err(x509_sw)?;
     let counter_len = rsk_x509::der_uint(&counter, &mut counter_der).map_err(x509_sw)?;

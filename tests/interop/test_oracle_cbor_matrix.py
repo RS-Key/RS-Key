@@ -93,6 +93,8 @@ class Peer(PinPeer):
                 return [materialize(child) for child in value] if isinstance(value, list) else value
             parsed = materialize(codec.decode(normalized, lossless=True))
             keys = map_keys(normalized)
+            if wire[0] == 6 and wire[2:3] == b"\x1b" and self.defect != "wide-client-pin":
+                status = 0x11
             if wire[0] != 0x52 and any(left >= right for left, right in zip(keys, keys[1:])):
                 raise ValueError("nonascending outer key")
             if isinstance(parsed.get(100), dict) and parsed[100].get("type") == "cbor_tag":
@@ -119,7 +121,7 @@ class Peer(PinPeer):
         return Reply(output, "success" if status == 0 else "applet_error", status)
 
 
-@pytest.mark.parametrize("defect", [None, "trailing-accepted"])
+@pytest.mark.parametrize("defect", [None, "trailing-accepted", "wide-client-pin"])
 def test_all_request_schemas_reach_the_encoding_gate(tmp_path, defect):
     peer = Peer(defect)
     trace = Trace(tmp_path / "CBOR-matrix", {})
@@ -128,7 +130,8 @@ def test_all_request_schemas_reach_the_encoding_gate(tmp_path, defect):
     trace.finish()
     failures = [(row["scenario_id"], row["reason"]) for row in trace.cases if row["verdict"] == "fail"]
     if defect:
-        assert any("trailing-00" in name and "exact parser refusal" in reason for name, reason in failures), failures
+        case = "wide-outer-keys" if defect == "wide-client-pin" else "trailing-00"
+        assert any(case in name and "exact parser refusal" in reason for name, reason in failures), failures
     else:
         assert not failures, failures
         assert all(row["verdict"] == "pass" or row["applicability"] == "unknown" for row in trace.cases), [(row["scenario_id"], row["reason"]) for row in trace.cases if row["verdict"] != "pass"]

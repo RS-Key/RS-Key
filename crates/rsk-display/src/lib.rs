@@ -665,7 +665,7 @@ where
         let mut creds = 0u16;
         if let Some(dev) = dev {
             let _ = rsk_fido::passkeys::for_each_rp(&dev, &mut store, |rp| {
-                creds = creds.saturating_add(rp.count as u16);
+                creds = creds.saturating_add(rp.count);
             });
         }
         self.home_passkeys = creds;

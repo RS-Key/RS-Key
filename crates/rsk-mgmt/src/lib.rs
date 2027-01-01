@@ -116,8 +116,8 @@ impl<S: Storage> Applet<Fs<S>> for ManagementApplet<'_> {
 
     /// SELECT answers `Virtual mgr - FW version X.Y.Z` in ASCII, as a YubiKey 5.8.0
     /// does; yubikit reads the version out of the words around it.
-    fn select(&mut self, _reselect: bool, _fs: &mut Fs<S>, res: &mut ResBuf) -> Sw {
-        let (maj, min, patch) = VERSION;
+    fn select(&mut self, _reselect: bool, fs: &mut Fs<S>, res: &mut ResBuf) -> Sw {
+        let [maj, min, patch] = fs.reported_version();
         res.extend(SELECT_PREFIX);
         push_dec(res, maj);
         res.push(b'.');

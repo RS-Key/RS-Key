@@ -69,6 +69,7 @@ embedded `authenticatorGetInfo` that mirrors exactly what the device returns to
 
 | Field | RS-Key value |
 |---|---|
+| `authenticatorVersion` | `16778499` for RS-Key 0.5.3, the same integer as [getInfo firmwareVersion](../versioning.md#firmware-version). Overriding the reported version at build time or on the key can make getInfo differ from this statement. The model AAGUID stays the same. |
 | `attestationTypes` | `["basic_full", "basic_surrogate"]`: packed self attestation by default, with [certificate-based exceptions](attestation.md#ordinary-registration) for standalone Ed25519, ML-DSA-87 and enterprise requests |
 | `attestationRootCertificates` | `[]`: the leaf is per-device and self-signed, so there is no shareable root; a relying party requiring a trust anchor treats this attestation as untrusted |
 | `legalHeader` | Standard MDS3 text, matching the official tool's Metadata P-36; the statement remains self-published |

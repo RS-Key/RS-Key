@@ -410,12 +410,12 @@ fn the_empty_passkeys_body_draws_its_glyph_and_hint() {
 
 #[test]
 fn a_row_with_several_accounts_carries_their_count_and_a_single_one_does_not() {
-    let row = |accounts: u8| RpRow {
+    let row = |accounts: u16| RpRow {
         id: Label::clamp(b"example.com"),
         nick: Label::default(),
         accounts,
     };
-    for (accounts, want) in [(2u8, Some("2")), (1, None)] {
+    for (accounts, want) in [(256, Some("256")), (2, Some("2")), (1, None)] {
         let mut actual = crate::render::tests::Rec::new();
         passkey_row(&mut actual, 0, &row(accounts)).unwrap();
         let mut expected = crate::render::tests::Rec::new();

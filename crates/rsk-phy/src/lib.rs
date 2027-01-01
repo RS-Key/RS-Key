@@ -53,6 +53,16 @@ const TAG_LED_NUM: u8 = 0xE;
 // RS-Key vendor tag: USB iManufacturer string, NUL-terminated exactly like
 // USB_PRODUCT (0x09). PicoForge skips it as unknown, so `merge_save` preserves it.
 const TAG_USB_MANUFACTURER: u8 = 0xF;
+const TAG_FIRMWARE_VERSION: u8 = 0x10;
+
+/// A version-only patch leaves the USB identity intact and lets the host
+/// verify the stored value before it reboots the key.
+pub fn version_only(data: &[u8]) -> bool {
+    matches!(
+        data,
+        [TAG_FIRMWARE_VERSION, 0] | [TAG_FIRMWARE_VERSION, 3, _, _, _]
+    )
+}
 
 /// `led_order` wire value: a standard WS2812B (GRB) part, red↔green swapped.
 pub const LED_ORDER_GRB: u8 = 1;
@@ -94,8 +104,6 @@ pub fn effective_usb_itf(phy: &PhyData) -> u8 {
 }
 
 /// Largest serialized record (every TLV present, 32-byte product & manufacturer).
-/// The trailing `(2 + 1) × 2` covers the RS-Key `led_order` / `led_num` tags and
-/// `(2 + 33)` the RS-Key `usb_manufacturer` string.
 pub const PHY_MAX_SIZE: usize = (2 + 4)
     + (2 + 1)
     + (2 + 1)
@@ -107,7 +115,8 @@ pub const PHY_MAX_SIZE: usize = (2 + 4)
     + (2 + 1)
     + (2 + 1)
     + (2 + 1) // led_num
-    + (2 + 33); // usb_manufacturer
+    + (2 + 33) // usb_manufacturer
+    + (2 + 3); // firmware_version
 
 const PRODUCT_CAP: usize = 32;
 
@@ -223,6 +232,8 @@ pub struct PhyData {
     /// Number of physically connected addressable LEDs (tag `0x0E`);
     /// `None` / `0` = use the build's `MAX_LEDS` default.
     pub led_num: Option<u8>,
+    /// A zero-length TLV restores the image default. 0.0.0 is a valid override.
+    pub firmware_version: Option<[u8; 3]>,
 }
 
 impl PhyData {
@@ -254,6 +265,8 @@ impl PhyData {
                 break;
             };
             match (tag, v.len()) {
+                (TAG_FIRMWARE_VERSION, 3) => phy.firmware_version = Some(head(v)),
+                (TAG_FIRMWARE_VERSION, 0) => phy.firmware_version = None,
                 (TAG_VIDPID, 4) => {
                     let [v0, v1, p0, p1] = head(v);
                     let vid = u16::from_be_bytes([v0, v1]);
@@ -344,6 +357,9 @@ impl PhyData {
         }
         if let Some(n) = self.led_num {
             w.tlv(TAG_LED_NUM, &[n])?;
+        }
+        if let Some(version) = self.firmware_version {
+            w.tlv(TAG_FIRMWARE_VERSION, &version)?;
         }
         Some(w.len)
     }

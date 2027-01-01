@@ -4,11 +4,16 @@
 use super::*;
 
 #[test]
-fn default_firmware_version_is_5_8_0() {
-    // The default build must keep masquerading as a current YubiKey 5; an
-    // override (FW_VERSION=…) is the only thing that changes this.
-    assert_eq!(FIRMWARE_VERSION, (5, 8, 0));
-    assert_eq!(FIRMWARE_VERSION_U32, 0x05_08_00);
+fn get_info_packs_the_release_above_the_legacy_version_range() {
+    assert_eq!(BUILD_VERSION, [0, 5, 3]);
+    assert_eq!(ctap_version([0, 0, 0]), 0x0100_0000);
+    assert_eq!(ctap_version([255, 254, 253]), 0x01ff_fefd);
+    let (major, minor, patch) = FIRMWARE_VERSION;
+    assert_eq!(DEFAULT_VERSION, [major, minor, patch]);
+    assert_eq!(FIRMWARE_VERSION_U32.to_be_bytes(), [1, major, minor, patch]);
+    if option_env!("FW_VERSION").is_none() {
+        assert_eq!(FIRMWARE_VERSION, (0, 5, 3));
+    }
 }
 
 #[test]

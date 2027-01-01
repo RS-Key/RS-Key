@@ -311,6 +311,12 @@ files across the applets) and `OATH_SLOTS` (255 OATH credentials).
 `MAX_VALUE_BYTES` is 4078 bytes. File size, shared slots and available
 flash can limit a workload before it reaches an applet's slot count.
 
+All 256 passkeys can belong to one RP. The existing `EF_RP` count byte
+stores 1 through 254 directly. At 255 the firmware counts live `EF_CRED`
+headers matching the full RP hash. A delete or rollback recounts after
+the slot is gone, so the first deletion from 256 leaves 255 accounts.
+Existing records keep their offsets and sealed contents.
+
 ### Storage authority and recovery
 
 KVMAIN holds payloads. KVCNT holds two 44 KiB main-directory journals
@@ -358,7 +364,10 @@ interface mask. S resolves the effective identity before NS builds its
 descriptors. The effective VID also selects the default reader strings
 and the CCID ATR variant. The USB serial descriptor is `rs-key-0001`.
 Chip-derived identifiers used by the applets are separate from that
-descriptor. `FW_VERSION` sets the reported applet firmware version.
+descriptor. The secure side resolves the reported version from `EF_PHY`
+or the build default (`FW_VERSION`) once per boot. Applets use the
+snapshot in the file system and NS receives the same bytes in the USB
+identity. The model AAGUID and the release in attestations stay fixed.
 USB `bcdDevice` is the build counter described in [Versions](versioning.md).
 
 ## User presence
