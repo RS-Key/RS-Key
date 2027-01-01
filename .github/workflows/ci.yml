@@ -151,7 +151,10 @@ jobs:
 
       - name: Check host test evidence for this candidate
         id: reuse
-        if: needs.changes.outputs.pair != ''
+        if: >-
+          needs.changes.outputs.pair != '' ||
+          (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+           github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci/evidence.py

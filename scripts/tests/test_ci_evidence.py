@@ -183,6 +183,8 @@ class Actions:
         if "hit" in self.outputs:
             for step in steps:
                 step["conclusion"] = "skipped"
+            if self.job == "check":
+                steps.append(dict(OK, name="Run check.sh with verified host tests", number=len(steps) + 1))
         steps.append(dict(OK, name="CI evidence " + self.outputs["evidence"], number=len(steps) + 1))
         jobs = [dict(OK, name="changes")]
         for variant in VARIANTS.get(self.job, ("",)):
@@ -198,7 +200,7 @@ class Actions:
 
 
 @pytest.mark.parametrize(("name", "variant"), [
-    (name, variant) for name in ROWS for variant in VARIANTS.get(name, ("",))
+    (name, variant) for name in ROWS | PAIR_ROWS for variant in VARIANTS.get(name, ("",))
 ])
 def test_push_pr_and_merge_cite_an_executed_row(tmp_path, name, variant):
     ci = Actions(tmp_path, name, variant)
@@ -210,6 +212,11 @@ def test_push_pr_and_merge_cite_an_executed_row(tmp_path, name, variant):
     ci.finish()
     ci.start("main")
     assert ci.lookup() and "run 10, attempt 1" in ci.summary
+    if name == "check":
+        gate = ci.checked["steps"][-2]
+        gate["conclusion"] = "skipped"
+        assert not ci.lookup()
+        gate.update(OK)
     ci.runs[1]["run_attempt"] = 2
     assert not ci.lookup()
 
@@ -395,7 +402,46 @@ def test_same_candidate_only(tmp_path, job, variant, event):
         ci.matrix["total_count"] -= 1
         assert not ci.lookup()
     ci.start("main")
-    assert not ci.lookup() and not ci.outputs
+    # Only the host PR that ran first still has complete evidence here.
+    assert ci.lookup() == (job == "check" and event == PR)
+    assert "head" not in ci.outputs
+
+
+@pytest.mark.parametrize(("job", "variant"), [
+    ("check", ""), ("clients", "ubuntu-24.04"), ("clients", "ubuntu-24.04-arm"),
+])
+def test_main_checks_the_same_head_and_base(tmp_path, job, variant):
+    ci = Actions(tmp_path, job, variant)
+    ci.start(PR)
+    assert not ci.lookup()
+    ci.finish()
+    tested = ci.current
+    ci.start("main")
+    assert ci.lookup() and ci.outputs["evidence"].split()[0] == ci.current != tested
+    assert "head" not in ci.outputs and "merged PR" in ci.summary
+    guard = workflow(job).split("id: reuse\n")[1].split("env:")[0]
+    assert "github.ref == 'refs/heads/main'" in guard and "github.event_name == 'push'" in guard
+    if job == "clients":
+        assert "client_mode == 'full'" in guard
+        ci.env["GUEST_INPUTS"] = "c" * 64
+        assert not ci.lookup() and "head" not in ci.outputs
+        ci.env["GUEST_INPUTS"] = "b" * 64
+    for sha in (tested, ci.current):
+        obj = ci.api["git/commits/" + sha]
+        obj["parents"].reverse()
+        assert not ci.lookup()
+        obj["parents"].reverse()
+    ci.event["before"] = ci.head
+    assert not ci.lookup()
+    ci.event["before"] = ci.base
+    ci.runs[0]["conclusion"] = "cancelled"
+    assert not ci.lookup()
+    ci.runs[0].update(OK)
+    assert ci.lookup()
+    before = ci.head
+    ci.change()
+    ci.start(PR, before)
+    assert not ci.lookup()
 
 
 def test_reuse_never_replaces_sha_sensitive_checks():

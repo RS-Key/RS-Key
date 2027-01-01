@@ -828,17 +828,19 @@ against the previous successful run on the same base. A failed or
 cancelled run breaks that chain. Missing evidence, a rerun or an
 incomplete matrix sends the job through its usual commands.
 
-Two more results can be shared only between a push to `dev` and its
-current PR on the same head and base.
+Two more checks can share results across `dev`, its PR and the merge into
+`main` only for the same head and base. If the PR used a result from
+`dev`, the merge job verifies both the PR and the original execution.
 
-- `check.sh` can reuse the host Cargo test rows. Both events still run
+- `check.sh` can reuse the host Cargo test rows. Each event still runs
   the rest of the script, including the firmware builds, dependency
   audits and Git history scan. When `check` is out of scope, `docs`
   runs the history scan and workflow lint.
 - Each full Linux client job can reuse the guest tests for its own
-  architecture. The guests run the launcher built from the verified
+  architecture. Shared tests use the launcher built from the verified
   `dev` head. CI compares the VM inputs, ROM bytes, SDK wheel, Python
-  packages and Docker tools. The package build and TypeScript startup
+  packages and Docker tools. If any input differs, `main` runs the guest
+  tests with its own launcher. The package build and TypeScript startup
   check always use the event's own revision.
 
 The [guest Dockerfile](https://github.com/RS-Key/RS-Key/blob/main/tests/compat/guest/examples/Dockerfile)

@@ -141,7 +141,7 @@ class Row:
         return "ci" if self.job in ("check", "proofs", "knob-builds") else "integration"
 
     @property
-    def pair_only(self):
+    def same_head(self):
         return self.job in ("check", "clients")
 
     @property
@@ -182,8 +182,7 @@ class Row:
         if self.job == "check":
             require(env["HOST_TARGET"] == "x86_64-unknown-linux-gnu")
             tools.append(env["HOST_TARGET"])
-        if self.pair_only:
-            require(not pr.main)
+        if self.same_head:
             inputs = [pr.head, tree(pr.head)]
         else:
             inputs = git("ls-files", "-sz", "--", ".", ":(exclude)docs/guides/*.md")
@@ -237,6 +236,9 @@ def checked_row(run, row, key, pr, previous):
         step = one(s for s in steps if s["name"] == name)
         require(step["number"] < marker["number"] and step["status"] == "completed")
         require(step["conclusion"] == ("success" if source == "0" else "skipped"))
+    if row.job == "check" and source != "0":
+        gate = one(s for s in steps if s["name"] == "Run check.sh with verified host tests")
+        require(successful(gate) and gate["number"] < marker["number"])
     return job["id"], int(source)
 
 
@@ -247,7 +249,7 @@ def find_source(event, row, pr, key, workflow_id):
     prior = os.environ["GITHUB_REF"] == DEV or event.get("action") == "synchronize"
     head = pr.head
     previous = False
-    if prior and not row.pair_only:
+    if prior and not row.same_head:
         # Use the immediate predecessor, never search past a red or cancelled
         # run. GitHub updates pull_requests[].head.sha on old runs.
         before = sha(event["before"])
@@ -286,6 +288,7 @@ def find_source(event, row, pr, key, workflow_id):
         revision = sha(origin["head_sha"])
         require(origin["event"] in (PR, "push") and source != run_id)
         if revision != head:
+            require(not row.same_head)
             guides_only(revision, head)
             for run in runs:
                 if run["event"] == PR and source < run["id"] < run_id:
@@ -329,7 +332,7 @@ def main():
         origin = run_id
     with Path(env["GITHUB_OUTPUT"]).open("a") as output:
         print(f"evidence={env['GITHUB_SHA']} {key} {origin}", file=output)
-        if row.job == "clients":
+        if row.job == "clients" and not pr.main:
             print(f"head={pr.head}", file=output)
         if origin:
             print("hit=true", file=output)

@@ -374,7 +374,11 @@ jobs:
 
       - name: Check both guest transports for this architecture
         id: reuse
-        if: needs.changes.outputs.pair != '' && needs.changes.outputs.client_mode == 'full'
+        if: >-
+          needs.changes.outputs.client_mode == 'full' &&
+          (needs.changes.outputs.pair != '' ||
+           (github.repository_id == '1266469959' && github.run_attempt == 1 &&
+            github.event_name == 'push' && github.ref == 'refs/heads/main'))
         env:
           GH_TOKEN: ${{ github.token }}
           VARIANT: ${{ matrix.runner }}
