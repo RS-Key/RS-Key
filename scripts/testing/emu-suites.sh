@@ -164,6 +164,7 @@ fi
 echo
 echo "== third_party: ykman's own device tests (Yubico card identity)"
 yk=0
+python tests/ykman_emu.py "$EMU" "$WORK/ykman.store"
 start_emu ykman --yubico --auto-touch-ms 1
 python tests/third_party.py ykman -q || yk=$?
 stop_emu

@@ -405,8 +405,14 @@ give the scope of recorded runs.
 
 `tests/third_party.py` runs upstream tests using the client's own stack.
 The OpenPGP suites exercise card commands and status words. Yubico's
-`ykman` tests cover PIV, OATH, OTP, OpenPGP and management. Over the card
-socket they can see CCID only. The pico-fido suite and selected
+`ykman` tests cover PIV, OATH, OTP, OpenPGP and management. The USB and
+socket suites set the [reported version](versioning.md#firmware-version)
+to 5.8.0 on fresh virtual keys for these tests. This lets `ykman` select
+the expected OTP and PIV protocols. A cold start checks that the override
+took effect and preserved the actual release and USB build counter.
+The default USB identity is tested separately with the RS-Key version.
+
+Over the card socket `ykman` can see CCID only. The pico-fido suite and selected
 `python-fido2` suites use an appropriate USB path. A runner records cases
 outside the interface or advertised feature set separately.
 
