@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import textwrap
 
 import pytest
 
@@ -410,6 +411,34 @@ def test_reuse_never_replaces_sha_sensitive_checks():
     assert "if: steps.reuse.outputs.hit != 'true'" in check
     assert "if: steps.reuse.outputs.hit == 'true'" in check
     assert check.count("RSK_HOST_EVIDENCE: ${{ steps.reuse.outputs.evidence }}") == 1
+
+
+def test_guest_fingerprint_receives_the_sdk_wheel(tmp_path):
+    step = workflow("clients").split("      - name: Prepare the guest VM")[1].split("\n      - name:")[0]
+    script = textwrap.dedent(step.split("        run: |\n")[1])
+    script = script[script.index("wheel=("):]
+    for tool in ("python", "docker"):
+        (tmp_path / tool).symlink_to("/usr/bin/true")
+    jq = tmp_path / "jq"
+    jq.write_text('#!/bin/sh\necho "$WORK/rom"\n')
+    jq.chmod(0o755)
+    work = tmp_path / "guest inputs"
+    wheel = work / "sdk-wheel-dist" / "sdk.whl"
+    wheel.parent.mkdir(parents=True)
+    wheel.touch()
+    (work / "rom").touch()
+    (tmp_path / "tests.tar").touch()
+    output = tmp_path / "out"
+    env = dict(os.environ, WORK=str(work), GITHUB_OUTPUT=str(output), PATH=f"{tmp_path}:{os.environ['PATH']}")
+    for present in (True, False):
+        output.write_text("")
+        subprocess.run(["bash", "-ec", script], cwd=tmp_path, env=env, check=True)
+        if present:
+            assert re.fullmatch(r"inputs=[0-9a-f]{64}\n", output.read_text())
+            assert str(wheel.resolve()) in (work / "inputs").read_text()
+            wheel.unlink()
+        else:
+            assert not output.read_text()
 
 
 def test_host_receipt_limited_to_current_upstream_check(tmp_path):

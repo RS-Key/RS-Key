@@ -355,10 +355,10 @@ jobs:
           wheel=("$WORK"/sdk-wheel-dist/*.whl)
           python -I -m pip install --only-binary=:all: --report "$WORK/install.json" "${wheel[0]}[pytest]"
           # The ROM path contains the launcher's revision. Compare its bytes.
-          if bash -eo pipefail > "$WORK/inputs" <<'INPUTS'
+          if bash -euo pipefail -s -- "${wheel[0]}" > "$WORK/inputs" <<'INPUTS'
             jq -Sc 'del(.rom)' "$WORK/resources.json"
             sha256sum "$(jq -er .rom "$WORK/resources.json")" | cut -d' ' -f1
-            readlink -f tests.tar "${wheel[0]}"
+            readlink -e tests.tar "$1"
             python -VV
             python -I -m pip list --format=json --disable-pip-version-check
             jq -ec '[.install[].download_info.archive_info.hashes.sha256] | sort |
