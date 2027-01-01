@@ -109,8 +109,23 @@ def test_dev_scope_keeps_unmerged_code_in_view(scope_history):
 
     head = commit("crates/rsk-fido/src/large.rs", "const _: () = ();\n" * 2100)
     commit("crates/rsk-fido/src/state_kani.rs", "// a Kani fixture\n" * 4000)
-    assert scope("pull_request", "refs/pull/149/merge", "")["mutants_shards"] == '["1/3","2/3","3/3"]'
+    assert json.loads(scope("pull_request", "refs/pull/149/merge", "")["mutants_shards"]) == [
+        f"{i}/17" for i in range(1, 18)
+    ]
     assert scope("push", "refs/heads/dev", head)["mutants_shards"] == '["1/1"]'
+
+
+@pytest.mark.parametrize("lines, count", [(128, 1), (129, 2), (831, 7), (4097, 32)])
+def test_mutation_shards_for_production_lines(scope_history, lines, count):
+    git, commit, scope = scope_history
+    git("init", "-q")
+    base = commit("README.md")
+    git("update-ref", "refs/remotes/origin/main", base)
+    commit("crates/rsk-fido/src/lib.rs", "const _: () = ();\n" * lines)
+    for event, ref in [("push", "refs/heads/dev"), ("pull_request", "refs/pull/193/merge")]:
+        result = scope(event, ref, base)
+        assert result["mutants_base"] == base
+        assert json.loads(result["mutants_shards"]) == [f"{i}/{count}" for i in range(1, count + 1)]
 
 
 def test_only_modifying_existing_guides_can_use_the_short_pr_path(scope_history):

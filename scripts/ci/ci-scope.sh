@@ -186,7 +186,13 @@ mutant_shards() {
   if [ -n "$baseline" ] && stats="$(git diff --numstat "$baseline" HEAD -- ':(glob)crates/**/*.rs' \
     ':(exclude,glob)**/*_kani.rs' ':(exclude,glob)**/kani.rs' \
     ':(exclude,glob)**/*_tests.rs' ':(exclude,glob)**/tests.rs')"; then
-    shards="$(awk '{ lines += $1 } END { n = int((lines + 1023) / 1024); print (n < 1 ? 1 : (n > 32 ? 32 : n)) }' <<<"$stats")"
+    # 831 added lines produced 347 mutations and exhausted a 150-minute job.
+    shards="$(awk -v target=128 '
+      { lines += $1 }
+      END {
+        n = int((lines + target - 1) / target)
+        print (n < 1 ? 1 : (n > 32 ? 32 : n))
+      }' <<<"$stats")"
   fi
   awk -v n="$shards" 'BEGIN {
     printf "mutants_shards=["

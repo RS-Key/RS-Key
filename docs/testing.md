@@ -624,8 +624,10 @@ change, `--in-diff HEAD` limits the run to the working diff. On pull requests to
 `dev` and `main`, the `mutants-pr` status requires both mutation checks. The
 baseline check compares the accepted entries against the generated lists on the
 base and proposed merge, and rejects new missing entries. The diff shards
-reject unaccepted survivors and mutation timeouts. CI divides large diffs into
-round-robin shards over the same candidate list. The separate workflow lets
+reject unaccepted survivors and mutation timeouts. CI plans one shard per
+128 added production Rust lines in the crates, rounded up and capped at 32.
+Each shard takes its turn through the same candidate list in round-robin order.
+The separate workflow lets
 firmware previews publish from a successful `ci` run. Diff results on
 `dev` pushes are advisory. The deep workflow compares the broad run with
 the accepted survivor list.
