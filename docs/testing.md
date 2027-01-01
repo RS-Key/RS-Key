@@ -847,8 +847,24 @@ architectures together. For a Debian snapshot update, verify the signed
 indexes and refresh both hashes. For Python, include the hashes of all
 transitive wheels on both architectures.
 
-Previews and mutations run on their own inputs. Nightly, manual and
-release runs never use PR job results.
+Mutation checks always select the full PR diff and run the baseline check.
+For an update to the same upstream `dev` to `main` PR, each shard can use a
+successful required execution from the preceding revision. This applies
+only to edits to existing guides, top-level Markdown pages under `docs/`,
+the `ci.yml` or `integration.yml` workflow, or `test_ci_evidence.py`.
+CI checks every intervening commit and both parents of each test merge.
+The base, shard number and count, ordered mutation list, pinned container,
+Nix environment and Docker engine must match. See the
+[verifier](https://github.com/RS-Key/RS-Key/blob/main/scripts/ci/mutation_evidence.py).
+
+If a sibling was cancelled, only the completed shards qualify. A missing,
+skipped, failed or cancelled shard must run again. Each reuse links to
+the original execution and checks the intervening results. A change to
+Rust code, tests, fixtures, mutation policy or the mutation workflow
+itself requires fresh executions. Advisory push results never qualify.
+
+Previews run on their own inputs. Nightly, manual and release runs never
+use PR job results.
 
 ## Reproducing a result
 

@@ -45,7 +45,7 @@ GUEST_INPUT='^(firmware/|crates/rsk-(usb|phy|sdk|device|vendor|mgmt|rescue|fido|
 # `firmware/` — thumbv8m-only, and no harness can live there — and not the nix
 # tree, since Kani is the one tool deliberately outside it.
 PROOFS='^(crates/|Cargo\.(toml|lock)$|scripts/testing/kani\.sh$|\.github/workflows/ci\.yml$)'
-MUTANTS='^(crates/|Cargo\.(toml|lock)$|\.cargo/|\.config/nextest\.toml$|rust-toolchain\.toml$|nix/devshells\.nix$|flake\.(nix|lock)$|scripts/(mutants/mutants-[^/]+|ci/ci-scope\.sh)$|\.github/workflows/mutants\.yml$)'
+MUTANTS='^(crates/|Cargo\.(toml|lock)$|\.cargo/|\.config/nextest\.toml$|rust-toolchain\.toml$|nix/devshells\.nix$|flake\.(nix|lock)$|scripts/(mutants/mutants-[^/]+|ci/(ci-scope\.sh|(mutation_)?evidence\.py))$|\.github/workflows/mutants\.yml$)'
 
 # The security-state surface the sequence proofs model, and the reason those are
 # worth twelve minutes on a pull request rather than a day later: the FIDO token
@@ -261,6 +261,7 @@ crates/rsk-fido/src/getinfo.rs"                              "firmware=true emul
   check "accepted mutants"      "scripts/mutants/mutants-accepted.txt" "mutants=true proofs=false"
   check "mutation toolchain"    "flake.lock"                  "mutants=true"
   check "mutation workflow"     ".github/workflows/mutants.yml" "mutants=true"
+  check "mutation evidence"     "scripts/ci/mutation_evidence.py" "mutants=true"
   check "a doc alone, mutants"  "docs/guides/display.md"       "mutants=false"
 
   if [ "$fails" -eq 0 ]; then

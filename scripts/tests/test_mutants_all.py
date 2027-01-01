@@ -428,6 +428,9 @@ def test_the_container_launcher_enforces_the_whole_tree_limit(tree):
                  "--security-opt=no-new-privileges", "--init"]:
         assert flag in argv, f"the actual launcher must enforce {flag}"
     assert argv[argv.index("--name") + 1] == "rsk-mutants-safe"
+    image = argv[argv.index("sh") - 1]
+    assert image.startswith("nixos/nix@sha256:") and len(image.split(":")[-1]) == 64
+    assert "nixos/nix:latest" not in script.read_text()
     assert not any("dst=/work" in arg for arg in argv)
     command = [line.strip() for line in argv[argv.index("sh"):]]
     assert command[:2] == ["sh", "-ec"]
@@ -768,6 +771,24 @@ def test_advisory_does_not_accept_a_tool_error_with_a_summary(tree):
     code, out = tree.run("--in-diff", "HEAD", "--advisory")
     assert code == 1, out
     assert "failed with exit code 70" in out
+
+
+def test_list_diff_matches_the_required_shard_without_testing(tree):
+    (tree.fake / "diff-list").write_text(f"{F}\n{G1}\n")
+    tree.outcomes(caught=[F, G1])
+    tree.summary("2 mutants tested in 1s: 2 caught")
+    selection = tree.root / "target/mutants/mutants.out/selection.txt"
+    code, out = tree.run("--list-diff", "HEAD", MUTANTS_SHARD="3/4")
+    assert code == 0, out
+    assert "--list" in (tree.fake / "argv").read_text().splitlines()
+    assert selection.read_text() == f"{F}\n{G1}\n"
+    args = (tree.fake / "list-argv").read_text().splitlines()
+    assert args[args.index("--shard") + 1] == "2/4"
+    selection.unlink()
+    code, out = tree.run("--in-diff", "HEAD", "--required", MUTANTS_SHARD="3/4")
+    assert code == 0, out
+    assert "--list" not in (tree.fake / "argv").read_text().splitlines()
+    assert selection.read_text() == f"{F}\n{G1}\n"
 
 
 def test_in_diff_shards_both_listing_and_execution(tree):

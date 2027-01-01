@@ -49,8 +49,9 @@ roster_only=false
 case "${1:-}" in
   "") ;;
   --in-diff) base="${2:-origin/main}"; policy="${3:-}" ;;
+  --list-diff) base="${2:?--list-diff requires a base commit}" ;;
   --check-baseline) base="${2:?--check-baseline requires a base commit}"; roster_only=true ;;
-  *) echo "usage: $0 [--in-diff [<base>] [--advisory|--required]] | --check-baseline <base>" >&2; exit 2 ;;
+  *) echo "usage: $0 [--in-diff [<base>] [--advisory|--required]] | --check-baseline <base> | --list-diff <base>" >&2; exit 2 ;;
 esac
 case "$policy" in
   ""|--advisory|--required) ;;
@@ -216,6 +217,11 @@ if [ -n "$base" ]; then
   n="$(grep -cE '^crates/' "$tmp/list" || true)"
   echo "in-diff: ${n} mutants on the lines this tree changes against ${base} (${mb:0:12})"
   [ "$n" -gt 0 ] || exit 0
+  if [ "$1" = --list-diff ]; then
+    mkdir -p "$OUT/mutants.out"
+    cp "$tmp/list" "$OUT/mutants.out/selection.txt"
+    exit 0
+  fi
   status=0
   workspace_mutants "${selection[@]}" \
     -j 1 --output "$OUT" 2>&1 | tee "$tmp/log" || status=$?
@@ -229,6 +235,9 @@ if [ -n "$base" ]; then
     *) echo "::error::in-diff run failed with exit code $status" >&2; exit 1 ;;
   esac
   echo "mutants: in-diff, ${summary}"
+  if [ "$policy" = --required ]; then
+    cp "$tmp/list" "$OUT/mutants.out/selection.txt"
+  fi
   names "$OUT/mutants.out/missed.txt" > "$tmp/missed"
   if [ -s "$tmp/missed" ]; then
     echo "$(grep -c . "$tmp/missed") mutant(s) on this diff's lines survived — each is a test to write or a reason to state:"

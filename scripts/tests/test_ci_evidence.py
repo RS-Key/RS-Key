@@ -25,10 +25,11 @@ PAIR_ROWS = {
     "check": ("ci", "Run check.sh including host tests"),
     "clients": ("integration", "Exercise USB/IP and usbredir in the guest"),
 }
+MUTATION_ROW = {"diff": ("mutants", "mutants over the changed lines")}
 
 
 def workflow(job):
-    name, _ = (ROWS | PAIR_ROWS)[job]
+    name, _ = (ROWS | PAIR_ROWS | MUTATION_ROW)[job]
     text = (ROOT / f".github/workflows/{name}.yml").read_text()
     return re.split(r"\n  [a-z-]+:\n", text.split(f"\n  {job}:\n", 1)[1])[0]
 
@@ -52,6 +53,7 @@ REPO = {"id": 1266469959}
 OK = {"status": "completed", "conclusion": "success"}
 PR = "pull_request"
 VARIANTS = {
+    "diff": ("1/2", "2/2"),
     "clients": ("ubuntu-24.04", "ubuntu-24.04-arm"),
     "image": ("platform", "operations-core", "rsa-piv-4096", "rsa-openpgp", "rsa-openpgp-4096"),
     "knob-builds": ("vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc"),
@@ -94,7 +96,7 @@ class Actions:
         self.base = self.commit("docs/guides/device.md", "old")
         self.head = self.commit("firmware/usb.rs", "usb")
         self.runs = []
-        self.workflow, self.test = (ROWS | PAIR_ROWS)[job]
+        self.workflow, self.test = (ROWS | PAIR_ROWS | MUTATION_ROW)[job]
         self.listing = f"actions/workflows/{self.workflow}.yml/runs?branch=dev&per_page=30"
         self.api[self.listing] = {"workflow_runs": self.runs}
         self.env = {"HOST_TARGET": "x86_64-unknown-linux-gnu"}
