@@ -342,8 +342,6 @@ crates/rsk-rescue/src/boot_status.rs: replace | with ^
 crates/rsk-rescue/src/boot_status.rs: replace | with ^
 crates/rsk-rescue/src/boot_status.rs: replace | with ^
 crates/rsk-rescue/src/boot_status.rs: replace | with ^ in read_status
-crates/rsk-sdk/src/lib.rs: replace | with ^
-crates/rsk-sdk/src/lib.rs: replace | with ^
 crates/rsk-sdk/src/apdu.rs: replace | with ^ in Apdu<'a>::is_served_over_ccid
 crates/rsk-sdk/src/sw.rs: replace | with ^ in Sw::retries
 crates/rsk-sdk/src/tlv.rs: replace | with ^ in <impl Iterator for Tlv<'a>>::next
@@ -879,8 +877,8 @@ crates/rsk-store/src/authenticated/counter_scan.rs: replace < with <= in scan_in
 crates/rsk-store/src/authenticated/managed.rs: replace > with < in Managed<F, C>::check_import_progress
 
 [empty-credential-prefix] Accepting Ok(Some(0)) through the widened match guard still reaches n<RECORD_PREFIX, which continues before inspecting the record or changing any counters. The same slot is skipped with no further backend calls; only read errors set unread.
-crates/rsk-fido/src/credential.rs: replace match guard n > 0 with true in credential_store
-crates/rsk-fido/src/credential.rs: replace > with >= in credential_store
+crates/rsk-fido/src/credential.rs: replace match guard n > 0 with true in plan_registration
+crates/rsk-fido/src/credential.rs: replace > with >= in plan_registration
 
 [bound-counter-frame-tail] Canonical private records are bounded by Slot::bytes or the public-PIN envelope, at most BUFFER_BYTES; Storage refuses direct bucket reads/writes. read_bound_frame fills only ENTRY_BYTES plus the padded value, so enlarged mirrored frames retain equal unused zero tails and return the same payload. Out-of-format private payloads are outside this domain; stack space and wipe cost differ.
 crates/rsk-store/src/authenticated/counter_read.rs: replace + with * in Counters<F>::read_proven
