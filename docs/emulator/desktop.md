@@ -45,6 +45,19 @@ recheck it in **Settings → USB/IP**, then start the key again.
 Already started `alice` from the [CLI](cli.md)? Run `rsk-emu attach alice`
 to open it in the desktop. Both interfaces control the same key.
 
+## Send a request without a USB driver
+
+1. Create a temporary key with **Export only (USB/IP)** enabled.
+   Choose Native or Picoem. Leave automatic confirmation off to answer
+   prompts yourself.
+2. Select your key and choose **Requests → Connect to virtual USB**.
+   If a system client already owns the key, use another temporary key.
+3. Send [GetInfo](web.md#send-a-device-command) or [register a test
+   passkey](web.md#register-and-sign-in). Approve on the selected board.
+   Check the reply in **Workbench** or **Timeline**.
+4. Choose **Release virtual USB** in **Requests** before attaching a
+   different USB/IP client.
+
 ## Follow one request
 
 | View | What to look for |

@@ -12,7 +12,7 @@ after each answer.
 Use a temporary Native button key with manual confirmation. If you
 connected one during installation, keep it running. Disconnect physical
 keys and use a single test tab. Without a USB client you can
-[check the export](#without-a-usb-driver) or [try a display UF2](web.md).
+[check the export](#without-a-usb-driver) or [try a key in this tab](web.md).
 
 ## Start the sample site
 

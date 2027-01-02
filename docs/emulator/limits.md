@@ -69,6 +69,19 @@ memory in a Picoem store is part of the test state. Copying that store
 says nothing about irreversible fuse operations on a board. See the
 [hardware assumptions](../threat-model.md) and [tested combinations](compatibility.md).
 
+## Requests in the emulator
+
+**Requests** talks to one selected virtual key. The client supplies the
+test origin and RP ID. A successful sign-in checks the returned signature
+against the registered public key. It cannot establish that a browser
+would allow that origin, that the operating system would find the key,
+or that a relying party trusts the attestation certificate. Check those
+separately with [a system client](first-key.md) and your own relying party.
+
+The [browser emulator](web.md) runs Picoem inside a worker. It has no
+system USB/IP connection. A saved key and the test client's registration
+have separate lifetimes. Saving the key does not save the test account.
+
 ## Protect test data
 
 ### Before a run

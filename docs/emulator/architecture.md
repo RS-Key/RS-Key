@@ -133,8 +133,13 @@ restore the registration.
 ## Find the implementation
 
 The paths below start in [rsk-emu/src](https://github.com/RS-Key/rsk-emu/tree/main/src).
-The desktop and browser share the [board model](https://github.com/RS-Key/rsk-emu/tree/main/chip/src).
-The [browser host](web.md) lives in [web/](https://github.com/RS-Key/rsk-emu/tree/main/web).
+The desktop and browser share the [board model](https://github.com/RS-Key/rsk-emu/tree/main/chip/src),
+the screens in `app/ui` and the Requests client in `app/ui/composer`.
+On desktop the client opens the selected owner's USB/IP export.
+The [browser host](web.md) uses [web/](https://github.com/RS-Key/rsk-emu/tree/main/web)
+to run one Picoem worker per key. A session number ties input, frames and
+replies to that worker. The browser holds a lock on each open saved key
+so a second tab cannot overwrite its flash.
 
 If the owner no longer answers, check for
 [an interrupted session](recovery.md) before opening another copy.
