@@ -265,9 +265,9 @@ fn init_allocates_distinct_channels_and_resynchronizes_the_existing_one() {
                 &body[12..],
                 [
                     CTAPHID_IF_VERSION,
-                    VERSION_MAJOR,
-                    VERSION_MINOR,
-                    VERSION_BUILD,
+                    rsk_sdk::FIRMWARE_VERSION.0,
+                    rsk_sdk::FIRMWARE_VERSION.1,
+                    rsk_sdk::FIRMWARE_VERSION.2,
                     CAPFLAG_CBOR
                 ]
             );
@@ -333,7 +333,12 @@ fn native_commands_reply_without_calling_an_applet() {
                 (
                     OWNER,
                     CTAPHID_VERSION,
-                    vec![VERSION_MAJOR, VERSION_MINOR, VERSION_BUILD, 0]
+                    vec![
+                        rsk_sdk::FIRMWARE_VERSION.0,
+                        rsk_sdk::FIRMWARE_VERSION.1,
+                        rsk_sdk::FIRMWARE_VERSION.2,
+                        0
+                    ]
                 ),
                 (OWNER, CTAPHID_UUID, DEVICE_UUID.to_vec()),
             ]

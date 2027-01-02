@@ -2,3 +2,5 @@
 # Copyright (C) 2026 RS-Key contributors
 
 """USB applet capture and offline comparison helpers."""
+
+VENDOR_COMMAND = 0x52

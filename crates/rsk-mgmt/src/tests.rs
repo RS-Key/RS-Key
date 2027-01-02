@@ -110,7 +110,19 @@ fn select_returns_version_string() {
     let mut fs = fs();
     let (sw, body) = select(&mut app, &mut fs);
     assert_eq!(sw, Sw::OK);
-    assert_eq!(&body, b"Virtual mgr - FW version 5.8.0");
+    let (a, b, c) = rsk_sdk::FIRMWARE_VERSION;
+    assert_eq!(
+        body,
+        std::format!("Virtual mgr - FW version {a}.{b}.{c}").as_bytes()
+    );
+    fs.set_boot_version([255, 0, 19], 0x0c1f);
+    assert_eq!(
+        select(&mut app, &mut fs),
+        (Sw::OK, b"Virtual mgr - FW version 255.0.19".to_vec())
+    );
+    let (sw, info) = process(&mut app, &mut fs, &[0, INS_READ_CONFIG, 0, 0, 0]);
+    assert_eq!(sw, Sw::OK);
+    assert_eq!(tlv_get(&info[1..], TAG_VERSION), Some(&[255, 0, 19][..]));
 }
 
 #[test]
@@ -123,7 +135,8 @@ fn read_config_reports_version_caps_serial() {
     // Leading overall-length byte.
     assert_eq!(body[0] as usize, body.len() - 1);
     let tlv = &body[1..];
-    assert_eq!(tlv_get(tlv, TAG_VERSION), Some(&[5u8, 8, 0][..]));
+    let (a, b, c) = rsk_sdk::FIRMWARE_VERSION;
+    assert_eq!(tlv_get(tlv, TAG_VERSION), Some(&[a, b, c][..]));
     assert_eq!(
         tlv_get(tlv, TAG_USB_SUPPORTED),
         Some(&SUPPORTED_CAPS.to_be_bytes()[..])

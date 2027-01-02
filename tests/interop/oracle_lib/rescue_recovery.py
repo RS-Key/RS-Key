@@ -23,7 +23,7 @@ def ready(session, layout):
 def whitelist(session):
     forbidden = [(0x10, selector, 0, bytes(32) if selector == 1 else b"x" if selector == 3 else b"") for selector in (0, 1, 2, 3, 255)]
     forbidden += [(0x1b, 0, 0, b"invalid"), (0x1c, 1, 0, b"\x06\x02\x00\x00"), (0x1c, 2, 2, bytes(4))]
-    forbidden += [(0x1e, selector, 0, b"") for selector in (0, 1, 2, 5, 9, 255)]
+    forbidden += [(0x1e, selector, 0, b"") for selector in (0, 1, 2, 5, 255)]
     forbidden += [(0x7e, 0, 0, b"")]
     for layout in LAYOUTS:
         with session.case("rescue.recovery.full-command-whitelist." + layout, ("R01", "R04", "R06", "R07", "G10", "G13", "G14")):
@@ -34,8 +34,11 @@ def whitelist(session):
             for ins, p1, p2, body in forbidden:
                 request(session, ins, p1, p2, body, expected=0x6581)
                 session.check("forbidden recovery command cannot initialize or alter readiness", request(session, 0x1e, 8), b"\x02\x00")
-            for selector, width in ((3, 3), (7, 2), (8, 2)):
+            for selector, width in ((3, 3), (7, 2), (8, 2), (9, 4)):
                 session.check("allowed recovery status has its declared width", len(request(session, 0x1e, selector)), width)
+            detail = request(session, 0x1e, 8, 1)
+            session.check("recovery stage has a defined code", len(detail) == 3 and detail[:2] == b"\x02\x00" and detail[2] <= 7)
+            session.check("recovery stage stays stable across reads", request(session, 0x1e, 8, 1), detail)
             result = session.apdu(codec.apdu(0x1e, 6, cla=0x80))
             session.check("rollback status is served or reports the platform's unavailable fuse reader", result.status in (0x9000, 0x6400))
             if result.status == 0x9000:

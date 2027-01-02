@@ -5,7 +5,13 @@
 
 <span id="rsk-tui--the-terminal-cockpit"></span>Open [`rsk-tui`](https://github.com/RS-Key/rsk-tui) to check a key,
 adjust the LED, back up a seed, read the audit journal, verify identity
-or reboot. The dashboard runs independently of the Python CLI.
+or reboot. The dashboard runs independently of the CLI.
+
+You can install rsk-tui 0.4.0 before updating the firmware. It reads
+the USB release number each time it opens a key and supports
+[both RS-Key 0.5.2 and 0.5.3](cli.md#match-the-client-to-the-firmware).
+If the dashboard cannot read that number, it still shows standard
+FIDO information and reports why vendor actions are unavailable.
 
 To look around first, [run the demo](#running-it) with no board attached.
 With a real key, check the selected device in **Overview** before taking

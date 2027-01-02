@@ -41,8 +41,9 @@ For the MSI, use the installer’s destination when you set PATH. For
 the ZIP, choose **Extract All** in File Explorer.
 
 Put the extracted files in a folder you control. This guide uses
-`%LOCALAPPDATA%\Programs\RS-Key Emulator`. You can double-click
-`rsk-emu.exe` there once you [install usbip-win2](#install-usbip-win2).
+`%LOCALAPPDATA%\Programs\RS-Key Emulator`. Keep **RS-Key Emulator.exe**
+and **rsk-emu.exe** together. The first opens the desktop without a
+console window. The second runs the emulator and its terminal commands.
 For the CLI or SDKs, [add the folder to PATH](#use-the-cli-from-any-folder).
 
 ## Build from source
@@ -65,15 +66,16 @@ For Native, build for Windows x64 as follows. To boot firmware on an
 emulated RP2350, [build with Picoem](source.md#include-picoem) instead.
 
 ```powershell
-cargo build --release --locked --target x86_64-pc-windows-msvc
+cargo build --release --locked --target x86_64-pc-windows-msvc --features windows-launcher
 ```
 
-After the build succeeds, copy the executable to your application folder.
+After the build succeeds, copy both executables to your application folder.
 
 ```powershell
 $bin = "$env:LOCALAPPDATA\Programs\RS-Key Emulator"
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
 Copy-Item .\target\x86_64-pc-windows-msvc\release\rsk-emu.exe $bin
+Copy-Item .\target\x86_64-pc-windows-msvc\release\rsk-emu-gui.exe "$bin\RS-Key Emulator.exe"
 ```
 
 If you set `CARGO_TARGET_DIR`, look for `x86_64-pc-windows-msvc\release`
@@ -126,7 +128,8 @@ another computer with a USB/IP client.
 
 ## Start a key in the desktop app
 
-Double-click `rsk-emu.exe` or run `rsk-emu` without arguments.
+Open **RS-Key Emulator** in Start or double-click **RS-Key Emulator.exe**
+in the extracted ZIP folder. From a terminal, run `rsk-emu` without arguments.
 
 1. Open **Settings → USB/IP → Open**. **USB client detected** means
    the app found `usbip.exe`. The next steps test the driver.

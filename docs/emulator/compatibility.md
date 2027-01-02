@@ -13,6 +13,9 @@ Record the OS, USB client and backend with the result.
 
 ## Local USB on three systems
 
+The table preserves the firmware version observed during the test.
+Default builds since RS-Key 0.5.3 report the RS-Key release number.
+
 On 23 December 2026 we ran the same disconnect and recovery test on
 **Native and Picoem** with a button board. Each row covers a separate
 temporary key launched with `--wait-pcsc`. The probes opened the FIDO HID
@@ -185,6 +188,27 @@ applies to the client, transport and board shown.
 The SDK consumer used the installed Python `3.0.0rc2` wheel and Node
 `3.0.0-rc.2` tarball for [saved state](sdk/operations.md) and
 [launch options](sdk/fields.md).
+
+## picotool in BOOTSEL
+
+We ran `picotool` 2.3.1 against disposable Picoem keys on Windows 11
+x64 (usbip-win2), macOS ARM64 (MacUSBIP) and Ubuntu 24.04 ARM64
+(VHCI). With emulator 0.1.3, both RP2350-One and RP2350-Touch-LCD-2.8
+passed the same checks on all three hosts.
+
+1. Read program, device, build and partition details with `info -a`.
+2. Write 256 and 1024 bytes to SRAM and 4096 bytes to an unused
+   sector of virtual flash. For each write, run `verify` and compare
+   a separate `save` byte for byte with the input.
+3. Restore the original sector, read it back and repeat `info -a`.
+4. Restart the firmware and check that the authenticator returns
+   on the same USB/IP port.
+
+Before the fix, Windows could request a 512-byte buffer for a 256-byte
+reply and time out. We did not reproduce that timeout on macOS or
+Linux. Windows sometimes took longer to expose the interfaces after
+reconnecting. The test covered [PICOBOOT](backends.md#use-picotool-with-picoem)
+and did not require the desktop to mount the volume.
 
 ## Where coverage stops
 

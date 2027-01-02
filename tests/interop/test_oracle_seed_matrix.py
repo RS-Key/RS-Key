@@ -43,7 +43,7 @@ class Peer(PinPeer):
         return Reply(output, "success" if status == 0 else "applet_error", status)
 
     def transfer(self, command, wire, deadline, observe):
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         sub, params = fields[1], fields.get(2, {})
@@ -73,7 +73,7 @@ class Peer(PinPeer):
             elif 3 not in fields:
                 status = 0x14
             else:
-                message = b"\xff" * 32 + bytes([0x41, sub]) + (codec.encode(params) if 2 in fields else b"")
+                message = b"\xff" * 32 + bytes([0x52, sub]) + (codec.encode(params) if 2 in fields else b"")
                 if sub == 2:
                     message += channel[1]
                 expected = hmac.digest(self.token, message, "sha256")[:16 if fields[3] == 1 else 32]

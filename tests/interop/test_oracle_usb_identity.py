@@ -114,7 +114,7 @@ class Model:
             self.pin.records.clear()
 
     def cbor(self, wire):
-        if wire[0] == 0x41:
+        if wire[0] == 0x52:
             fields = codec.decode(wire[1:])
             assert fields[1] in (5, 12, 13)
             if fields[1] == 5:

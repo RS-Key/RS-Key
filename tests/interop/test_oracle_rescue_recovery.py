@@ -40,9 +40,13 @@ class Card:
                 status = 0x6581 if self.layout == "incompatible" else 0x6985
         elif ins == 0x1f:
             status = 0x6700 if data else 0x6a86
-        elif ins == 0x1e and p1 in (3, 4, 6, 7, 8):
+        elif ins == 0x1e and p1 in (3, 4, 6, 7, 8, 9):
             if p1 == 8:
                 body = bytes([2, int(self.active)])
+                if p2 == 1:
+                    body += b"\xff" if self.defect == "bad-stage" else b"\x03"
+            elif p1 == 9:
+                body = b"\x01\x03\x00\x20"
             elif p1 == 4:
                 status = 0x6581 if self.defect == "RTC-not-whitelisted" else 0x6985
             elif p1 == 6:
@@ -59,6 +63,7 @@ class Card:
 
 @pytest.mark.parametrize("layout", rescue_recovery.LAYOUTS)
 @pytest.mark.parametrize("defect,needle", [(None, None), ("ordinary-app-reachable", "only rescue remains selectable"),
+    ("bad-stage", "recovery stage"),
     ("forbidden-command-served", "rescue response cause"), ("RTC-not-whitelisted", "recovery permits RTC"),
     ("occupied-setup-succeeds", "distinct cause")])
 def test_full_recovery_whitelist_and_prepared_negative_layouts(tmp_path, monkeypatch, layout, defect, needle):

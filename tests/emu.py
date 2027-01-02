@@ -200,6 +200,9 @@ def power_cycle():
 class EmuHid:
     """The subset of a `hid.device()` the suites use, over a TCP socket."""
 
+    # TCP has no USB descriptors. This fixture models the first build with vendor 0x52.
+    release_number = 0x0C1B
+
     def __init__(self):
         self.sock = None
 
@@ -247,6 +250,7 @@ def _enumerate(vid=0, pid=0):
     return [
         {
             "path": EMU_PATH,
+            "release_number": EmuHid.release_number,
             "vendor_id": 0x1209,
             # Match the firmware's RSKey preset and the native USB/IP backend.
             "product_id": 0xF1D2,

@@ -38,6 +38,6 @@ jobs:
       - name: publish preview firmware
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PREVIEW_API_URL: https://rskey.fob.wtf/api/previews
+          PREVIEW_API_URL: https://flash.rskey.dev/api/previews
           PREVIEW_PAGE_URL: https://flash.rskey.dev/preview
         run: node .github/scripts/publish-preview.mjs

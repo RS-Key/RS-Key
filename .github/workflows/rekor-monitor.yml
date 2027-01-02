@@ -1,97 +1,100 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 RS-Key contributors
 
-# Rekor transparency-log identity monitor — a supply-chain tripwire.
-#
-# Our releases sign keyless inside release-build.yml: cosign over SHA256SUMS
-# plus the SLSA build-provenance attestation, both recorded in the PUBLIC Rekor
-# transparency log (docs/supply-chain.md). That log is tamper-EVIDENT, not
-# tamper-proof — it only helps if someone actually watches it.
-#
-# Every hour this asks sigstore/rekor-monitor "did anything sign as an RS-Key
-# GitHub-Actions identity?" and files a GitHub issue with whatever it finds.
-# Every legitimate release adds entries from release-build.yml, so a couple of
-# EXPECTED issues per release are normal — confirm and close them.
-#
-# Check the repository and ref in the certificate. For the organization,
-# expect release-build.yml only at a known release tag. Investigate every
-# new signature under the previous namespace, including tag signatures.
-# The workflow path alone does not identify the calling repository.
-# We watch the WHOLE …/RS-Key/.github/workflows/ namespace, not just
-# release-build.yml: only release-build.yml ever signs legitimately, and it is
-# the only workflow here another repository can call, so a signature from any
-# other workflow path in this repo is itself the alarm.
-#
-# rekor-monitor ships no tags/releases, so the reusable workflow is pinned to a
-# main commit; Dependabot's weekly github-actions group keeps the pin fresh.
-
+# Watch both the current and previous GitHub Actions namespaces. The signed
+# tree head proves consistency, while separate cursors record actual coverage.
 name: rekor-monitor
 
 on:
   schedule:
-    - cron: "23 * * * *" # hourly at :23 — upstream-recommended cadence (off the top of the hour, which GitHub heavily contends)
+    - cron: "23 * * * *"
   workflow_dispatch:
+    inputs:
+      backfill:
+        description: Resume the historical interval instead of the current one
+        type: boolean
+        default: false
 
-# Deny everything at the top; the job below grants exactly what the reusable
-# workflow needs and nothing more.
 permissions: {}
 
 concurrency:
   group: rekor-monitor
-  cancel-in-progress: false # never abort a run mid-checkpoint
+  cancel-in-progress: false
 
 jobs:
-  # Self-heal the "death spiral". rekor-monitor persists its log position as a
-  # `checkpoint` GH artifact. If a run is cancelled by the reusable workflow's
-  # 60-min job timeout BEFORE it uploads a fresh checkpoint, the stale one is
-  # reused forever and every later run re-scans an ever-growing slice of the
-  # (~1.75-billion-entry, +400k/hr) Rekor log → another timeout → the monitor is
-  # wedged until the artifact is deleted by hand (happened 2026-06-20). This caps
-  # the damage at ONE cancelled run: if the previous run did not finish, drop the
-  # stuck checkpoint so the monitor below re-seeds to the current log size. The
-  # step is best-effort and always exits 0 — it must never block the monitor.
-  preflight:
+  monitor:
+    if: github.repository == 'RS-Key/RS-Key' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
-      actions: write # read run conclusions + delete the stuck checkpoint artifact
+      contents: read
+      actions: read
+    outputs:
+      indices: ${{ steps.read.outputs.indices }}
     steps:
-      - name: Reset a stuck checkpoint after a cancelled run
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sigstore/rekor-monitor
+          ref: 50847dce81efa8d76093c64e08ba48d2c21399c3
+          path: monitor
+          persist-credentials: false
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: monitor/go.mod
+          cache-dependency-path: monitor/go.sum
+      - name: Test and build with the pinned monitor's module and checksums
+        run: |
+          mkdir monitor/cmd/rskeywatch
+          cp scripts/ci/rekor/*.go monitor/cmd/rskeywatch/
+          cd monitor
+          go test -mod=readonly ./cmd/rskeywatch
+          go build -mod=readonly -o ../watch ./cmd/rskeywatch
+      - name: Recover the last successful scan on main
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          last=$(gh api "repos/$REPO/actions/workflows/rekor-monitor.yml/runs?status=completed&per_page=1" \
-                   --jq '.workflow_runs[0].conclusion // "none"' 2>/dev/null || echo "none")
-          echo "previous completed rekor-monitor run: $last"
-          case "$last" in
-            cancelled | timed_out)
-              echo "::warning::previous run did not finish — deleting the stuck checkpoint so the monitor re-seeds"
-              gh api "repos/$REPO/actions/artifacts?name=checkpoint&per_page=100" \
-                --jq '.artifacts[].id' 2>/dev/null |
-                while read -r id; do
-                  gh api -X DELETE "repos/$REPO/actions/artifacts/$id" 2>/dev/null &&
-                    echo "deleted checkpoint artifact $id"
-                done
-              ;;
-            *)
-              echo "checkpoint healthy — nothing to reset"
-              ;;
-          esac
-          exit 0
+        run: python3 scripts/ci/rekor/restore.py
+      - name: Check signed heads and inspect contiguous batches
+        id: read
+        env:
+          REPLAY: ${{ inputs.backfill || false }}
+        run: ./watch -backfill="$REPLAY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rekor-state-${{ github.run_id }}-${{ github.run_attempt }}
+          path: state.json
+          if-no-files-found: error
 
-  monitor:
-    needs: preflight
+  report:
+    needs: monitor
+    if: always() && needs.monitor.result != 'skipped' && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: read # checkout the reusable workflow
-      issues: write # file an issue when a watched identity appears
-      id-token: write # detect the running repo/ref for the reusable workflow
-    uses: sigstore/rekor-monitor/.github/workflows/reusable_monitoring.yml@50847dce81efa8d76093c64e08ba48d2c21399c3 # main @ 2026-06-18
-    with:
-      file_issue: true
-      once: true
-      config: |
-        monitoredValues:
-          certIdentities:
-            - certSubject: '^https://github\.com/(RS-Key|TheMaxMur)/RS-Key/\.github/workflows/.*$'
-              issuers:
-                - '^https://token\.actions\.githubusercontent\.com$'
+      issues: write
+    steps:
+      - name: Report monitoring failures or matching identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RESULT: ${{ needs.monitor.result }}
+          INDICES: ${{ needs.monitor.outputs.indices }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          if [[ $RESULT != success || -z $INDICES ]]; then
+            title='Rekor monitoring failure'
+            issue=$(gh issue list --state open --search "in:title \"$title\"" \
+              --json title,number --jq '[.[] | select(.title=="Rekor monitoring failure")][0].number // empty')
+            if [[ -z $issue ]]; then
+              gh issue create --title "$title" --body "Review the unverified interval in $url."
+            else
+              gh issue comment "$issue" --body "Check the unverified interval in $url."
+            fi
+            exit 1
+          fi
+          if [[ $INDICES != '[]' ]]; then
+            gh issue create --title 'RS-Key workflow identity found in Rekor' \
+              --body "Inspect the repository, workflow and ref at Rekor indices $INDICES. Expected signatures come from release-build.yml on a known RS-Key release tag. Investigate every signature in the previous namespace. See $url."
+          fi

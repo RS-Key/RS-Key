@@ -19,7 +19,7 @@
 )]
 
 use rsk_fs::{Fs, Storage};
-use rsk_sdk::{Confirm, FIRMWARE_VERSION, ResBuf, Sw};
+use rsk_sdk::{Confirm, ResBuf, Sw};
 
 mod lock;
 pub use lock::ensure_unlocked;
@@ -149,7 +149,7 @@ pub fn config_tlv<S: Storage>(serial: &[u8; 4], fs: &mut Fs<S>, res: &mut ResBuf
     );
     push_tlv(&mut buf, &mut n, TAG_SERIAL, serial);
     push_tlv(&mut buf, &mut n, TAG_FORM_FACTOR, &[rsk_sdk::FORM_FACTOR]);
-    let (maj, min, patch) = FIRMWARE_VERSION;
+    let [maj, min, patch] = fs.reported_version();
     push_tlv(&mut buf, &mut n, TAG_VERSION, &[maj, min, patch]);
 
     let mut conf = [0u8; EF_DEV_CONF_READ_MAX];

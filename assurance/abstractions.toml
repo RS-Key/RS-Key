@@ -122,7 +122,7 @@ body = '''
   (`makecredential.rs::enforce_pin[if pin_set && req.rk…}]`), and `Next` carries it now:
   `RegisterNdStart` / `RegisterNdTouched` / `RegisterNdRefused`, guarded by
   `McTokenlessGuard(FALSE)`. It writes nothing, because
-  `makecredential.rs::make_credential_inner[if req.rk && let Err(err) = credential_store]` stores only under `req.rk`, so it carries no `rp`
+  `makecredential.rs::make_credential_inner[let registration = req .rk .then(|| plan_registration]` stores only under `req.rk`, so it carries no `rp`
   either. What stays narrow is the `~tok.live` conjunct in that guard: above
   `state.rs::consume_after_user_presence[if self.paut.in_use]` the same touch SPENDS a live token without binding it, and tier
   A has no word for that edge — its `UseMc` admits an authorized event only

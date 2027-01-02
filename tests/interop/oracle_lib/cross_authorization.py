@@ -5,7 +5,7 @@
 from contextlib import contextmanager
 from enum import Enum
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .binding import require_pair
 from .cards import connection, selected_cleanup
 from .fido import cm, info, pin_token
@@ -80,7 +80,7 @@ def source(session, grant):
                 session.ctap_value(cm(session, *token, 1))
             else:
                 from .audit_access import authorized
-                session.ctap_value(session.ctap(0x41, authorized(session, token, 7)))
+                session.ctap_value(session.ctap(VENDOR_COMMAND, authorized(session, token, 7)))
             yield
         elif grant == Grant.OTP_CODE:
             slot = session.options.otp_slot

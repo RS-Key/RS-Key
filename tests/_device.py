@@ -13,7 +13,7 @@ A first match over `hid.enumerate()` takes whatever the OS lists first. Next to 
 real YubiKey, a board built `VIDPID=Yubikey5` answers on the same 1050:0407, and
 on 2026-08-02 tests 10 and 15 ran against the *YubiKey* — reporting its aaguid,
 its `alwaysUv` and its `6700` as RS-Key failures. Audit run-31 fixed the same
-class in the host CLI (`rsk-cli/rsk/ctaphid.find_all`, `common.connect_fido`).
+class in the Python CLI (`rsk.ctaphid.find_all`, `rsk.common.connect_fido`).
 
 The rule here is that one: a single attached device is the target; with several
 the target is named, or the run stops instead of guessing. `RSK_MARKERS` breaks a
@@ -56,7 +56,7 @@ ENV_READER = "RSK_TEST_READER"
 FIDO_USAGE_PAGE = 0xF1D0
 # The Usage Page (0xF1D0) item as it appears in a HID report descriptor: matches a
 # FIDO device when hidapi leaves `usage_page` unset (some Linux libusb/hidraw builds
-# report 0), so detection stays VID/PID-agnostic (mirrors rsk-cli/rsk/ctaphid.py).
+# report 0). Detection stays VID/PID-agnostic.
 FIDO_USAGE_PAGE_ITEM = b"\x06\xd0\xf1"
 # The product-string markers both RS-Key identities carry ("RS-Key Security Key",
 # "YubiKey RSK OTP+FIDO+CCID"); a genuine YubiKey carries neither. The PC/SC reader
@@ -64,7 +64,7 @@ FIDO_USAGE_PAGE_ITEM = b"\x06\xd0\xf1"
 RSK_MARKERS = ("RSK", "RS-Key")
 # The firmware version every applet reports, and the build var that changes it
 # (crates/rsk-sdk/build.rs, docs/build.md).
-FW_VERSION_DEFAULT = "5.8.0"
+FW_VERSION_DEFAULT = "0.5.3"
 ENV_FW_VERSION = "FW_VERSION"
 FW_VERSION_HINT = "(an image built FW_VERSION=X.Y.Z needs the same value in the environment)"
 ENV_GLOBAL_COUNTER = "RSK_TEST_GLOBAL_COUNTER"

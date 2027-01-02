@@ -40,7 +40,7 @@ to `pcscd`. The `ykman` examples require the optional `VIDPID=Yubikey5`
 build. Check the connection first.
 
 ```sh
-ykman piv info            # PIV version 5.8.0, slot + PIN/PUK/mgmt-key state
+ykman piv info            # PIV version, slot + PIN/PUK/mgmt-key state
 ```
 
 ## Defaults

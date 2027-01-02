@@ -89,8 +89,13 @@
 
         hostTools = import ./nix/host-tools.nix {
           inherit pkgs;
-          rskBin = rsk-cli.packages.${system}.rsk;
-          rskModule = rsk-cli.packages.${system}.rsk-python;
+          # Go writes local telemetry during both vendoring and compilation.
+          # In the mutation container Nix requires /homeless-shelter to stay absent.
+          rskBin = rsk-cli.packages.${system}.rsk.overrideAttrs (old: {
+            preBuild = (old.preBuild or "") + ''
+              export XDG_CONFIG_HOME="$TMPDIR"
+            '';
+          });
           pythonSDK = python-rs-key-sdk.packages.${system}.rs-key-sdk;
           rskTui = rsk-tui.packages.${system}.rsk-tui;
         };
@@ -118,7 +123,6 @@
           // apps'.packages
           // {
             rsk-emu = emulatorTools.emulator;
-            inherit (rsk-cli.packages.${system}) rsk-python;
             inherit (python-rs-key-sdk.packages.${system}) rs-key-sdk;
             inherit (typescript-rs-key-sdk.packages.${system}) typescript-rs-key-sdk;
             ccid-rs-key = import ./nix/ccid.nix { inherit pkgs; };
@@ -157,7 +161,6 @@
               toolchain
               fuzzToolchain
               rsk-emu
-              rsk-cli
               rsk-tui
               python-rs-key-sdk
               ;
@@ -183,6 +186,7 @@
           inherit pkgs toolchain;
           inherit (firmware) firmwareSrc cargoDeps;
           clients = self.packages.${system};
+          tuiSource = rsk-tui.outPath;
           sdkSources = [
             python-rs-key-sdk
             typescript-rs-key-sdk

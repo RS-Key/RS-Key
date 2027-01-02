@@ -17,7 +17,10 @@ DEV = "refs/heads/dev"
 MAIN = "refs/heads/main"
 IMAGES = ("platform", "operations-core", "rsa-piv-4096", "rsa-openpgp", "rsa-openpgp-4096")
 KNOBS = ("vidpid-1", "vidpid-2", "vidpid-3", "identity", "misc")
+CLIENTS = {"ubuntu-24.04": "X64", "ubuntu-24.04-arm": "ARM64"}
 TESTS = {
+    "check": "Run check.sh including host tests",
+    "clients": "Exercise USB/IP and usbredir in the guest",
     "usb": "the suites that need a real USB stack, in a QEMU guest",
     "sockets": "Test this firmware over sockets",
     "image": "run the firmware image suite",
@@ -135,7 +138,11 @@ class Row:
 
     @property
     def workflow(self):
-        return "ci" if self.job in ("proofs", "knob-builds") else "integration"
+        return "ci" if self.job in ("check", "proofs", "knob-builds") else "integration"
+
+    @property
+    def same_head(self):
+        return self.job in ("check", "clients")
 
     @property
     def name(self):
@@ -145,6 +152,8 @@ class Row:
         require(self.job in TESTS)
         if self.job == "image":
             variants = IMAGES
+        elif self.job == "clients":
+            variants = CLIENTS
         elif self.job == "knob-builds":
             variants = ("quick",) if self.variant == "quick" else KNOBS
         else:
@@ -158,7 +167,8 @@ class Row:
         self.matrix()
         env = os.environ
         tools = [env[name] for name in ("RUNNER_OS", "RUNNER_ARCH", "ImageOS", "ImageVersion")]
-        require(all(tools) and tools[:2] == ["Linux", "X64"] and env["RUNNER_ENVIRONMENT"] == "github-hosted")
+        arch = CLIENTS[self.variant] if self.job == "clients" else "X64"
+        require(all(tools) and tools[:2] == ["Linux", arch] and env["RUNNER_ENVIRONMENT"] == "github-hosted")
         tools.append(command("uname", "-r"))
         if self.job == "proofs":
             require(env["STATE"] in ("true", "false"))
@@ -166,7 +176,16 @@ class Row:
                           command("rustc", "-vV"), kani_bundle(env["KANI_VERSION"])])
         else:
             tools.append(command("nix", "--version"))
-        inputs = git("ls-files", "-sz", "--", ".", ":(exclude)docs/guides/*.md")
+        if self.job == "clients":
+            require(env["CLIENT_MODE"] == "full" and re.fullmatch("[0-9a-f]{64}", env["GUEST_INPUTS"]))
+            tools.append(env["GUEST_INPUTS"])
+        if self.job == "check":
+            require(env["HOST_TARGET"] == "x86_64-unknown-linux-gnu")
+            tools.append(env["HOST_TARGET"])
+        if self.same_head:
+            inputs = [pr.head, tree(pr.head)]
+        else:
+            inputs = git("ls-files", "-sz", "--", ".", ":(exclude)docs/guides/*.md")
         require(inputs)
         data = [REPO_ID, pr.number, pr.base, workflow_id, self.name, tools, inputs]
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()
@@ -192,7 +211,8 @@ def checked_row(run, row, key, pr, previous):
     require(len(matrix) == len(row.matrix()) and {j["name"] for j in matrix} == row.matrix())
     job = one(j for j in matrix if j["name"] == row.name)
     require(job["run_id"] == run_id and job["run_attempt"] == 1 and job["head_sha"] == run["head_sha"])
-    require(job["labels"] == ["ubuntu-latest"] and successful(job) and type(job["id"]) is int)
+    label = row.variant if row.job == "clients" else "ubuntu-latest"
+    require(job["labels"] == [label] and successful(job) and type(job["id"]) is int)
     require(all(j["conclusion"] in (None, "success") for j in matrix))
     require(successful(one(j for j in jobs if j["name"] == "changes")))
     steps = job["steps"]
@@ -207,12 +227,18 @@ def checked_row(run, row, key, pr, previous):
     else:
         require(tested == run["head_sha"])
     commands = [TESTS[row.job].format(row.variant)]
+    if row.job == "clients":
+        commands.extend(["Verify guest user verification", "Build and save the standalone client images",
+                         "Run every guest example and the SDK tests on both backends"])
     if row.job == "proofs" and os.environ["STATE"] == "true":
         commands.append("prove the security-state crates")
     for name in commands:
         step = one(s for s in steps if s["name"] == name)
         require(step["number"] < marker["number"] and step["status"] == "completed")
         require(step["conclusion"] == ("success" if source == "0" else "skipped"))
+    if row.job == "check" and source != "0":
+        gate = one(s for s in steps if s["name"] == "Run check.sh with verified host tests")
+        require(successful(gate) and gate["number"] < marker["number"])
     return job["id"], int(source)
 
 
@@ -223,7 +249,7 @@ def find_source(event, row, pr, key, workflow_id):
     prior = os.environ["GITHUB_REF"] == DEV or event.get("action") == "synchronize"
     head = pr.head
     previous = False
-    if prior:
+    if prior and not row.same_head:
         # Use the immediate predecessor, never search past a red or cancelled
         # run. GitHub updates pull_requests[].head.sha on old runs.
         before = sha(event["before"])
@@ -262,6 +288,7 @@ def find_source(event, row, pr, key, workflow_id):
         revision = sha(origin["head_sha"])
         require(origin["event"] in (PR, "push") and source != run_id)
         if revision != head:
+            require(not row.same_head)
             guides_only(revision, head)
             for run in runs:
                 if run["event"] == PR and source < run["id"] < run_id:
@@ -305,6 +332,8 @@ def main():
         origin = run_id
     with Path(env["GITHUB_OUTPUT"]).open("a") as output:
         print(f"evidence={env['GITHUB_SHA']} {key} {origin}", file=output)
+        if row.job == "clients" and not pr.main:
+            print(f"head={pr.head}", file=output)
         if origin:
             print("hit=true", file=output)
 

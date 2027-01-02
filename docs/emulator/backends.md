@@ -68,6 +68,13 @@ The [PICOBOOT test](protocol-tests.md#picoboot-through-usbip) releases
 the virtual storage driver before using picotool. Detaching during a
 disk read crashed our ARM64 Linux 6.18.59 guest.
 
+On Windows, wait for WinUSB and the RP2350 disk to appear after
+switching to BOOTSEL. If `picotool` reports no accessible device,
+check that Windows has finished setting up the interfaces. If it finds
+the RP2350 but `info -a` hangs, use emulator 0.1.3 or later.
+[The readback test](compatibility.md#picotool-in-bootsel) covers both
+the button and touchscreen boards.
+
 On a running Picoem key over USB/IP, **Restart** and `rsk-emu restart`
 boot the current virtual flash. The same worker keeps the firmware
 you wrote in BOOTSEL, even across repeated restarts. A new worker loads

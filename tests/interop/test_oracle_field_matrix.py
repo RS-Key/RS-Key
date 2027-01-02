@@ -60,7 +60,7 @@ class Peer:
                 params = {1: int, 2: [str], 3: bool, 4: bool} if sub == 3 else {1: int, 2: bytes, 3: int, 4: [str]} if sub == 255 else {}
                 shape = {1: int, 2: params, 3: int, 4: bytes}
             else:
-                assert operation == 0x41
+                assert operation == 0x52
                 sub = fields.get(1) if isinstance(fields, dict) else None
                 params = {1: point, 2: bytes} if sub == 1 else {1: bytes, 2: bytes} if sub == 9 else {1: bytes} if sub in (3, 6, 8) else {1: int, 2: bytes} if sub == 12 else {1: int} if sub in (13, 14) else {}
                 shape = {1: int, 2: params, 3: int, 4: bytes, 5: bytes}

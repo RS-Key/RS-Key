@@ -57,6 +57,7 @@ impl Role {
 #[derive(Clone, Copy)]
 pub enum Algorithm {
     Curve25519,
+    Curve448,
     P256,
     P384,
     Rsa2048,
@@ -77,6 +78,8 @@ impl Algorithm {
         match self {
             Self::Curve25519 if role == Role::Decrypt => dobj::ATTR_CV25519,
             Self::Curve25519 => dobj::ATTR_ED25519,
+            Self::Curve448 if role == Role::Decrypt => dobj::ATTR_X448,
+            Self::Curve448 => dobj::ATTR_ED448,
             Self::P256 => dobj::ATTR_P256R1,
             Self::P384 => dobj::ATTR_P384R1,
             Self::Rsa2048 => dobj::ATTR_RSA2K,

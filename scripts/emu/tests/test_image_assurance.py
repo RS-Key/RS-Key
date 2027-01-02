@@ -101,7 +101,38 @@ def test_emulator_ports_are_distinct_when_the_kernel_reuses_freed_ports(laborato
     assert not bound
 
 
-def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatch):
+def test_socket_backup_uses_the_same_release_as_enumeration(laboratory):
+    import rsk_vendor as backup
+
+    emu = laboratory[0].emu
+    assert emu._enumerate()[0]["release_number"] == emu.EmuHid().release_number
+    assert backup.vendor_command(emu.EmuHid()) == backup.CTAP_VENDOR
+
+
+def test_replug_takes_the_release_from_the_reopened_path(laboratory, monkeypatch):
+    import ctaphid
+    import rsk_vendor as backup
+
+    spec = importlib.util.spec_from_file_location("replug", ROOT / "tests/replug.py")
+    replug = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(replug)
+    devices = iter([{"path": b"old", "release_number": 0x0C16},
+                    {"path": b"new", "release_number": 0x0C1B}])
+    opened = []
+    monkeypatch.setattr(ctaphid, "find", lambda: next(devices))
+    monkeypatch.setattr(ctaphid, "hid", SimpleNamespace(device=lambda: SimpleNamespace(
+        open_path=opened.append, close=lambda: None)))
+    monkeypatch.setattr(ctaphid, "ctaphid_init", lambda dev: bytes(4))
+    monkeypatch.setattr(replug, "_emu_power_cycle", lambda why: True)
+    before, _, _ = replug.wait_back()
+    after, _, _ = replug.power_cycle(before)
+    assert opened == [b"old", b"new"]
+    assert backup.vendor_command(before) == 0x41
+    assert backup.vendor_command(after) == 0x52
+
+
+@pytest.mark.parametrize(("bcd", "expected"), [(0x0C16, 0x41), (0x0C1B, 0x52)])
+def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatch, bcd, expected):
     import image_backup
     from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
@@ -112,7 +143,7 @@ def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatc
     monkeypatch.setattr(image_backup.backup, "mse_handshake", lambda *args: (key, public))
 
     def ctap(command, fields):
-        assert command == image_backup.backup.CTAP_VENDOR
+        assert command == expected
         assert fields == {1: image_backup.backup.EXPORT, 5: public}
         nonce = bytes(12)
         return {1: nonce + ChaCha20Poly1305(key).encrypt(nonce, seed, public)}
@@ -124,7 +155,8 @@ def test_backup_image_export_names_its_original_handshake(laboratory, monkeypatc
         assert secrets["backup_seed"] == seed
         return seed
 
-    ops = SimpleNamespace(dev=SimpleNamespace(hid=None, cid=None, ctap=ctap), run=run)
+    hid = SimpleNamespace(release_number=bcd)
+    ops = SimpleNamespace(dev=SimpleNamespace(hid=hid, cid=None, ctap=ctap), run=run)
     with pytest.raises(ExportChecked):
         image_backup.run(ops)
 
@@ -321,7 +353,7 @@ def test_otp_migration_cut_precedes_the_usb_recovery_deadline(laboratory, tmp_pa
         "matrix-write", "rsa-events", "fault-recovery", None,
     )
 ] + [
-    ("platform", None), ("platform", "otp-seal"),
+    ("platform", None), ("platform", "otp-seal"), ("platform", "token2-pico"),
     ("operations", None), ("operations", "operations"),
     ("operations-core", None), ("rsa-openpgp", None),
     ("rsa-piv-4096", None), ("rsa-piv-4096", "rsa-piv-4096"),
@@ -346,6 +378,10 @@ out = Path("target/trustzone")
 out.mkdir(parents=True, exist_ok=True)
 name = os.environ.get("RSK_TZ_PROBE_NAME")
 image = b"hostile-" + name.encode() if name else b"probes" if os.environ.get("RSK_TZ_GATEWAY_PROBES") == "1" else b"ordinary"
+if os.environ.get("BOARD") == "token2-pico":
+    import sys
+    assert image == b"ordinary" and sys.argv[2:] == ["--features", "pinplus"]
+    image = b"token2-pico"
 out.joinpath("combined.elf").write_bytes(image)
 out.joinpath("import.elf").write_bytes(b"import")
 ns = out / "nonsecure/thumbv8m.main-none-eabihf/release/firmware-ns"
@@ -393,8 +429,11 @@ if args[0] == "tests/97_trustzone_isolation.py":
     if os.environ["PROBE_FAILURE"] == name:
         sys.exit(f"protected {access} succeeded: post-probe marker reached")
     sys.exit(0)
-assert Path(args[args.index("--image") + 1]).read_bytes() == b"ordinary"
-if args[0] == "scripts/emu/scripts/image_otp_seal.py":
+token2 = args[:2] == ["-m", "scenarios.token2_pico"]
+assert Path(args[args.index("--image") + 1]).read_bytes() == (b"token2-pico" if token2 else b"ordinary")
+if token2:
+    scenario = "token2-pico"
+elif args[0] == "scripts/emu/scripts/image_otp_seal.py":
     scenario = "otp-seal"
 else:
     assert args[0] == "scripts/emu/scripts/image_assurance.py"
@@ -430,14 +469,15 @@ if os.environ["PROBE_FAILURE"] == scenario:
     else:
         expected = order[:order.index(failure) + 1] if failure in order else order
         assert hostile.read_text().splitlines() == expected
-    if failure is None or failure == "otp-seal" or failure == suite:
+    if failure is None or failure in ("otp-seal", "token2-pico") or failure == suite:
+        final = ["otp-seal"] if failure == "otp-seal" else ["otp-seal", "token2-pico"]
         assert scenarios.read_text().splitlines() == {
-            None: ["basic", "stack", "operations", "cuts", "otp-seal"],
-            "platform": ["basic", "stack", "cuts", "otp-seal"],
+            None: ["basic", "stack", "operations", "cuts", *final],
+            "platform": ["basic", "stack", "cuts", *final],
         }.get(suite, [suite])
     if failure == "gateways":
         assert "gateway startup probes did not complete" in result.stdout
-    elif failure is not None and (failure == suite or failure in ("rsa-events", "fault-recovery", "otp-seal")):
+    elif failure is not None and (failure == suite or failure in ("rsa-events", "fault-recovery", "otp-seal", "token2-pico")):
         assert failure + " regression failed" in result.stdout
     elif failure is not None:
         access = "read" if failure.endswith("read") else "write"

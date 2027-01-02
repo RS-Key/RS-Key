@@ -97,9 +97,11 @@ but there has been no independent security audit. Read the
 The `fips-profile` build applies algorithm and PIN restrictions.
 The [FIPS-style profile guide](guides/fips.md) covers its validation status.
 
-- **OpenPGP curves.** The applet supports brainpoolP256r1 and brainpoolP384r1.
-  Its supported set excludes brainpoolP512r1, X448 and Ed448. The
-  advertised algorithm list reflects the implemented curves.
+- **Curve support.** OpenPGP supports brainpoolP256r1 and brainpoolP384r1
+  and excludes brainpoolP512r1. OpenPGP and FIDO2 use
+  [cx448 0.2.0](https://docs.rs/crate/cx448/0.2.0) for Ed448. OpenPGP
+  also uses it for X448. The authors report that this library has not
+  been independently audited. PIV supports neither curve.
 
 - **RSA decryption exposes a padding result.** A host that can drive
   OpenPGP `PSO:DECIPHER` with PW1 verified can distinguish a successful
@@ -122,7 +124,7 @@ The [FIPS-style profile guide](guides/fips.md) covers its validation status.
 - **ML-KEM scope.** The vendor MSE channel can combine P-256 with
   ML-KEM-768 when the host supplies an encapsulation key. Standard CTAP
   PIN/UV protocols still use P-256. See the
-  [MSE protocol](protocol.md#91-the-mse-channel-0x41--0x01).
+  [MSE protocol](protocol.md#91-the-mse-channel-0x52--0x01).
 
 ### Dependency advisories
 

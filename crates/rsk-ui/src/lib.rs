@@ -1158,7 +1158,7 @@ pub struct RpRow {
     pub id: Label,
     /// The device-local nickname, or empty for none (then the rpId `id` shows).
     pub nick: Label,
-    pub accounts: u8,
+    pub accounts: u16,
 }
 
 impl RpRow {
@@ -1681,7 +1681,7 @@ pub enum AppEntry {
 
 /// Number of Apps chooser rows.
 pub const APP_ROWS: u16 = 3;
-const _: () = assert!(APP_ROWS <= PK_ROWS_MAX as u16);
+const _: () = assert!(APP_ROWS <= SETTINGS_ROWS);
 
 /// Top of the on-device PIV key-generate algorithm chooser (its two rows sit below a
 /// one-line slot caption, so it starts lower than the tab lists).
@@ -1709,14 +1709,15 @@ const _: () = assert!(PIV_KEYGEN_PICK_ROWS <= PK_ROWS_MAX as u16);
 const _: () = assert!(PIV_RSA_PICK_ROWS <= PK_ROWS_MAX as u16);
 const _: () = assert!(PIV_PIN_MENU_ROWS <= PK_ROWS_MAX as u16);
 
-/// Which applet, if any, a tap selects on the Apps chooser. The chooser reuses the
-/// tab-list row geometry ([`row_rect`] from [`PK_LIST_TOP`]), so paint + hit share it.
+/// Apps and Settings share the same cards. Taps in the gaps select nothing.
 pub fn hit_apps(p: Point) -> Option<AppEntry> {
-    hit_list(p, PK_LIST_TOP, APP_ROWS).map(|i| match i {
-        0 => AppEntry::OpenPgp,
-        1 => AppEntry::Piv,
-        _ => AppEntry::Oath,
-    })
+    (0..APP_ROWS)
+        .find(|&i| settings_row_rect(i).contains(p))
+        .map(|i| match i {
+            0 => AppEntry::OpenPgp,
+            1 => AppEntry::Piv,
+            _ => AppEntry::Oath,
+        })
 }
 
 /// The Apps chooser's per-applet item counts, shown as each row's trailing value.

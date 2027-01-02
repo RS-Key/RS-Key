@@ -4,6 +4,35 @@
 use super::*;
 
 #[test]
+fn a_saturated_rp_never_commits_a_partial_recount() {
+    let (backend, medium) = rsk_fs::storage::faults::ProbeStuck::new();
+    let mut fs = Fs::new(backend);
+    fs.scan();
+    let hash = sha256(b"example.com");
+    let mut rp = [u8::MAX; RP_PREFIX];
+    rp[1..].copy_from_slice(&hash);
+    fs.put(EF_RP, &rp).unwrap();
+    let mut header = [0; RECORD_PREFIX];
+    header[..32].copy_from_slice(&hash);
+    fs.put(EF_CRED, &header).unwrap();
+    fs.put(EF_CRED + 1, &header[..RECORD_PREFIX - 1]).unwrap();
+    fs.put(EF_CRED + 2, &[0; RECORD_PREFIX]).unwrap();
+    let last = EF_CRED + MAX_RESIDENT_CREDENTIALS - 1;
+    fs.put(last, &header).unwrap();
+    medium.stick(Some(last));
+    assert!(rp_count(&mut fs, &hash).is_err());
+    assert_eq!(
+        crate::credmgmt::decrement_rp(&mut fs, &hash),
+        Err(crate::error::CtapError::Other)
+    );
+    assert_eq!(medium.value(EF_RP).unwrap(), rp);
+    medium.stick(None);
+    assert_eq!(rp_count(&mut fs, &hash), Ok(2));
+    crate::credmgmt::decrement_rp(&mut fs, &hash).unwrap();
+    assert_eq!(medium.value(EF_RP).unwrap()[0], 2);
+}
+
+#[test]
 fn a_header_only_record_keeps_its_count_in_an_undercounted_faulted_store() {
     let hash = sha256(b"example.com");
     let store = |fs: &mut Fs<_>, user: u8| {

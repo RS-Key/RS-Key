@@ -13,6 +13,20 @@ pub enum StorageState {
     Recovery,
 }
 
+/// Last failed boot or mount step. Rescue exposes only this code, never a file or address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum RecoveryStage {
+    Unavailable = 0,
+    Root = 1,
+    Witnesses = 2,
+    LegacyMain = 3,
+    LegacyCounters = 4,
+    PrepareImport = 5,
+    ResumeImport = 6,
+    Authority = 7,
+}
+
 /// Attended storage administration; an epoch is freshly drawn by the caller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StorageAction {
@@ -32,6 +46,10 @@ pub trait Storage {
     }
     fn state(&self) -> StorageState {
         StorageState::Ready
+    }
+    /// Read the cached stage without probing or repairing the medium.
+    fn recovery_stage(&self) -> RecoveryStage {
+        RecoveryStage::Unavailable
     }
     fn root_closed(&self) -> bool {
         true

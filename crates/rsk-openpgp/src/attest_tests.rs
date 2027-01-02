@@ -325,6 +325,7 @@ fn attest_refuses_in_a_yubikeys_order() {
 #[test]
 fn a_generated_key_is_attested_as_a_yubikey_attests_it() {
     with_card(|app, fs| {
+        fs.set_boot_version([255, 0, 254], 0x0c1f);
         verify(app, fs, PW3_MODE83);
         let sig = generate(app, fs, CRT_SIG, P256);
         assert_eq!(put(app, fs, EF_CH_NAME, b"Doe<<John"), Sw::OK);
@@ -354,7 +355,7 @@ fn a_generated_key_is_attested_as_a_yubikey_attests_it() {
         let bc = cert.basic_constraints().unwrap().unwrap();
         assert!(!bc.value.ca, "a statement is no CA");
 
-        let (major, minor, patch) = rsk_sdk::FIRMWARE_VERSION;
+        let [major, minor, patch] = rsk_sdk::BUILD_VERSION;
         let serial = rsk_sdk::serial4(SERIAL_ID);
         assert_eq!(
             serial[0] & 0x80,
@@ -466,7 +467,7 @@ fn hex(s: &str) -> Vec<u8> {
 /// RFC 8410 OIDs, an RSA key's modulus.
 #[test]
 fn every_key_a_slot_holds_is_attested_with_its_own_public_key() {
-    let curves: [(&[u8], &str, &str); 8] = [
+    let curves: [(&[u8], &str, &str); 10] = [
         (P256, "1.2.840.10045.2.1", "1.2.840.10045.3.1.7"),
         (
             attr(crate::dobj::ATTR_P384R1),
@@ -495,6 +496,8 @@ fn every_key_a_slot_holds_is_attested_with_its_own_public_key() {
         ),
         (attr(crate::dobj::ATTR_ED25519), "1.3.101.112", ""),
         (attr(crate::dobj::ATTR_CV25519), "1.3.101.110", ""),
+        (attr(crate::dobj::ATTR_ED448), "1.3.101.113", ""),
+        (attr(crate::dobj::ATTR_X448), "1.3.101.111", ""),
     ];
     for (attr, algorithm, curve) in curves {
         with_card(|app, fs| {

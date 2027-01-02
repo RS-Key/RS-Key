@@ -283,6 +283,9 @@ impl rsk_fs::Storage for FlashStorage {
     fn state(&self) -> rsk_fs::storage::StorageState {
         CONTEXT.backend().state()
     }
+    fn recovery_stage(&self) -> rsk_fs::storage::RecoveryStage {
+        CONTEXT.backend().recovery_stage()
+    }
     fn root_closed(&self) -> bool {
         CONTEXT.backend().root_closed()
     }

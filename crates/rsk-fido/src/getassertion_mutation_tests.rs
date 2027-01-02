@@ -122,11 +122,12 @@ fn discovery_keeps_the_newest_credential_even_when_its_slot_is_visited_first() {
         state: &mut state,
         now_ms: 20,
     };
-    for (uid, time) in [(1, 20), (2, 10)] {
+    // Replace slot zero after slot one, with a freshly restarted clock.
+    for (uid, time) in [(1, 20), (2, 30), (1, 10)] {
         ctx.now_ms = time;
         make_credential(&mut ctx, &mc_request_user(&[uid]), &mut out).unwrap();
     }
-    ctx.now_ms = 30;
+    ctx.now_ms = 40;
     let n = get_assertion(&mut ctx, &ga_request(None), &mut out).unwrap();
     assert_eq!(user_and_count(&out[..n]), (vec![1], Some(2)));
     let n = get_next_assertion(&mut ctx, &mut out).unwrap();

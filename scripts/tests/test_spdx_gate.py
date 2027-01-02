@@ -71,6 +71,14 @@ def test_clean_tree_is_green(tree):
     assert tree.problems() == []
 
 
+def test_go_sources_require_a_header(tree):
+    source = "scripts/ci/rekor/main.go"
+    tree.write(source, "package main\n")
+    assert only(tree.problems(), f"{source} has no")
+    tree.write(source, f"// {spdx_gate.HEADER}\npackage main\n")
+    assert tree.problems() == []
+
+
 def test_this_checkout_is_green():
     """The control the fixture cannot be: the tree this rule was written for."""
     assert spdx_gate.audit(spdx_gate.ROOT)[0] == []
@@ -97,6 +105,14 @@ def test_an_mjs_file_with_no_header(tree):
 def test_a_typescript_file_with_no_header(tree):
     tree.write("example/web/extra.ts", "export const value = 1;\n")
     assert only(tree.problems(), "example/web/extra.ts has no")
+
+
+def test_swift_sources_require_a_header(tree):
+    name = "tests/apple/Probe.swift"
+    tree.write(name, "import Foundation\n")
+    assert only(tree.problems(), f"{name} has no")
+    tree.write(name, HEADER + "import Foundation\n")
+    assert tree.problems() == []
 
 
 @pytest.mark.parametrize("suffix", ["bash", "desktop", "sudoers", "wxs"])

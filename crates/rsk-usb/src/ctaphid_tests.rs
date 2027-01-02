@@ -261,6 +261,12 @@ fn midtx_init_type_frame_with_oversized_bcnt_is_seq_error() {
 }
 
 #[test]
+fn keepalive_leaves_headroom_for_the_usb_report() {
+    let ms = std::hint::black_box(KEEPALIVE_MS);
+    assert!((1..=90).contains(&ms));
+}
+
+#[test]
 fn keepalive_status_suppresses_processing_for_u2f_msg() {
     // FIDO conformance U2F-Authenticate P-3 / F-2: a PROCESSING keepalive
     // before a fast U2F MSG response desyncs the host, so MSG stays silent

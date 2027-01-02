@@ -2,7 +2,7 @@
 # Copyright (C) 2026 RS-Key contributors
 
 """Non-authenticating observations and parser rejection probes."""
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .runner import AIDS
 from .transport import HID_PING
 from .trace import Outcome, TransferError
@@ -154,11 +154,11 @@ def rsk(session):
                                     ("led", codec.apdu(0x11), ("V12",), False)])
     for subcommand, name in ((5, "backup-state"), (11, "attestation-state"), (15, "config-commands")):
         with session.case(f"rsk.{name}", ("V02", "V06", "V10")):
-            reply = session.ctap(0x41, {1: subcommand})
+            reply = session.ctap(VENDOR_COMMAND, {1: subcommand})
             observe_reply(session, reply)
     for target in (1, 2):
         with session.case(f"rsk.config-read.{target}", ("V09",)):
-            observe_reply(session, session.ctap(0x41, {1: 13, 2: {1: target}}))
+            observe_reply(session, session.ctap(VENDOR_COMMAND, {1: 13, 2: {1: target}}))
 
 
 READ_SUITES = {"fido": fido, "select": select_catalog, "oath": oath, "otp": otp,

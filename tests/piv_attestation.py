@@ -5,15 +5,12 @@
 
 nix develop -c python tests/piv_attestation.py target/emu/<host>/release/rsk-emu
 """
-from contextlib import contextmanager
 from datetime import datetime, timezone
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
-import time
 
 from click.testing import CliRunner
 from cryptography import x509
@@ -23,32 +20,10 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 import emu
 import third_party
+from ykman_emu import emulator, prepare
 
 AUTH = ("-m", "0102030405060708" * 3)
 PEM = serialization.Encoding.PEM
-
-
-@contextmanager
-def emulator(binary, store):
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-    os.environ[emu.ENV_CCID_ADDR] = f"127.0.0.1:{port}"
-    args = [binary, "raw", "--store", store, "--yubico", "--fido-port", "0", "--ccid-port", str(port)]
-    with subprocess.Popen(args) as process:
-        try:
-            for _ in range(300):
-                assert process.poll() is None, "emulator exited before serving CCID"
-                try:
-                    with socket.create_connection(("127.0.0.1", port)):
-                        break
-                except OSError:
-                    time.sleep(0.1)
-            else:
-                raise TimeoutError("emulator CCID socket")
-            yield
-        finally:
-            process.terminate()
 
 
 def ca(name, public, parent, signing_key, ski):
@@ -95,6 +70,7 @@ def check_chain(cli, path, root, issuer, public):
 def run(binary, path):
     emu.install()
     store = path / "card.store"
+    prepare(binary, store)
     with emulator(binary, store):
         device = third_party._install_ykman()
         assert device

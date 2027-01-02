@@ -30,6 +30,11 @@ MLDSA = {
 
 def verify(key, signed, signature):
     alg = key[3]
+    if alg == -53:
+        point = key.get(-2)
+        if (key.get(1) != 1 or key.get(-1) != 7 or not isinstance(point, bytes)
+                or len(point) != 57 or -3 in key or -4 in key):
+            raise ValueError("expected an Ed448 OKP public key")
     if alg not in MLDSA and alg not in COMPOSITE:
         CoseKey.parse(key).verify(signed, signature)
         return
@@ -91,6 +96,6 @@ def replay(record):
     key, signed, signature = (b64decode(record[name], validate=True)
                               for name in ("cose", "signed", "signature"))
     decoded = cbor.decode(key)
-    if not isinstance(decoded, dict) or decoded.get(3) not in (*COMPOSITE, *MLDSA, -7, -8, -35, -36):
+    if not isinstance(decoded, dict) or decoded.get(3) not in (*COMPOSITE, *MLDSA, -7, -8, -35, -36, -53):
         raise ValueError("unsupported COSE public key")
     return checked(decoded, signed, signature)

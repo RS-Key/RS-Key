@@ -76,7 +76,7 @@ def wait_gone(timeout=REPLUG_TIMEOUT_S):
 
 def wait_back(timeout=REPLUG_TIMEOUT_S):
     """Open the FIDO HID device as soon as it reappears -> (dev, cid, first_seen)."""
-    from ctaphid import ctaphid_init, find, hid
+    from ctaphid import FidoDevice, ctaphid_init, find, hid
 
     deadline = time.time() + timeout
     seen = None
@@ -84,9 +84,9 @@ def wait_back(timeout=REPLUG_TIMEOUT_S):
         info = find()
         if info:
             seen = seen or time.time()
-            dev = hid.device()
+            dev = FidoDevice(hid.device(), info)
             try:
-                dev.open_path(info["path"])
+                dev.open()
                 return dev, ctaphid_init(dev), seen
             except OSError:
                 dev.close()  # enumerated but not ready for reports yet
@@ -99,13 +99,13 @@ def power_cycle(dev=None, why="this power cycle"):
     it — and returns the fresh `(dev, cid, seen)`, `seen` being when it came back
     (what [`reset`] measures its §6.6 window from)."""
     if _emu_power_cycle(why):
-        from ctaphid import ctaphid_init, find, hid
+        from ctaphid import FidoDevice, ctaphid_init, find, hid
 
         if dev is not None:
             dev.close()
         info = find()
-        dev = hid.device()
-        dev.open_path(info["path"])
+        dev = FidoDevice(hid.device(), info)
+        dev.open()
         return dev, ctaphid_init(dev), time.time()
     if dev is not None:
         dev.close()

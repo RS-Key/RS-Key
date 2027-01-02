@@ -26,6 +26,7 @@ use minicbor::{Decoder, Encoder};
 
 use rsk_crypto::pinproto::{self, PinProto};
 use rsk_fs::{Fs, Storage};
+use rsk_secret::Secret;
 
 use crate::cbordec::{cbor, def_arr, def_map, skip_value};
 use crate::consts::{
@@ -657,7 +658,7 @@ fn enumerate_creds_response(
     // to — a credential created by a default build carries it, and a
     // `largeblob-ext` build must still not serve half of the CTAP 2.1 pair.
     let large_blob_key = if cred.ext.large_blob_key && !LARGE_BLOB_EXT {
-        Some(derive_large_blob_key(seed, key_input))
+        Some(Secret::new(derive_large_blob_key(seed, key_input)))
     } else {
         None
     };
@@ -728,7 +729,7 @@ fn enumerate_creds_response(
         .map_err(|_| CtapError::Other)?;
     if let Some(k) = large_blob_key {
         enc.u8(0x0B)
-            .and_then(|e| e.bytes(&k))
+            .and_then(|e| e.bytes(k.expose()))
             .map_err(|_| CtapError::Other)?;
     }
     enc.u8(0x0C)
@@ -824,7 +825,15 @@ pub(crate) fn decrement_rp<S: Storage>(
         };
         let m = m.min(rp.len());
         if m >= RP_PREFIX && rp[1..RP_PREFIX] == *rp_id_hash {
-            rp[0] = rp[0].saturating_sub(1);
+            // The deleted slot is already absent. At saturation the recount
+            // already includes the decrement, even on a failed registration.
+            rp[0] = if rp[0] == u8::MAX {
+                let live = crate::credential::rp_population(fs, rp_id_hash, rp[0])
+                    .map_err(|_| CtapError::Other)?;
+                u8::try_from(live).map_err(|_| CtapError::Other)?
+            } else {
+                rp[0].saturating_sub(1)
+            };
             if rp[0] == 0 {
                 let _ = fs.delete(EF_RP + j);
                 // The RP is gone — drop its device-local nickname too. Best-effort and
@@ -887,13 +896,13 @@ pub fn settle_rp_records<S: Storage>(fs: &mut Fs<S>) -> rsk_sdk::error::Result<(
             .iter()
             .filter(|p| p.is_some_and(|p| record.get(1..=SETTLE_KEY_LEN) == Some(&p[..])))
             .count();
-        match u8::try_from(named) {
-            Ok(0) => {
+        match u8::try_from(named).unwrap_or(u8::MAX) {
+            0 => {
                 fs.delete(EF_RP + j)?;
                 // As in `decrement_rp`: the nickname goes with its RP, best-effort.
                 let _ = fs.delete(crate::consts::EF_RPNICK + j);
             }
-            Ok(count) if record.first() != Some(&count) => {
+            count if record.first() != Some(&count) => {
                 if let Some(c) = record.first_mut() {
                     *c = count;
                 }
@@ -1002,7 +1011,7 @@ fn reseal_user<S: Storage, R: Rng>(
         user_display_name: truncate_utf8(user_display_name, USER_NAME_MAX),
         use_sign_count: cred.use_sign_count,
         rk: cred.rk,
-        created_ms: ctx.now_ms,
+        created_ms: cred.created,
         alg: cred.alg,
         curve: cred.curve,
         ext: cred.ext,

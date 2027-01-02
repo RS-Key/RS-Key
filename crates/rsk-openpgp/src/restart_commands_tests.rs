@@ -287,10 +287,18 @@ fn aes_key_replacement_preserves_one_whole_key_and_the_owner_dek() {
 
 #[test]
 fn key_generation_and_import_keep_the_declared_non_atomic_public_and_origin_prefixes() {
-    for (crt, fid, attr, attribute) in [
-        (0xB6, consts::EF_PK_SIG, ATTR_P256, consts::EF_ALGO_SIG),
-        (0xB8, consts::EF_PK_DEC, ATTR_P256_ECDH, consts::EF_ALGO_DEC),
-        (0xA4, consts::EF_PK_AUT, ATTR_P256, consts::EF_ALGO_AUT),
+    use consts::{EF_ALGO_AUT, EF_ALGO_DEC, EF_ALGO_SIG, EF_PK_AUT, EF_PK_DEC, EF_PK_SIG};
+    use rsk_ec::{ED448_KEY_LEN, X448_KEY_LEN};
+
+    let ed448 = &crate::dobj::ATTR_ED448[1..];
+    let x448 = &crate::dobj::ATTR_X448[1..];
+    for (crt, fid, attr, attribute, width) in [
+        (0xB6, EF_PK_SIG, ATTR_P256, EF_ALGO_SIG, 32),
+        (0xB8, EF_PK_DEC, ATTR_P256_ECDH, EF_ALGO_DEC, 32),
+        (0xA4, EF_PK_AUT, ATTR_P256, EF_ALGO_AUT, 32),
+        (0xB6, EF_PK_SIG, ed448, EF_ALGO_SIG, ED448_KEY_LEN),
+        (0xB8, EF_PK_DEC, x448, EF_ALGO_DEC, X448_KEY_LEN),
+        (0xA4, EF_PK_AUT, ed448, EF_ALGO_AUT, ED448_KEY_LEN),
     ] {
         for import in [false, true] {
             let provision = || {
@@ -310,7 +318,12 @@ fn key_generation_and_import_keep_the_declared_non_atomic_public_and_origin_pref
                     Sw::OK
                 );
                 assert_eq!(
-                    execute(&mut fs, &ec_import(crt, &[0x11; 32]), consts::PW3_MODE83).1,
+                    execute(
+                        &mut fs,
+                        &ec_import(crt, &vec![0x11; width]),
+                        consts::PW3_MODE83
+                    )
+                    .1,
                     Sw::OK
                 );
                 if import {
@@ -320,7 +333,7 @@ fn key_generation_and_import_keep_the_declared_non_atomic_public_and_origin_pref
                 (fs, medium)
             };
             let raw = if import {
-                ec_import(crt, &[0x33; 32])
+                ec_import(crt, &vec![0x33; width])
             } else {
                 apdu(consts::INS_KEYPAIR_GEN, 0x80, 0, &[crt, 0])
             };

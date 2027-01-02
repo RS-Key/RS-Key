@@ -21,10 +21,10 @@ class Peer(PinPeer):
             return Reply(output, status=0)
         fields = codec.decode(wire[1:])
         op = wire[0]
-        unsigned = [fields[key] for key in ({1: (9, 10), 2: (7,), 6: (1, 2, 9), 10: (1, 3), 13: (1, 3), 0x41: (1, 3)}.get(op, ())) if key in fields]
+        unsigned = [fields[key] for key in ({1: (9, 10), 2: (7,), 6: (1, 2, 9), 10: (1, 3), 13: (1, 3), 0x52: (1, 3)}.get(op, ())) if key in fields]
         if op == 13 and isinstance(fields.get(2), dict) and fields.get(1) == 3:
             unsigned.append(fields[2][1])
-        if op == 0x41 and fields.get(1) in (12, 13, 14):
+        if op == 0x52 and fields.get(1) in (12, 13, 14):
             unsigned.append(fields[2][1])
         wide = [fields[key] for key in (1, 3, 4, 6) if key in fields] if op == 12 else []
         if op == 13 and fields.get(1) == 255:

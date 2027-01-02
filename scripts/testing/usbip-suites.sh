@@ -83,6 +83,7 @@ start_emu() { # <tag> <fido port> <ccid port> <usbip port> [extra…]
   cat "$WORK/$1.log" >&2
   exit 1
 }
+python tests/ykman_emu.py "$EMU" "$WORK/yubico.store"
 start_emu default 7799 7800 3240
 start_emu yubico 7801 7802 3241 --yubico --touch
 

@@ -25,6 +25,8 @@ pub enum Curve {
     Ed25519,
     /// Curve25519 ECDH (the decipher key); OpenPGP "Cv25519".
     X25519,
+    Ed448,
+    X448,
 }
 
 impl Curve {
@@ -39,6 +41,8 @@ impl Curve {
             Curve::Bp384 => 7,
             Curve::Ed25519 => 30,
             Curve::X25519 => 31,
+            Curve::Ed448 => 32,
+            Curve::X448 => 33,
         }
     }
 
@@ -54,6 +58,8 @@ impl Curve {
             7 => Curve::Bp384,
             30 => Curve::Ed25519,
             31 => Curve::X25519,
+            32 => Curve::Ed448,
+            33 => Curve::X448,
             _ => return None,
         })
     }

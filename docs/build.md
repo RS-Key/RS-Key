@@ -120,10 +120,11 @@ selected, the build uses the defaults below.
 | Variable | Default | Accepted values and effect |
 |---|---|---|
 | `BOARD` | unset | `abrobot-4m`, `abrobot-16m`, `romu`, `seeed-xiao`, `tenstar-usb`, `token2-pico`, `waveshare-one`, `waveshare-touch-lcd`. Use the file stem, without `.toml`. |
+| `AAGUID` | [RS-Key](guides/aaguid-metadata.md#rs-keys-aaguid) or [Token2 Pico](guides/aaguid-metadata.md#token2-pico) for `BOARD=token2-pico` | A UUID or 32 hex digits override the board's FIDO model ID. Changing USB settings alone leaves this ID intact. |
 | `VIDPID` | `RSKey` | USB identity preset. `RSKey` is `0x1209:0xF1D2`. Other presets are `Pico`, `Dev`, `Yubikey5`, `YubikeyNeo`, `YubiHSM`, `NitroHSM`, `NitroFIDO2`, `NitroStart`, `NitroPro`, `Nitro3`, `Gnuk` and `GnuPG`. Use vendor presets for local interop. |
 | `USB_VID`, `USB_PID` | from preset | 16-bit IDs in decimal or `0xHHHH` form. Either half can override the preset independently. |
 | `USB_MANUFACTURER`, `USB_PRODUCT` | `RS-Key`, `RS-Key Security Key` for the default identity | Descriptor strings. An effective Yubico VID uses the built-in Yubico reader strings unless `EF_PHY` supplies a string override. |
-| `FW_VERSION` | `5.8.0` | `X`, `X.Y` or `X.Y.Z`, with components from 0 to 255. Sets the reported applet firmware version. |
+| `FW_VERSION` | `0.5.3` | `X`, `X.Y` or `X.Y.Z`, with components from 0 to 255. Sets the build default for the [reported version](versioning.md#firmware-version). A saved override takes priority. The Nix option is `fwVersion`. |
 | `XOSC_DELAY_MULT` | `128` | `1..=1024`. Crystal oscillator startup delay multiplier. |
 | `FLASH_SIZE` | `4M` | Physical flash size, in bytes, hex, or with a `K` or `M` suffix. Must be 4 KiB aligned and at most 16 MiB. |
 | `KVMAIN` | `1408K` | Main-store capacity. Same size syntax as `FLASH_SIZE`, 4 KiB aligned, at least 128 KiB. Preserve the layout when updating a provisioned device. |
@@ -253,7 +254,7 @@ each published flavor and compares its UF2 bytes. See
 | none | Default configuration |
 | `-2mb`, `-16mb` | 2 MiB with `KVMAIN=896K`, or 16 MiB with the default KV size |
 | `-romu` | `BOARD=romu` with 2 MiB flash, `KVMAIN=896K`, capacitive touch and discrete RGB |
-| `-token2-pico` | `BOARD=token2-pico` with `--features pinplus`. Uses the RS-Key AAGUID and USB identity. |
+| `-token2-pico` | `BOARD=token2-pico` with `--features pinplus`. Uses [Token2's USB identity](hardware.md#romu-and-token2-pico) and [AAGUID](guides/aaguid-metadata.md#token2-pico). |
 | `-display`, `-display-v2` | Trusted display on Waveshare V1 (CST328) or V2 (CST3530). Both use 16 MiB flash and `LED_KIND=none`. |
 | `-pico` | `VIDPID=Pico` |
 | `-pqc` | `advertise-pqc` |
@@ -265,6 +266,8 @@ The packages emit unsigned ELF and UF2 files. To sign a Secure Boot
 update, seal the partitioned ELF and convert the signed ELF to UF2.
 See [Production setup](production.md#2b-sign-and-prove-a-signed-image-boots-before-any-fuse)
 and [Anti-rollback](anti-rollback.md) for the required image metadata.
+
+<span id="host-clients"></span>
 
 ## `nix run` — host tools without the dev shell
 
@@ -278,7 +281,12 @@ The [CLI](https://github.com/RS-Key/rsk-cli),
 [dashboard](https://github.com/RS-Key/rsk-tui),
 [Python SDK](https://github.com/RS-Key/python-rs-key-sdk) and
 [TypeScript SDK](https://github.com/RS-Key/typescript-rs-key-sdk) come from
-the revisions in `flake.lock`. The flake supports Apple silicon Macs and
+the revisions in `flake.lock`. The `rsk-cli` input supplies the Go
+executable. The device tests use the Python helpers in `tests/`.
+The Go test suite checks the command examples in this book, firmware
+limits and dashboard hints against the same sources used by the build.
+
+The flake supports Apple silicon Macs and
 x86-64 or Arm64 Linux hosts. Build the SDK archives from this checkout.
 Nix places the wheel in `python-dist/` and the npm package in `node-dist/`.
 

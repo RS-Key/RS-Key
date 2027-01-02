@@ -51,7 +51,10 @@ The `clients` jobs in [integration](../../.github/workflows/integration.yml) run
 on x86-64 and ARM64 with the installed `rsk-emu` executable.
 Each transport must pass registration, assertion verification and PIV
 SELECT on both backends. The jobs run the client PIN matrix separately.
-Docker builds the example applications for the guest. The jobs run
+Docker builds the guest applications from a shared
+[Dockerfile](guest/examples/Dockerfile). For example, run
+`docker build --target pcsc -t rsk-example:pcsc tests/compat/guest/examples`
+from the repository root. The jobs run
 `guest-examples.sh` with the installed SDK wheel. Each invocation boots a
 VM with a read-only image archive and the selected input files. The application
 runner owns parameterization, retries and assertions.

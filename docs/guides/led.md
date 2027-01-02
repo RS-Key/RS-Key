@@ -256,7 +256,7 @@ rsk led --blink
 ## Under the hood
 
 `rsk led` talks to the firmware's vendor applet over CCID
-([`rsk/led.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/led.py), `firmware/src/vendor.rs`):
+([`led.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/led.go), `firmware/src/vendor.rs`):
 
 - **SET LED** (`INS 0x10`) packs brightness into `P1` and colour + the steady
   bit + the target state into `P2`. When the caller sends 1–2 data bytes, they

@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .binding import require_pair
 from .fido import info, pin_token, token_mac
 from .fido_fixtures import credential
@@ -102,7 +102,7 @@ def parse_boundary(session):
             raw = codec.encode(fields) + (b"\x00" if defect == "trailing-item" else b"")
             if defect == "truncated-map":
                 raw = b"\xa2\x01" + codec.encode(sub) + b"\x02"
-            result = session.ctap(0x41, raw=raw)
+            result = session.ctap(VENDOR_COMMAND, raw=raw)
             session.check("parser refusal happens before the MSE consumer boundary", result.status, 0x12 if defect in ("trailing-item", "truncated-map") else 0x11)
             exported = session.ctap_value(vendor(session, 2, authenticated=True, mse_pub=aad))[1]
             session.check("unparsed consumer retains the original usable channel", ChaCha20Poly1305(key).decrypt(exported[:12], exported[12:], aad), seed)
@@ -187,7 +187,7 @@ def export_binding(session):
                 fields[5] = replacement
             if has_pin:
                 version, token = pin_token(session, 32)
-                message = b"\xff" * 32 + b"\x41\x02"
+                message = b"\xff" * 32 + bytes([VENDOR_COMMAND, 2])
                 if defect != "legacy-MAC":
                     message += original
                 fields.update({3: version, 4: token_mac(version, token, message)})
@@ -195,7 +195,7 @@ def export_binding(session):
                 fields.pop(5)
             elif defect == "wrong-reference":
                 fields[5] = original[:-1] + bytes([original[-1] ^ 1])
-            result = session.ctap(0x41, fields)
+            result = session.ctap(VENDOR_COMMAND, fields)
             session.check("export binding refuses the exact recipient or MAC defect", result.status,
                 0x14 if defect == "missing-reference" else 0x33)
             session.check("refused export binding discloses no encrypted seed", result.data[1:], b"")

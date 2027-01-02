@@ -17,7 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: fuzz-${{ github.workflow }}-${{ github.ref }}
+  # Reusable calls inherit the caller's workflow name. Let the caller cancel its own runs.
+  group: fuzz-${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

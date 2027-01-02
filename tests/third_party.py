@@ -167,7 +167,7 @@ DIVERGENCES: dict[str, dict[str, str]] = {
         # where §12.9 does define an output — getAssertion, and credMgmt 0x0C.
         "test_040_cred_mgmt.py::test_credential_management_reports_third_party_payment": "§12.9 defines NO makeCredential extension output for thirdPartyPayment",
         # The CTAPHID MSG channel exposes the RS-Key vendor AID (`F0 00 00 00 01`),
-        # not the Yubico Management one — device config over FIDO is CTAPHID `0x41`
+        # not the Yubico Management one — device config over FIDO uses CTAP2 `0x52`
         # here (docs/protocol.md §9), and ykman reaches management over CCID or its
         # own CTAPHID vendor commands, never an AID SELECT on MSG. The property the
         # test is named for holds: with the vendor applet selected a U2F VERSION is
@@ -256,10 +256,8 @@ DIVERGENCES: dict[str, dict[str, str]] = {
         "::test_openpgp_imported_ec_crypto": "PSO:CDS 6982: no PW1 status, which test_openpgp_pin_put_data_and_change leaves before its wrong-password 6982 stops it",
         "::test_openpgp_imported_rsa_crypto": "PSO:CDS 6982: no PW1 status, which test_openpgp_pin_put_data_and_change leaves before its wrong-password 6982 stops it",
         "::test_openpgp_keygen_public_key_round_trip": "PSO:CDS 6982: no PW1 status, which test_openpgp_pin_put_data_and_change leaves before its wrong-password 6982 stops it",
-        # Reported firmware version. RS-Key reports `FW_VERSION` — a current YubiKey 5's
-        # by default, `FW_VERSION=X.Y.Z` at build time — and the suite hardcodes its own
-        # device's 5.7.0. One number, read through the Management DeviceInfo TLV and
-        # through PIV GET VERSION.
+        # The suite pins 5.7.0 for Management and PIV. RS-Key defaults to
+        # its release and can report a per-key compatibility version.
         "::test_management_applet_config": "the suite hardcodes its own 5.7.0; RS-Key reports FW_VERSION",
         "::test_piv_basic_version_serial_and_object_round_trip": "the suite hardcodes its own 5.7.0; RS-Key reports FW_VERSION",
         # Replaying a single-auth challenge as a mutual-auth witness. RS-Key

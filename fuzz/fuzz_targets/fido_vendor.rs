@@ -3,7 +3,7 @@
 
 #![no_main]
 
-//! Fuzz the authenticatorVendor (0x41) seed-backup + soft-lock dispatch on
+//! Fuzz the authenticatorVendor (0x52) seed-backup + soft-lock dispatch on
 //! arbitrary input, with an MSE channel pre-established, a seed provisioned and
 //! (on half the inputs) the soft lock engaged, so the gated export/load/unlock
 //! blob-decode paths are all reached. It must never panic, must always write at

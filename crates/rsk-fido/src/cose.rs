@@ -63,8 +63,7 @@ pub fn cose_key_akp<W: Write>(
     Ok(())
 }
 
-/// OKP public key (Ed25519): `{1: 1, 3: alg, -1: crv, -2: x}` — kty OKP, the
-/// 32-byte compressed point as `x`, no `y`.
+/// OKP public key (Ed25519 or Ed448): the compressed point as `x`, no `y`.
 pub fn cose_key_okp_var<W: Write>(
     enc: &mut Encoder<W>,
     alg: i64,

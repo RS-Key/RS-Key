@@ -33,7 +33,7 @@ class VendorPeer:
         if request[0] == 4:
             result = {1: ["FIDO_2_1"], 4: {"clientPin": False}}
         else:
-            assert request[0] == 0x41
+            assert request[0] == 0x52
             fields = codec.decode(request[1:])
             subcommand, params = fields[1], fields.get(2, {})
             if subcommand == 5:

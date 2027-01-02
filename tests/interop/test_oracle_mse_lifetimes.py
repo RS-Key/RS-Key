@@ -29,7 +29,7 @@ class Peer(PinPeer):
         raise AssertionError("offline scope test never sends unobserved frames")
 
     def handle(self, route, wire, deadline, observe):
-        if wire[0] not in (0x41, 13):
+        if wire[0] not in (0x52, 13):
             return super().transfer(0x10, wire, deadline, observe)
         try:
             fields = codec.decode(wire[1:])
@@ -64,7 +64,7 @@ class Peer(PinPeer):
                 elif fields.get(5, channel[1]) != channel[1] and self.fault != "wrong-export-reference":
                     status = 0x33
                 elif self.pin_value is not None:
-                    payload = b"\xff" * 32 + b"\x41\x02" + (codec.encode(params) if 2 in fields else b"")
+                    payload = b"\xff" * 32 + b"\x52\x02" + (codec.encode(params) if 2 in fields else b"")
                     width = 16 if fields.get(3) == 1 else 32
                     candidates = [payload + channel[1]]
                     if self.fault == "accepts-legacy-export-MAC":

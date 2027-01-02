@@ -16,6 +16,26 @@ fn fs() -> Fs<RamStorage> {
     Fs::new(RamStorage::new())
 }
 
+#[test]
+fn boot_version_is_local_to_the_store_and_keeps_the_build_identity() {
+    let mut a = fs();
+    let b = fs();
+    assert_eq!(a.reported_version(), rsk_sdk::DEFAULT_VERSION);
+    let writes = a.write_gen();
+    for version in [[255, 0, 254], [0, 0, 0]] {
+        a.set_boot_version(version, 0xabcd);
+        assert_eq!(a.reported_version(), version);
+        let report = a.version_report();
+        assert_eq!(&report[..3], &rsk_sdk::BUILD_VERSION);
+        assert_eq!(&report[3..6], &rsk_sdk::DEFAULT_VERSION);
+        assert_eq!(&report[6..9], &version);
+        assert_eq!(&report[9..], &[0xab, 0xcd]);
+        assert_eq!(a.write_gen(), writes);
+        assert_eq!(b.reported_version(), rsk_sdk::DEFAULT_VERSION);
+        assert_eq!(&b.version_report()[9..], &[0, 0]);
+    }
+}
+
 /// A `Storage` that counts backend probes, proving the present-cache answers
 /// absent lookups without the (on-device, O(flash)) `fetch_item` scan.
 struct CountingStorage {

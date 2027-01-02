@@ -52,6 +52,8 @@ impl<'a> ResBuf<'a> {
         self.cap
     }
     /// Append one byte; returns false if the buffer is full.
+    // Share the bounds checks across all applets on the embedded target.
+    #[cfg_attr(target_os = "none", inline(never))]
     pub fn push(&mut self, b: u8) -> bool {
         if self.len >= self.cap {
             return false;
@@ -64,6 +66,7 @@ impl<'a> ResBuf<'a> {
         true
     }
     /// Append a slice; returns false (and writes nothing) if it would overflow.
+    #[cfg_attr(target_os = "none", inline(never))]
     pub fn extend(&mut self, data: &[u8]) -> bool {
         let end = self.len + data.len();
         if end > self.cap {

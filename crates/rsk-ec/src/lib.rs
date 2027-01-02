@@ -11,11 +11,9 @@
 //! secp256k1, brainpoolP256r1 and brainpoolP384r1), shared by every applet signing on `G`: FIDO
 //! credentials, PIV GENERAL AUTHENTICATE, OpenPGP PSO:CDS.
 //!
-//! The key type covers more curves than the comb does — Ed25519 (signing) and
-//! X25519 (ECDH) are Montgomery/Edwards — because
-//! what the applets share is the *stored blob*, `[curve_id] ‖ scalar`, and that
-//! is one type or it is two copies. The comb is an implementation detail of the
-//! Weierstrass curves.
+//! The applets share the stored format `[curve_id] ‖ scalar` across families.
+//! Ed25519 and Ed448 sign, X25519 and X448 agree. Only the Weierstrass curves
+//! use the comb.
 //!
 //! Nothing here names a status word or a filesystem; see [`EcError`].
 //!
@@ -37,13 +35,11 @@ pub mod pubdo;
 mod comb_brainpool;
 mod comb_p384;
 mod comb_p384_params;
-mod comb_p521;
-mod comb_p521_params;
 mod curve;
+mod curve448;
 mod ecdh_bp256;
 mod ecdh_bp384;
 mod ecdh_p384;
-mod ecdh_p521;
 mod error;
 mod key;
 mod nonce_p384;
@@ -51,12 +47,15 @@ mod rng;
 mod sign_p521_deterministic;
 
 pub use comb_p384::comb_mul_p384;
-pub use comb_p521::comb_mul_p521;
 pub use curve::Curve;
+pub use curve448::{
+    ED448_KEY_LEN, ED448_SIG_LEN, X448_KEY_LEN, ed_public as ed448_public, sign as sign_ed448,
+};
 pub use error::EcError;
 pub use key::{MAX_EC_POINT, MAX_EC_SIG, PrivKey};
 pub use pubdo::{MAX_EC_PUBDO, make_ec_pubkey_do};
 pub use rng::Rng;
+pub use rsk_p521::comb_mul_p521;
 
 // Generated affine coordinates; P-384 keeps centered half-tables and a correction.
 // P-521 owns its signed tables; P-256 and secp256k1 keep identity sentinels.
@@ -306,3 +305,6 @@ mod p384_montgomery32;
 #[cfg(test)]
 #[path = "p384_montgomery32_tests.rs"]
 mod p384_montgomery32_tests;
+
+#[cfg(test)]
+mod ecdh_p521_tests;

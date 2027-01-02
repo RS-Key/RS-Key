@@ -40,3 +40,16 @@ def test_get_info_refuses_partial_reordered_or_unknown_groups(metadata, prefix):
     sent = {name for _, name in metadata["ENCRYPTED_MEMBERS"]}
     with pytest.raises(SystemExit, match="drifted"):
         metadata["compare_get_info"](statement, live, sent)
+
+
+@pytest.mark.parametrize("conformance", [False, True])
+def test_local_statement_requires_a_bound_anchor(metadata, conformance):
+    template = json.loads(Path(metadata["CONF_META" if conformance else "META"]).read_text())
+    assert "basic_full" in template["attestationTypes"]
+    assert template["attestationRootCertificates"] == []
+    with pytest.raises(ValueError, match="P-27"):
+        metadata["check_test_anchor"](template, b"")
+    for roots in (["!!!"], ["YQ=="], ["Yg==", "YQ=="]):
+        broken = dict(template, attestationRootCertificates=roots)
+        with pytest.raises(ValueError, match="P-27"):
+            metadata["check_test_anchor"](broken, b"b")

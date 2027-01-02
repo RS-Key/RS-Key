@@ -105,9 +105,9 @@ fn display_selects_one_account_before_signing() {
 }
 
 #[test]
-fn display_reaches_the_oldest_match_beyond_the_platform_queue() {
+fn display_reaches_the_oldest_match_beyond_the_allow_list_limit() {
     let (mut fs, mut rng) = setup();
-    let last = MAX_ASSERTION_CREDS as u16;
+    let last = MAX_CREDENTIAL_LIST_LEN as u16;
     for i in 0..=last {
         run_make(&mut fs, &mut rng, &mc_request_user(&i.to_be_bytes()));
     }

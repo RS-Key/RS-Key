@@ -22,7 +22,7 @@ class Hid(ResetHid):
         self.vendor, self.fault, self.card = VendorPeer(), fault, None
 
     def transfer(self, command, wire, deadline, observe):
-        if command == 0x10 and wire[0] == 0x41:
+        if command == 0x10 and wire[0] == 0x52:
             return self.vendor.transfer(command, wire, deadline, observe)
         if command == 0x10 and wire[0] == 10 and codec.decode(wire[1:]) == {1: 1}:
             if self.fault == "FIDO-refusal-clears-neighbor-lock":

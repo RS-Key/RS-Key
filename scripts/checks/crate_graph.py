@@ -79,6 +79,7 @@ TIERS = [
     ("CRYPTO FACADE", "the one crate that names a primitive", "crypto", ["rsk-crypto"]),
     ("ALGORITHMS", "reached by an allowlist, never by every applet", "algorithm",
      ["rsk-rsa", "rsk-ec", "rsk-sha512", "rsk-sha256", "rsk-mldsa"]),
+    ("P-521", "fixed-base multiplication and key agreement", "algorithm", ["rsk-p521"]),
     ("SECRETS", "key-grade bytes that wipe themselves on every exit", "secret",
      ["rsk-secret"]),
 ]

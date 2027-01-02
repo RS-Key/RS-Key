@@ -4,6 +4,11 @@
 **second factor**, the key adds a step after your password. The site
 decides which options to offer.
 
+For key management over USB-C on an iPhone or iPad, leave CCID enabled.
+The app must support [FIDO over CCID](../protocol.md#53-ctap-over-ccid).
+Support for PIV or OATH alone does not establish FIDO support. See the
+[tested setup and limitations](../testing.md#cryptotokenkit-over-usb).
+
 ## Try a sign-in
 
 1. Open the [WebAuthn Playground](https://demo.rskey.dev/) with a test
@@ -15,6 +20,11 @@ decides which options to offer.
 3. Select **Authenticate**. Approve with the same key. Look for
    **Signature verified**. If the browser only offers a phone or password
    manager, [check the USB connection](../quickstart.md#if-the-key-doesnt-appear).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/playground-dark.png">
+  <img src="../images/playground-light.png" width="1440" height="940" loading="lazy" alt="The Playground display asks whether to save a passkey for alice at demo.rskey.dev.">
+</picture>
 
 For a real account, open the site’s security settings and add a
 [passkey](#passkeys-resident--discoverable-credentials) or a
@@ -34,7 +44,8 @@ For `ykman` commands, use `VIDPID=Yubikey5` so it recognizes the
 <details>
 <summary>Reported version and conformance results</summary>
 
-FIDO tools report `5.8.0` regardless of the RS-Key release. Self-run FIDO
+For 0.5.3, CTAPHID reports `0.5.3` and getInfo reports
+[`0x01000503`](../versioning.md#firmware-version). Self-run FIDO
 Alliance Conformance Tools results were CTAP2.3 235/0 and U2F 55/0.
 These results carry no certification. See [testing](../testing.md#fido-conformance)
 and the [FIDO2 interop results](https://github.com/RS-Key/RS-Key/blob/main/assurance/reports/interop.md#fido2--webauthn--u2f).
@@ -116,10 +127,13 @@ Tap an account, lift your finger, then check the sign-in prompt and hold
 to approve. Tap **Cancel** if you're unsure which account to use.
 
 The key sends only the account you approve. A single match goes straight
-to the sign-in prompt. On a button key the browser can offer the newest
-16 matches. The site can also send a list of credential IDs to use.
+to the sign-in prompt. On a button key the browser can request every
+match, newest first. A site can supply up to 16 credential IDs per request.
 
-Capacity: **256** resident passkeys (and 256 relying parties), flash-bound. When
+The key holds up to **256** resident passkeys. Since 0.5.3 they can all
+belong to one site. If you have 256 passkeys for one site, stay on 0.5.3
+or later. Earlier firmware can lose track of the last account when
+you delete other accounts on that site. When
 the store is full, makeCredential returns `KEY_STORE_FULL` (`0x28`) and the
 browser reports the key is out of space. Delete some first.
 
@@ -232,22 +246,35 @@ getInfo advertises these COSE algorithms. A relying party picks one in its
 | COSE alg | Curve / scheme | Notes |
 |---|---|---|
 | `-7` ES256 | NIST P-256 | the universal default |
-| `-8` EdDSA | Ed25519 | |
+| `-8` EdDSA | Ed25519 | omitted by `fido-conformance` |
 | `-35` ES384 | NIST P-384 | slow keygen/sign (pure-Rust arithmetic) |
 | `-36` ES512 | NIST P-521 | slow keygen/sign |
-| `-47` ES256K | secp256k1 | dropped from new credentials on `fips-profile` |
 
 RS-Key selects the **first** supported algorithm a site offers, so put your
 preferred curve first in the list.
 
-The curve-explicit COSE ids (`-9` ESP256, `-19` Ed25519, `-51` ESP384, `-52`
-ESP512) are accepted too, and a credential comes back stamped with **the id the
-site asked for** — offer only `-9` and the attested key says `-9`, not `-7`.
-They name the same curves and the same keys as the classic spellings; only the
-label differs. They are **not advertised in getInfo**, like `-8`, `-47` and the
-ML-DSA ids: a host that knows to ask gets them, and one that reads the
-advertisement offers a classic spelling instead. A YubiKey refuses all four —
-we are deliberately wider here.
+### Algorithms available on request
+
+For Ed448, include `{type: "public-key", alg: -53}` in `pubKeyCredParams`.
+Check that the client forwards the request and that your server can verify
+Ed448 signatures. A client that builds its list from `getInfo` alone will
+skip Ed448. Include ES256 as a fallback if you also support other clients.
+We verified registration and sign-in with `-53` in the
+[Playground](https://demo.rskey.dev/) using its virtual touchscreen in
+Chrome. That path passes the request directly to the emulator.
+
+Over USB/IP, Chrome 159 on macOS and Chromium 161 on Ubuntu 24.04
+received `-53, -8, -7` from the site and sent only `-8, -7` to the key.
+Registration and sign-in used Ed25519. When the site offered only
+`-53`, both browsers selected the key but sent no registration command.
+Check the algorithm in the returned public key before storing it.
+The [implementation limits](../limitations.md) cover the Ed448 library.
+X448 is available only in the OpenPGP decryption slot.
+
+RS-Key also accepts `-9` ESP256, `-19` Ed25519, `-51` ESP384 and `-52`
+ESP512. The public key carries the exact identifier selected from the
+request. Both `-8` and `-19` select Ed25519. ES256K (`-47`, secp256k1)
+is available on request except for new credentials under `fips-profile`.
 
 ## Post-quantum credentials
 
@@ -453,11 +480,16 @@ refuses does it prompt for the replug and retry.
   power cycle opens the window.
 - **A site demands UV but you have no PIN**. Set one (`rsk fido set-pin`); UV on
   this device means the FIDO PIN.
-- **"no space" / store-full at registration**. 256 resident passkeys is the cap
-  (`KEY_STORE_FULL 0x28`). Delete some with `ykman fido credentials delete` (needs
+- **"no space" / store-full at registration**. The key can hold up to
+  256 resident passkeys, including on a single site. Delete some
+  with `ykman fido credentials delete` (needs
   the `VIDPID=Yubikey5` build) or your browser/OS passkey manager.
-- **`rsk fido …` says "missing dependency: python-fido2"**. Run `rsk` from
-  inside `nix develop`. The management commands need the `python-fido2` library.
+- **An older Android client cannot read the key.** Try an updated
+  client. Older YubiKit decoders can reject the whole getInfo response
+  when reading the seven 64-bit Config IDs published since 0.5.3.
+- **`rsk fido …` reports a missing Python dependency.** Check
+  `rsk --version`. Your shell may still run the Python client.
+  [Install the Go CLI](cli.md#without-nix) or run `rsk` inside `nix develop`.
 - **A "no-touch" SSH key still asks for a touch**. When the request or the
   build requires presence, the firmware polls the button. Check the
   [presence policy](#touch-and-silent-assertions) and the server's

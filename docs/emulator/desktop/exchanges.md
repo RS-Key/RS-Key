@@ -107,7 +107,8 @@ Read **CLA INS P1 P2** from left to right.
   `A0 00 00 03 08 00 00 10 00` select PIV.
 - **#11** is `00 FD 00 00 00`. Here `FD` is the instruction. The last
   `00` requests up to 256 bytes in this short APDU. The key returned
-  five bytes, three for firmware **5.8.0** and two for `9000`.
+  five bytes, three for firmware **5.8.0** in this capture and two for
+  `9000`. A default RS-Key 0.5.3 build returns `00 05 03 90 00`.
 
 ### Compare the applets
 
@@ -192,7 +193,7 @@ with **OTP HID** in the **Source** column.
 </details>
 
 In **#41**, the host sent HID command `13`. **#42** ends the exchange
-with **OTP 40**. Its 29 bytes report firmware **5.8.0** and the same
+with **OTP 40**. In this capture its 29 bytes report firmware **5.8.0** and the same
 application masks as [Management](../../images/emulator/management-config.png).
 For slot status, see the separate [OTP over CCID](../../images/emulator/otp-status.png)
 exchange. A successful card reply ends in `90 00`.

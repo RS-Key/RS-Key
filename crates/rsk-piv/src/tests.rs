@@ -614,7 +614,13 @@ fn version_and_serial() {
     select(&mut app, &mut fs);
     let (sw, v) = run(&mut app, &mut fs, INS_VERSION, 0, 0, &[]);
     assert_eq!(sw, Sw::OK);
-    assert_eq!(v, vec![5, 8, 0]);
+    let (a, b, c) = rsk_sdk::FIRMWARE_VERSION;
+    assert_eq!(v, vec![a, b, c]);
+    fs.set_boot_version([0, 99, 2], 0x0c1f);
+    assert_eq!(
+        run(&mut app, &mut fs, INS_VERSION, 0, 0, &[]),
+        (Sw::OK, vec![0, 99, 2])
+    );
     let (sw, s) = run(&mut app, &mut fs, INS_YK_SERIAL, 0, 0, &[]);
     assert_eq!(sw, Sw::OK);
     assert_eq!(s, rsk_sdk::serial4(SERIAL).to_vec());
@@ -3517,6 +3523,7 @@ fn attestation_chains_to_f9() {
     let pres = RefCell::new(AlwaysConfirm);
     let mut app = PivApplet::new(SERIAL, HASH, None, &rng, &pres);
     let mut fs = new_fs();
+    fs.set_boot_version([255, 0, 254], 0x0c1f);
     select(&mut app, &mut fs);
     auth_mgm(&mut app, &mut fs);
     verify_pin(&mut app, &mut fs);
@@ -3544,6 +3551,12 @@ fn attestation_chains_to_f9() {
             .to_string()
             .contains("CN=RS-Key PIV Slot F9")
     );
+    let version = att_cert
+        .extensions()
+        .iter()
+        .find(|e| e.oid.to_id_string() == "1.3.6.1.4.1.41482.3.3")
+        .unwrap();
+    assert_eq!(version.value, rsk_sdk::BUILD_VERSION);
     // The Yubico statement extensions are present.
     let oids: Vec<String> = att_cert
         .extensions()

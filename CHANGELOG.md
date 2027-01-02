@@ -7,9 +7,8 @@ All notable changes to RS-Key are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and **releases** are
 versioned with [SemVer](https://semver.org/).
 
-Two other version numbers live in the firmware and are deliberately **not** this
-tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
-`FW_VERSION` — the YubiKey-compatibility version reported to host tools (5.8.0).
+Starting with 0.5.3, `FW_VERSION` defaults to the release version.
+The USB `bcdDevice` build counter advances on every firmware behavior change.
 
 > ## ⚠️ Upgrading a 16 MB key provisioned before 0.4.8 wipes it
 >
@@ -39,6 +38,108 @@ tag: the USB `bcdDevice` build counter (bumped on every behavior change), and
 ## [Unreleased]
 
 <!-- Add changes for the next release here. -->
+
+## [0.5.3] - 2027-01-01
+
+> **Upgrading a 16 MB key provisioned before 0.4.8 wipes its credentials.**
+> The storage location changed in 0.4.8. Before upgrading, register a
+> [second key](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/backup-key.md)
+> and check your [FIDO seed backup](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/seed-backup.md).
+> The seed cannot restore resident passkeys, PIV or OpenPGP keys, OATH
+> accounts or OTP slots. This layout change does not affect 2 MB or 4 MB keys.
+
+### Firmware
+
+- CTAPHID and the applets report RS-Key 0.5.3. CTAP getInfo encodes it
+  as `0x01000503`, above previous versions for the same AAGUID.
+  Some Yubico clients may hide features based on the version.
+  Custom builds can set `FW_VERSION=X.Y.Z`. **bcdDevice → 0x0C1E**.
+- Save or clear a reported version without reflashing via `rsk hw
+  --firmware-version` in rsk 0.5.1. It applies after a restart, including
+  to getInfo, which can then differ from the published metadata. Diagnostics
+  and attestations retain the compiled release. The AAGUID and USB revision
+  are independent of this setting. **bcdDevice → 0x0C1F**.
+- Discoverable passkeys now keep their registration order across restarts
+  and account renames. Button keys and silent requests return all matches
+  beyond the old 16-entry limit. All 256 resident slots can belong to
+  one site. Keep firmware 0.5.3 or later on a key with 256 passkeys
+  for one site to avoid losing the last account from the index on deletion.
+  Each assertion can return its own requested
+  `largeBlobKey`. Registration acknowledges an empty `credBlob`.
+- Both getInfo (`0x15`) and CONFIG_COMMANDS (`52 / 0F`) list all seven
+  64-bit Config IDs. Older Android clients may reject the entire
+  getInfo response. Update the client before upgrading the key.
+- Client PIN accepts the read-only retry queries used by YubiKey 5.8.0
+  clients. Unsupported subcommands can return different status bytes by
+  protocol. The key schedules USB keepalives every 90 ms.
+- OpenPGP keys can sign and authenticate with Ed448 and decrypt with
+  X448. Choose **Ed448 + X448** on the display or configure individual
+  slots with GnuPG. You can generate keys on the device or import them.
+  The flash layout is unchanged. Firmware 0.5.2
+  cannot use the new curves. Check your [OpenPGP client](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/openpgp.md)
+  before changing a slot.
+- FIDO2 accepts Ed448 when a client explicitly requests COSE `-53`.
+  The advertised algorithm list and the Ed25519 identifiers stay the
+  same. Some [WebAuthn clients](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/fido2.md#algorithms-available-on-request)
+  filter out Ed448 before contacting the key. **bcdDevice → 0x0C19**.
+- If an upgrade stops in storage recovery, `rsk storage status` with
+  CLI 0.3.65 or later shows which step failed. This read leaves the store intact.
+  The migration rules are unchanged. [#192](https://github.com/RS-Key/RS-Key/issues/192)
+  **bcdDevice → 0x0C1A**.
+
+### Fixed
+
+- On display keys, **Show recovery phrase** and **Factory reset** could
+  freeze before asking for the device PIN. The two prompts now fit on
+  the Secure stack. **bcdDevice → 0x0C17**.
+- The display saves a theme before showing the new colors, so pressing
+  RESET immediately keeps the selection. **bcdDevice → 0x0C18**.
+- **Apps** now uses the same margins, icons and row borders as **Settings**.
+  Taps in the margins and gaps no longer open an applet. **bcdDevice → 0x0C1D**.
+
+### Compatibility
+
+- **Breaking change for older clients.** Install rsk 0.5.1 and rsk-tui 0.4.0
+  before updating the firmware. Both clients work with RS-Key 0.5.2 and
+  0.5.3. Run `rsk status` to check the backup state after the upgrade.
+  The clients use each key's USB release number to select `0x41` below
+  `0x0C1B` or `0x52` from `0x0C1B` for the CTAP vendor command and its
+  PIN authentication. Firmware 0.5.3 rejects `0x41`. Neither client
+  retries with the other byte. Standard Credential Management and
+  CTAPHID configuration commands are unchanged. **bcdDevice → 0x0C1B**.
+- The [Go CLI](https://github.com/RS-Key/rsk-cli/pull/4) replaces the Python
+  command in Nix. The CLI keeps the same commands and flags. Parse JSON
+  fields by name because spacing can change. The device tests now carry
+  their own Python helpers and no longer require the old CLI package.
+- **Token2 Pico.** The `token2-pico` image now matches Token2's factory
+  RS-Key build. Add USB `349E:0010` to device rules and AAGUID
+  `25cc5400-1f43-5d3f-889b-7a1e3f61040f` to registration allowlists
+  if your policy accepts this model. Existing credentials and stored
+  USB settings survive the update. Other images keep their identities.
+  [#194](https://github.com/RS-Key/RS-Key/issues/194) **bcdDevice → 0x0C1C**.
+- If a key exposes only Rescue after an upgrade, keep the contents intact.
+  Read [storage status](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/cli.md#storage-initialization-and-upgrades)
+  before taking any recovery action. The new status can identify the
+  failed step. The cause on the TenStar board in #192 is still under
+  investigation.
+- OpenPGP and FIDO2 use [cx448 0.2.0](https://docs.rs/crate/cx448/0.2.0)
+  for Ed448. Only OpenPGP uses X448. The library authors report no
+  independent audit. PIV's algorithm list is unchanged.
+- P-521 key agreement took about 10% longer in the emulator after
+  tuning the firmware for size. We have no timing measurement on
+  a physical board for this change.
+
+### Tools
+
+- For Metadata-Stmt-1 P-27, the [metadata check](https://github.com/RS-Key/RS-Key/blob/v0.5.3/docs/guides/aaguid-metadata.md#a-local-profile-for-metadata-stmt-1-p-27)
+  can generate a private profile bound to one emulator key. The public
+  statements and device trust settings stay unchanged.
+- Preview builds now use [flash.rskey.dev](https://flash.rskey.dev/preview)
+  for the catalog and firmware downloads. The [Playground](https://demo.rskey.dev/)
+  reads preview images from the same service.
+- Scheduled checks no longer share a cancellation group with full
+  mutation runs. The Rekor monitor keeps its place across runs so
+  an interruption leaves the next unchecked entry in the queue.
 
 ## [0.5.2] - 2026-12-29
 
@@ -17221,7 +17322,8 @@ family that keeps the "enterprise" features in the open tree.
   signature of it, and a CycloneDX SBOM. See
   [docs/releases.md](docs/releases.md) to verify a download.
 
-[Unreleased]: https://github.com/RS-Key/RS-Key/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/RS-Key/RS-Key/compare/v0.5.3...HEAD
+[0.5.3]: https://github.com/RS-Key/RS-Key/compare/v0.5.2...v0.5.3
 [0.5.2]: https://github.com/RS-Key/RS-Key/compare/v0.5.0...v0.5.2
 [0.5.0]: https://github.com/TheMaxMur/RS-Key/compare/v0.4.11...v0.5.0
 [0.4.11]: https://github.com/TheMaxMur/RS-Key/compare/v0.4.10...v0.4.11

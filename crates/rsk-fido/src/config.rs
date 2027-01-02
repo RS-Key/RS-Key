@@ -270,7 +270,7 @@ pub fn authenticator_config<S: Storage, R: Rng>(
         CONFIG_VENDOR => match req.vendor_id {
             CONFIG_AUT_ENABLE => {
                 // The seed-backup channel is one-shot: spend it whatever the outcome,
-                // as `vendor::consumes_mse` does for the `0x41` consumers.
+                // as `vendor::consumes_mse` does for the `0x52` consumers.
                 let channel = ctx.state.take_mse();
                 aut_enable(ctx, channel.as_ref(), req.vendor_param)
             }

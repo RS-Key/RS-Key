@@ -90,6 +90,11 @@ if [[ "$out" != /* ]]; then out="$invocation/$out"; fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cd "$root"
+# rsk-fido builds before firmware/build.rs can read the board's USB settings.
+# Select the model independently of any USB overrides.
+if [[ "${BOARD:-}" == token2-pico && -z "${AAGUID+x}" ]]; then
+    export AAGUID=25cc5400-1f43-5d3f-889b-7a1e3f61040f
+fi
 if [[ "${RSK_TZ_NO_TOUCH:-0}" == 1 ]]; then secure_features+=,no-touch; fi
 if [[ "${RSK_TZ_DISPLAY:-0}" == 1 ]]; then secure_features+=,display; fi
 image_tmp=$(mktemp -d "$out/.image.XXXXXX")

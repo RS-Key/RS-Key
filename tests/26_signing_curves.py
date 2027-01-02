@@ -6,8 +6,7 @@
 
     nix develop -c python tests/26_signing_curves.py
 
-For each of EdDSA (Ed25519), ES256K (secp256k1), ES384 (P-384) and ES512 (P-521),
-in roughly fastest-to-slowest order:
+For Ed25519, Ed448, ES256K (secp256k1), ES384 (P-384) and ES512 (P-521):
   1. makeCredential(alg)      -> a credential with the matching COSE public key
   2. getAssertion(credId)     -> sign authData ‖ clientDataHash
   3. verify the signature under the credential public key (host `cryptography`)
@@ -29,7 +28,7 @@ import time
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, ed448
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import replug  # noqa: E402
@@ -84,6 +83,10 @@ def make_credential(dev, cid, alg):
     cred_len = (ad[53] << 8) | ad[54]
     cred_id = ad[55 : 55 + cred_len]
     cose = decode(ad[55 + cred_len :])
+    if alg == -53:
+        assert resp[1] == "packed"
+        assert resp[3]["alg"] == alg and "x5c" not in resp[3]
+        verify_ed448(cose, ad + CDH, resp[3]["sig"])
     return cred_id, cose
 
 
@@ -103,12 +106,27 @@ def verify_ec(curve, hashalg, cose, signed, sig):
 
 
 def verify_ed(cose, signed, sig):
+    assert cose[-1] == 6 and len(cose[-2]) == 32
     ed25519.Ed25519PublicKey.from_public_bytes(cose[-2]).verify(sig, signed)
+
+
+def verify_ed448(cose, signed, sig):
+    assert cose[-1] == 7 and len(cose[-2]) == 57 and -3 not in cose
+    assert len(sig) == 114
+    public = ed448.Ed448PublicKey.from_public_bytes(cose[-2])
+    public.verify(sig, signed)
+    try:
+        public.verify(sig, signed + b"\x00")
+    except InvalidSignature:
+        return
+    raise AssertionError("Ed448 accepted an altered message")
 
 
 # (name, COSE alg, expected COSE kty, verifier) — fastest curve first.
 CURVES = [
     ("EdDSA", -8, 1, verify_ed),
+    ("Ed25519", -19, 1, verify_ed),
+    ("Ed448", -53, 1, verify_ed448),
     ("ES256K", -47, 2, lambda c, s, g: verify_ec(ec.SECP256K1(), hashes.SHA256(), c, s, g)),
     ("ES384", -35, 2, lambda c, s, g: verify_ec(ec.SECP384R1(), hashes.SHA384(), c, s, g)),
     ("ES512", -36, 2, lambda c, s, g: verify_ec(ec.SECP521R1(), hashes.SHA512(), c, s, g)),
@@ -133,6 +151,7 @@ def main():
         # makeCredential still negotiates it, so the loop below still tests it.
         assert {-7, -8, -35, -36} <= algs, f"getInfo algorithms = {sorted(algs)}"
         assert -47 not in algs, f"ES256K (-47) must not be advertised: {sorted(algs)}"
+        assert -53 not in algs, f"Ed448 (-53) is available on request only: {sorted(algs)}"
         print(f"getInfo: algorithms {sorted(algs, reverse=True)}")
 
         passed = []

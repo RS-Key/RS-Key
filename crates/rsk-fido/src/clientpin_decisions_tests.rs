@@ -107,13 +107,13 @@ fn skipped_or_repeated_mandatory_keys_do_not_touch_the_pin() {
     let (mut fs, mut rng, mut state, plat) = setup_with_pin(PIN);
     let mut out = [0u8; 256];
     for (fields, want) in [
-        (vec![(2, V::U(1))], CtapError::MissingParameter),
+        (vec![(2, V::U(2))], CtapError::MissingParameter),
         (
             vec![(1, V::U(plat.wire)), (3, V::Cose(&plat.x, &plat.y))],
             CtapError::MissingParameter,
         ),
         (
-            vec![(1, V::U(plat.wire)), (2, V::U(1)), (2, V::U(1))],
+            vec![(1, V::U(plat.wire)), (2, V::U(2)), (2, V::U(2))],
             CtapError::InvalidCbor,
         ),
     ] {

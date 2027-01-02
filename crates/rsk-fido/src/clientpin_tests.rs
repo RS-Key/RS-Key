@@ -1115,21 +1115,76 @@ fn builtin_uv_subcommands_are_invalid_subcommand_without_a_pad() {
     );
 }
 
-/// §8.1: "If the authenticator implements a command code having subcommands, but
-/// does not implement an invoked subcommand, it MUST return
-/// CTAP2_ERR_INVALID_SUBCOMMAND." 0x00 stays MISSING_PARAMETER — it is the
-/// absent-parameter sentinel, not a subcommand value (see the `0x0` arm).
 #[test]
-fn undefined_clientpin_subcommand_is_invalid_subcommand() {
-    let (mut fs, mut rng, mut state, plat) = setup_with_pin(PIN);
+fn unsupported_clientpin_requests_match_the_protocol_without_spending_retries() {
+    let (mut fs, mut rng, mut state, _) = setup_with_pin(PIN);
     let mut out = [0u8; 256];
-    for sub in [0x08u64, 0x0A, 0x7F, 0xFF] {
-        let req = build(&[(1, V::U(plat.wire)), (2, V::U(sub))]);
+    for (proto, expected) in [
+        (1, CtapError::PinAuthInvalid),
+        (2, CtapError::InvalidCommand),
+    ] {
+        for sub in [
+            None,
+            Some(0),
+            Some(0x08),
+            Some(0x0A),
+            Some(0x7F),
+            Some(0xFF),
+        ] {
+            let mut fields = vec![(1, V::U(proto))];
+            if let Some(value) = sub {
+                fields.push((2, V::U(value)));
+            }
+            assert_eq!(
+                run(&mut fs, &mut rng, &mut state, &build(&fields), &mut out),
+                Err(expected),
+                "protocol {proto}, subcommand {sub:?}"
+            );
+            assert_eq!(ef_pin_retries(&mut fs), MAX_PIN_RETRIES);
+        }
+    }
+}
+
+#[test]
+fn retry_query_matches_yubikey_read_only_encodings() {
+    let (mut fs, mut rng, mut state, _) = setup_with_pin(PIN);
+    for p in [1, 2] {
+        let mut out = [0u8; 256];
+        let mut query = |data: &[u8]| {
+            run(&mut fs, &mut rng, &mut state, data, &mut out).map(|n| out[..n].to_vec())
+        };
+        let good = query(&[0xa2, 1, p, 2, 1]).unwrap();
+        for data in [
+            &[0xb8, 2, 1, p, 2, 1][..],
+            &[0xa1, 2, 1],
+            &[0xa2, 2, 1, 2, 1],
+            &[0xa3, 1, p, 2, 1, 2, 1],
+            &[0xa3, 1, p, 1, p, 2, 1],
+            &[0xa2, 2, 1, 1, p],
+            &[0xa2, 0x1a, 0, 0, 0, 1, p, 2, 1],
+            &[0xa2, 1, p, 0x18, 2, 1],
+            &[0xa2, 1, p, 0x19, 0, 2, 1],
+        ] {
+            assert_eq!(query(data).unwrap(), good);
+        }
         assert_eq!(
-            run(&mut fs, &mut rng, &mut state, &req, &mut out),
-            Err(CtapError::InvalidSubcommand),
-            "clientPIN subcommand {sub:#04x}"
+            query(&[0xa2, 0x1b, 0, 0, 0, 0, 0, 0, 0, 1, p, 2, 1]),
+            Err(CtapError::CborUnexpectedType)
         );
+        for data in [
+            &[0xa3, 1, p, 2, 1, 2, 3][..],
+            &[0xa3, 1, p, 2, 3, 2, 1],
+            &[0xa3, 1, p, 1, 3 - p, 2, 1],
+            &[0xa3, 1, p, 2, 3, 2, 3],
+            &[0xa2, 2, 3, 1, p],
+            &[0xa2, 2, 1, 1, 0],
+            &[0xa3, 2, 1, 1, p, 4, 0x40],
+            &[0xa1, 2, 3],
+            &[0xa2, 2, 1, 2, 1, 0],
+        ] {
+            assert!(query(data).is_err(), "{data:?}");
+        }
+        assert_eq!(ef_pin_retries(&mut fs), MAX_PIN_RETRIES);
     }
 }
 
@@ -1351,6 +1406,7 @@ fn pin_complexity_policy_tracks_the_strong_pin_rule() {
 
     let mut info = [0u8; 1024];
     let n = crate::getinfo::get_info(
+        rsk_sdk::DEFAULT_VERSION,
         false,
         4,
         false,
@@ -2897,7 +2953,7 @@ fn clientpin_protocol_zero_is_invalid_and_alg_is_not_read() {
         "getPINRetries under a supported protocol"
     );
     for (sub, want) in [
-        (0u64, CtapError::MissingParameter),
+        (0u64, CtapError::PinAuthInvalid),
         (0x99, CtapError::InvalidSubcommand),
     ] {
         assert_eq!(

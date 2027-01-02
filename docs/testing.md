@@ -198,6 +198,11 @@ enforcement and physical bus behavior for board tests.
 nix develop -c ./scripts/testing/image-suites.sh
 ```
 
+The platform suite also boots the Token2 Pico image with PIN+ on a
+private USB/IP export. It checks both USB strings, the VID/PID and
+the AAGUID in `getInfo`, registration data and the device certificate.
+The test verifies the registration signature and a subsequent sign-in.
+
 The runner builds an ordinary no-touch image and separately builds
 diagnostic images. It keeps their logs and reports apart. Its checks
 include startup, crypto keepalives, gateway spans and tickets, hostile NS
@@ -243,6 +248,31 @@ can run libusb, HID and PC/SC clients through the normal OS stack.
 This covers host enumeration and client binding that the socket shim
 bypasses. The controller and link are still modeled. Use a physical
 device for electrical behavior, real power cycles and on-device timing.
+
+### CryptoTokenKit over USB
+
+The [FIDO over CCID test](https://github.com/RS-Key/RS-Key/blob/main/tests/42_fido_ccid.py)
+checks each response length and status word for getInfo with short `Le`
+values of 256 and 32. The [Swift test](https://github.com/RS-Key/RS-Key/blob/main/tests/apple/FidoCCID.swift)
+uses Apple's slot manager and raw APDUs in a single session.
+
+1. Add `tests/apple/FidoCCID.swift` to an iOS test target that imports
+   CryptoTokenKit. Connect only the test key over USB-C. Use the stock
+   RS-Key or Token2 Pico image with CCID and FIDO HID both enabled.
+2. With the device unlocked, call `try await FidoCCID.run(presence: true)`.
+   Check for one valid slot, the RS-Key ATR and a successful FIDO selection.
+   Record the iOS version, board and status words. Keep card data private.
+3. Wait at least seven seconds at the selection prompt, then press BOOT.
+   Expect CTAP success and a third complete getInfo response in the same
+   session. The test creates no credentials. Compare the decoded versions,
+   AAGUID and options. Encrypted members can change on each read.
+
+On macOS, the test target needs the
+[smart card entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.smartcard).
+With the 0.5.3 images in Picoem over MacUSBIP, CryptoTokenKit on macOS
+returned 574 bytes in three frames with `Le=256` and four with `Le=32`
+on both boards. The session survived the delayed confirmation. Physical
+iPhone and iPad enumeration and companion app support remain unverified.
 
 ### Display image testing
 
@@ -375,8 +405,14 @@ give the scope of recorded runs.
 
 `tests/third_party.py` runs upstream tests using the client's own stack.
 The OpenPGP suites exercise card commands and status words. Yubico's
-`ykman` tests cover PIV, OATH, OTP, OpenPGP and management. Over the card
-socket they can see CCID only. The pico-fido suite and selected
+`ykman` tests cover PIV, OATH, OTP, OpenPGP and management. The USB and
+socket suites set the [reported version](versioning.md#firmware-version)
+to 5.8.0 on fresh virtual keys for these tests. This lets `ykman` select
+the expected OTP and PIV protocols. A cold start checks that the override
+took effect and preserved the actual release and USB build counter.
+The default USB identity is tested separately with the RS-Key version.
+
+Over the card socket `ykman` can see CCID only. The pico-fido suite and selected
 `python-fido2` suites use an appropriate USB path. A runner records cases
 outside the interface or advertised feature set separately.
 
@@ -508,7 +544,7 @@ measured these separately from the firmware crates.
 |---|---:|---:|
 | Rust TUI | 1,637 / 3,424 lines (47.81%) | 192 / 302 condition outcomes (63.58%) |
 | Rust emulator | 3,882 / 6,878 lines (56.44%) | 690 / 1,216 condition outcomes (56.74%) |
-| Python `rsk` CLI | 3,640 / 4,618 statements (78.82%) | 560 / 1,012 branch outcomes (55.34%) |
+| Former Python `rsk` CLI | 3,640 / 4,618 statements (78.82%) | 560 / 1,012 branch outcomes (55.34%) |
 | Python test runners under `scripts/` | 13,007 / 28,171 statements (46.17%) | 2,001 / 6,988 branch outcomes (28.63%) |
 
 ### Coverage in CI
@@ -588,8 +624,10 @@ change, `--in-diff HEAD` limits the run to the working diff. On pull requests to
 `dev` and `main`, the `mutants-pr` status requires both mutation checks. The
 baseline check compares the accepted entries against the generated lists on the
 base and proposed merge, and rejects new missing entries. The diff shards
-reject unaccepted survivors and mutation timeouts. CI divides large diffs into
-round-robin shards over the same candidate list. The separate workflow lets
+reject unaccepted survivors and mutation timeouts. CI plans one shard per
+128 added production Rust lines in the crates, rounded up and capped at 32.
+Each shard takes its turn through the same candidate list in round-robin order.
+The separate workflow lets
 firmware previews publish from a successful `ci` run. Diff results on
 `dev` pushes are advisory. The deep workflow compares the broad run with
 the accepted survivor list.
@@ -602,8 +640,11 @@ For `rsk-usb` the runner also enables
 `pqc-long-attestation` to exercise extended replies.
 The IBM Plex tables are compared with fresh generator output by `check.sh`;
 cargo-mutants excludes that generated file.
-The broad sweep balances whole files by candidate count, keeping repeated
-baseline names on one runner while distributing expensive storage tests.
+The full sweep assigns whole files to runners except in `rsk-fido`, where each
+mutation runs under five profiles. A single file can exceed the runner time
+limit. The sweep groups overlapping source lines and repeated baseline names
+within that file. Before testing a split, it checks that cargo-mutants selected
+every planned occurrence exactly once.
 Its host builds optimize for speed with debug assertions and overflow checks.
 
 A recorded in-diff mutation run caught **20 / 20** mutants in the storage
@@ -701,8 +742,11 @@ lists the exact profiles and observed outcomes.
 
 ## Host tools
 
-The Python `rsk` CLI and Rust TUI have their own tests. They cover command
+The Go `rsk` CLI and Rust TUI have their own tests. They cover command
 arguments, status parsing and presentation, and transport behavior.
+The `rsk-cli contracts` step also runs the pinned Go tests against this
+checkout's manual, firmware constants and pinned TUI. The Python device
+tests use the transport helpers in `tests/`.
 The TUI has its own Cargo workspace, Nix shell and CI. The firmware
 repository checks client compatibility and runs rustdoc and cargo audit
 against the pinned TUI revision.
@@ -784,9 +828,45 @@ against the previous successful run on the same base. A failed or
 cancelled run breaks that chain. Missing evidence, a rerun or an
 incomplete matrix sends the job through its usual commands.
 
-History scans, previews, mutations and the package tests run on their
-own inputs. In particular, the client builds embed the actual firmware
-revision. Nightly, manual and release runs never use PR job results.
+Two more checks can share results across `dev`, its PR and the merge into
+`main` only for the same head and base. If the PR used a result from
+`dev`, the merge job verifies both the PR and the original execution.
+
+- `check.sh` can reuse the host Cargo test rows. Each event still runs
+  the rest of the script, including the firmware builds, dependency
+  audits and Git history scan. When `check` is out of scope, `docs`
+  runs the history scan and workflow lint.
+- Each full Linux client job can reuse the guest tests for its own
+  architecture. Shared tests use the launcher built from the verified
+  `dev` head. CI compares the VM inputs, ROM bytes, SDK wheel, Python
+  packages and Docker tools. If any input differs, `main` runs the guest
+  tests with its own launcher. The package build and TypeScript startup
+  check always use the event's own revision.
+
+The [guest Dockerfile](https://github.com/RS-Key/RS-Key/blob/main/tests/compat/guest/examples/Dockerfile)
+builds seven targets. Update base image digests for both Linux
+architectures together. For a Debian snapshot update, verify the signed
+indexes and refresh both hashes. For Python, include the hashes of all
+transitive wheels on both architectures.
+
+Mutation checks always select the full PR diff and run the baseline check.
+For an update to the same upstream `dev` to `main` PR, each shard can use a
+successful required execution from the preceding revision. This applies
+only to edits to existing guides, top-level Markdown pages under `docs/`,
+the `ci.yml` or `integration.yml` workflow, or `test_ci_evidence.py`.
+CI checks every intervening commit and both parents of each test merge.
+The base, shard number and count, ordered mutation list, pinned container,
+Nix environment and Docker engine must match. See the
+[verifier](https://github.com/RS-Key/RS-Key/blob/main/scripts/ci/mutation_evidence.py).
+
+If a sibling was cancelled, only the completed shards qualify. A missing,
+skipped, failed or cancelled shard must run again. Each reuse links to
+the original execution and checks the intervening results. A change to
+Rust code, tests, fixtures, mutation policy or the mutation workflow
+itself requires fresh executions. Advisory push results never qualify.
+
+Previews run on their own inputs. Nightly, manual and release runs never
+use PR job results.
 
 ## Reproducing a result
 

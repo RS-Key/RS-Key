@@ -365,14 +365,15 @@ fn an_rsa_subject_key_reads_back_as_n_and_e() {
         .unwrap();
 }
 
-/// RFC 8410 keys carry the bare algorithm OID, id-X25519 or id-Ed25519, with no
-/// parameters, and the raw 32-byte key as the subjectPublicKey.
+/// RFC 8410 keys carry a bare algorithm OID and the raw subjectPublicKey.
 #[test]
 fn rfc8410_keys_carry_their_bare_oid() {
     let (issuer, _) = key(Curve::P256, 6);
     for (curve, seed, oid) in [
         (Curve::X25519, 8, "1.3.101.110"),
         (Curve::Ed25519, 11, "1.3.101.112"),
+        (Curve::X448, 13, "1.3.101.111"),
+        (Curve::Ed448, 17, "1.3.101.113"),
     ] {
         let (_, pt) = key(curve, seed);
         let der = issue(

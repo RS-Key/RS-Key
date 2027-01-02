@@ -109,7 +109,7 @@ from ctaphid import (  # noqa: E402
     enc,
     send_cbor,
 )
-from rsk import backup  # noqa: E402
+import rsk_vendor as backup  # noqa: E402
 
 PIN = b"6482"
 RP = "reset-power-cut.example"
@@ -124,7 +124,7 @@ STATUS_PROCESSING, STATUS_UPNEEDED = 0x01, 0x02
 # `rsk_usb::ctaphid::KEEPALIVE_MS`: the transport races the handler against this
 # timer, so the FIRST keepalive is this far into the command and there is no
 # earlier device-sourced proof that the reset began.
-KEEPALIVE_MS = 100
+KEEPALIVE_MS = 90
 # The relay's default cut, above the keepalive so a default run can be confirmed
 # at all, and well inside the 487.2 ms the wipe measured on the cited board.
 DEFAULT_DELAY_MS = 2 * KEEPALIVE_MS
@@ -511,7 +511,7 @@ def main():
     dev, cid = replug.reset(None, "the phase-6 clean-slate setup")
     try:
         owner_seed = backup.read_seed(dev, cid, None)
-        status, _ = backup._vendor(dev, cid, {1: backup.FINALIZE})
+        status, _ = backup.send_vendor(dev, cid, {1: backup.FINALIZE})
         assert status == 0, f"backup finalize: {status:#x}"
         set_pin(dev, cid)
         credential_id = make_resident_credential(dev, cid)
@@ -528,7 +528,7 @@ def main():
             f"(clientPin={options.get('clientPin')}, alwaysUv={options.get('alwaysUv')})"
         )
 
-        status, state = backup._vendor(dev, cid, {1: backup.STATE})
+        status, state = backup.send_vendor(dev, cid, {1: backup.STATE})
         assert status == 0, f"backup state after cut: {status:#x}"
         sealed = bool(state[1])
         if not sealed:

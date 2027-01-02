@@ -27,6 +27,56 @@ fn run(cmd: &mut Command, name: &str) -> io::Result<()> {
     Ok(())
 }
 
+// A desktop caller may discover tools outside its inherited PATH. Use the same
+// search path for the host programs run between Cargo invocations.
+fn tool(name: &str, cargo: &Command) -> Command {
+    let mut cmd = Command::new(name);
+    for (key, value) in cargo.get_envs() {
+        if key.eq_ignore_ascii_case("PATH") {
+            if let Some(path) = value {
+                cmd.env(key, path);
+            } else {
+                cmd.env_remove(key);
+            }
+        }
+    }
+    cmd
+}
+
+// Panic locations are part of the image. Keep package names and line numbers,
+// but leave the user's Cargo directory and registry hash out of flash.
+fn remap_dependencies(cmd: &mut Command) {
+    let Some(home) = std::env::var_os("CARGO_HOME")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|p| p.join(".cargo")))
+    else {
+        return;
+    };
+    let home = cmd.get_current_dir().unwrap_or(Path::new(".")).join(home);
+    let Ok(home) = std::path::absolute(home) else {
+        return;
+    };
+    let mut add = |from: &Path, to: &str| {
+        if let Some(path) = from.to_str().filter(|s| !s.contains(char::is_control)) {
+            let path = path.replace('\\', "\\\\").replace('"', "\\\"");
+            cmd.arg("--config").arg(format!(
+                "target.{TARGET}.rustflags=[\"--remap-path-prefix={path}={to}\"]"
+            ));
+        }
+    };
+    add(&home.join("git/checkouts"), "/git");
+    let src = home.join("registry/src");
+    add(&src, "/registry");
+    if let Ok(entries) = fs::read_dir(src) {
+        let mut roots: Vec<_> = entries.flatten().map(|entry| entry.path()).collect();
+        roots.sort();
+        for root in roots {
+            add(&root, "/registry");
+        }
+    }
+}
+
 pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<PathBuf> {
     let out = plan.out;
     let secure = out.join("secure");
@@ -53,6 +103,7 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
             .env("RSK_TZ_NS_MEMORY", out.join("nonsecure-memory.x"))
             .args(["--locked", "--target", TARGET]);
         if !query {
+            remap_dependencies(&mut cmd);
             cmd.arg("--release").arg("--target-dir").arg(dir);
         }
         if nonsecure {
@@ -63,10 +114,8 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
         cmd
     };
 
-    run(
-        build(false, false).env("RSK_TZ_STAGE", "import"),
-        "secure import",
-    )?;
+    let mut import = build(false, false);
+    run(import.env("RSK_TZ_STAGE", "import"), "secure import")?;
     fs::copy(&image, out.join("import.elf"))?;
     fs::copy(&secure_import, &ns_import)?;
     // Cargo resolves optional dependencies and aliases. The NS transport
@@ -114,7 +163,7 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
     }
     run(&mut nonsecure, "non-secure link")?;
     run(
-        Command::new("arm-none-eabi-objcopy")
+        tool("arm-none-eabi-objcopy", &import)
             .args(["-O", "binary"])
             .arg(ns.join(TARGET).join("release/firmware-ns"))
             .arg(&raw),
@@ -131,7 +180,7 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
     }
     let combined = plan.work.join("combined.elf");
     if plan.partition {
-        partition(&image, plan.work, &combined)?;
+        partition(&image, plan.work, &combined, &import)?;
     } else {
         eprintln!("TrustZone build: omitting partition table and BOOTSEL storage fence");
         fs::copy(image, &combined)?;
@@ -139,8 +188,8 @@ pub fn compose(plan: Plan<'_>, cargo: impl Fn(bool) -> Command) -> io::Result<Pa
     Ok(combined)
 }
 
-fn partition(image: &Path, work: &Path, combined: &Path) -> io::Result<()> {
-    let symbols = Command::new("arm-none-eabi-nm").arg(image).output()?;
+fn partition(image: &Path, work: &Path, combined: &Path, cargo: &Command) -> io::Result<()> {
+    let symbols = tool("arm-none-eabi-nm", cargo).arg(image).output()?;
     if !symbols.status.success() {
         return Err(Error::other("cannot read KV partition symbols"));
     }
@@ -179,7 +228,7 @@ fn partition(image: &Path, work: &Path, combined: &Path) -> io::Result<()> {
     }}"#
         ),
     )?;
-    let result = Command::new("picotool")
+    let result = tool("picotool", cargo)
         .args(["partition", "create"])
         .arg(table)
         .arg(combined)

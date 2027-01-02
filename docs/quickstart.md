@@ -30,6 +30,15 @@ Select the image for your board. Hold **BOOT** (sometimes labeled **BOOTSEL**)
 while you plug it in, then release the button. Follow the prompts to verify
 and flash the image. When the board restarts, [set a PIN](#set-a-pin).
 
+Already have a [verified UF2](supply-chain.md#verifying-a-download)?
+Select **Local file** and drop it into **Firmware**. Check the board
+model and flash size before choosing **Connect and flash**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/flasher-dark.png">
+  <img src="images/flasher-light.png" width="1440" height="940" loading="lazy" alt="Web Flasher with Local file selected and the UF2 drop area in the first column.">
+</picture>
+
 ![On the RP2350-One, BOOT is beside the flash chip on the left, RESET is on the right, and the status LED is near the USB contacts.](images/one-controls.svg)
 
 You can leave Secure Boot and OTP provisioning for later. **Writing OTP

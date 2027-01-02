@@ -28,14 +28,15 @@ not required.
 nix develop
 ```
 
-That is the whole setup: Rust stable with the `thumbv8m.main-none-eabihf`
-target, picotool, Betterleaks, cargo-audit/deny, the Python stack for `rsk` and
+The shell provides Rust stable with the `thumbv8m.main-none-eabihf` target,
+picotool, Betterleaks, cargo-audit/deny, the Go `rsk` binary and Python for
 the device tests. Entering the shell also symlinks the repo's pre-commit hook
 into `.git/hooks`. Commit inside the shell. The hook runs Betterleaks on every
 staged diff. For [docs-only commits](#the-gate) it stops there. Otherwise it
 also checks formatting, builds the firmware, runs Clippy and tests the USB,
-secret and LED libraries on the host. Both `check.sh`
-and the CI docs job scan Git history with the same [.betterleaks.toml](.betterleaks.toml).
+secret and LED libraries on the host. `check.sh` scans Git history with
+[.betterleaks.toml](.betterleaks.toml). The CI docs job takes over the
+same scan and workflow lint for documentation-only changes.
 [.betterleaksignore](.betterleaksignore) lists individual false positives
 from past commits. New changes to those files still get scanned.
 
@@ -184,10 +185,24 @@ its desktop application and the platform packages.
 
 To try a local client, use a [flake input override](docs/build.md).
 Once a compatible client commit is public, update only that input, for
-example with `nix flake update rsk-cli`. Review the lock diff and run
+example with `nix flake update rsk-cli` for the Go command. The device
+tests use the Python helpers under `tests/`. The CLI checks run against
+the commands in this book and the current firmware constants.
+Review the lock diff and run
 `nix flake check` and the normal gate before merging.
 
 ## Firmware changes bump bcdDevice
+
+When preparing a release, match `const RELEASE` in `crates/rsk-sdk/build.rs`
+to the new X.Y.Z changelog entry and tag. Update the SDK test,
+`tests/_device.py`, the build tests and both metadata statements.
+Check the three version bytes in CTAPHID INIT and each applet, and check
+the four-byte [getInfo version](docs/versioning.md#firmware-version).
+Keep the AAGUID of each model unchanged. Test a custom `FW_VERSION`, then
+set and clear the reported version on an isolated key. The diagnostic
+build bytes and the version in PIV and OpenPGP attestations must match
+the release across reboots. Check that the stored override takes priority
+over the build default and that clearing it restores the default.
 
 Any change to device behavior bumps `config.device_release` in
 `firmware/src/main.rs` by one (hex). It's the build counter: `rsk inventory

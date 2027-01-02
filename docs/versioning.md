@@ -10,21 +10,38 @@ for results with real clients.
 
 ## Firmware version
 
-`5.8.0` (`rsk_sdk::FIRMWARE_VERSION`) is reported everywhere a tool reads a device
-firmware version: FIDO getInfo and CTAPHID `INIT`, the YubiKey Management
-`DeviceInfo` (`ykman info`), the OATH / OTP / PIV version fields, and OpenPGP's
-vendor `VERSION` command (INS 0xF1). It mimics a current YubiKey 5 so Yubico
-tooling unlocks its feature gates. Override it with the `FW_VERSION` build
-variable. It is **not** the OpenPGP card version and **not** the USB
-`bcdDevice`.
+Starting with 0.5.3, the firmware reports the RS-Key release by default. CTAPHID
+`INIT`, Management, OATH, OTP, PIV and OpenPGP's vendor `VERSION` command
+(INS 0xF1) all use the same major, minor and patch values.
+
+CTAP getInfo field `0x0E` is an unsigned integer. Its big-endian bytes
+are `01 major minor patch`. For 0.5.3 this gives `0x01000503` (16778499).
+The leading byte puts the release above the earlier compatibility value
+`0x00050800` and keeps the model's AAGUID stable. Both metadata statements
+use the full integer for the official build in its default configuration.
+
+Some Yubico applications hide features when they see an older version.
+To use a different version for compatibility, follow the
+[CLI guide](guides/cli.md#reported-firmware-version). At startup the key
+uses the value saved in `EF_PHY`, then the build default (`FW_VERSION` or
+the Nix option `fwVersion`), then the release number. Clearing the saved
+value restores the build default on the next boot.
+
+The reported version can decrease or differ from the published metadata.
+It changes getInfo and the ordinary applet replies. The firmware release
+in the [diagnostic](protocol.md#32-firmware-version--bcddevice) and in
+PIV and OpenPGP attestations stays fixed. The setting leaves the AAGUID,
+USB build counter, Secure Boot rollback epoch and feature set unchanged.
+Use USB `bcdDevice` to choose a vendor command. A reported version alone
+cannot establish which code is running.
 
 | Surface | Advertised version | Spec implemented |
 |---|---|---|
-| FIDO / CTAPHID | getInfo `versions` = `U2F_V2`, `FIDO_2_0`, `FIDO_2_1`, `FIDO_2_3`; device version `5.8.0` | CTAP2 (FIDO2) + CTAP1 (U2F) |
+| FIDO / CTAPHID | getInfo `versions` = `U2F_V2`, `FIDO_2_0`, `FIDO_2_1`, `FIDO_2_3`; device version `0.5.3` | CTAP2 (FIDO2) + CTAP1 (U2F) |
 | OpenPGP card | `3.4` | OpenPGP Smart Card Application 3.4 |
-| PIV | `5.8.0` | NIST SP 800-73-4 (command subset) |
-| OATH | SELECT version `5.8.0` | YKOATH (Yubico OATH over CCID), AID `A0 00 00 05 27 21 01 01` |
-| Management | `DeviceInfo` version `5.8.0` | YubiKey Management over the FIDO / CCID transports |
+| PIV | `0.5.3` | NIST SP 800-73-4 (command subset) |
+| OATH | SELECT version `0.5.3` | YKOATH (Yubico OATH over CCID), AID `A0 00 00 05 27 21 01 01` |
+| Management | `DeviceInfo` version `0.5.3` | YubiKey Management over the FIDO / CCID transports |
 | USB `bcdDevice` | a four-digit hex counter (current value: the top of [the changelog](https://github.com/RS-Key/RS-Key/blob/main/CHANGELOG.md)) | internal build counter — bumped on every behaviour change, **not** a protocol version |
 
 `U2F_V2` drops out of `versions` on a build with `alwaysUv` enabled (CTAP 2.1
@@ -34,10 +51,9 @@ option ids and getInfo members instead.
 
 ## Which build is on this device?
 
-Not the firmware version — `5.8.0` is a **compatibility constant**, identical on
-every build of a release (`5.7.4` before bcdDevice `0x09CC`), so it answers "what
-will Yubico tooling unlock", never "what is flashed here". The build identity is
-the **`bcdDevice`** counter:
+Use **`bcdDevice`** to distinguish builds within a release. Several earlier
+releases reported the same compatibility version, and custom builds can
+still override the version.
 
 ```sh
 rsk-tui --once          # prints "bcdDevice 0x…" alongside the applet state
@@ -59,12 +75,15 @@ build.
 
 ## Algorithms, by build knob
 
-The default algorithm menu and the two feature flags that change it (full
-mechanics in [Build options](build.md)):
+The table separates algorithms listed in `getInfo` from those a client
+can request in `pubKeyCredParams`. See [Build options](build.md) for
+the other profiles.
 
 | | Default | `--features advertise-pqc` | `--features fips-profile` |
 |---|---|---|---|
-| FIDO signature algorithms (COSE) | ES256 (−7), ES384 (−35), ES512 (−36), ES256K (−47), EdDSA / Ed25519 (−8) | ML-DSA-87 (−50), ML-DSA-65 (−49) and ML-DSA-44 (−48) prepended to the getInfo `algorithms` list | ES256K (−47) removed from the menu |
+| FIDO algorithms in `getInfo` | ES256 (−7), ES384 (−35), ES512 (−36), EdDSA / Ed25519 (−8) | ML-DSA-87 (−50), ML-DSA-65 (−49) and ML-DSA-44 (−48) precede the default list | same as default |
+| ES256K (−47) | available on request, omitted from getInfo | same | disabled for new credentials |
+| Ed448 (−53) | available on request, omitted from getInfo | same | same |
 | Post-quantum | all three ML-DSA sets negotiable from `pubKeyCredParams` (capability always on); not advertised | advertised in getInfo | same as default |
 | Minimum PIN length | 4 | 4 | 6 |
 | Vendor seed export | allowed | allowed | refused |

@@ -36,6 +36,7 @@ impl Statement {
         // ML-DSA-87 can exceed CTAPHID and requires an explicit build choice.
         let capacity = match key {
             CredKey::Ed25519(_) => return Self::Basic,
+            CredKey::Ed448(_) => Some(rsk_ec::ED448_SIG_LEN),
             CredKey::MlDsa87(_) if !cfg!(feature = "pqc-self-attestation") => return Self::Basic,
             CredKey::MlDsa44(_) => Some(rsk_crypto::MLDSA44_SIG_LEN),
             CredKey::MlDsa65(_) => Some(rsk_crypto::MLDSA65_SIG_LEN),

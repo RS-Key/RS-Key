@@ -64,6 +64,11 @@ is already in use.
 3. Choose **Sign in**. On **Sign in?**, press **Hold to approve** until
    the bar fills. Look for **Signed in as alice. The signature is valid.**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/web-dark.png">
+  <img src="../images/emulator/web-light.png" width="1272" height="1044" loading="lazy" alt="The virtual key asks alice to hold the button to sign in to localhost.">
+</picture>
+
 If the page says **Answer on the key's screen**, look at the virtual
 board. If the screen stays black, [check the display build](../guides/display.md#building-and-flashing)
 and use **Change firmware** to select the correct file.

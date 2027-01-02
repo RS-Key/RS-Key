@@ -185,7 +185,7 @@ static AMBIENT_QUIET_UNTIL_MS: AtomicU32 = AtomicU32::new(0);
 /// cover the platform's next-command round-trip, short enough to feel immediate.
 const AMBIENT_QUIET_MS: u32 = 400;
 
-/// How long the Settings menu must go without a tap before an edit is written to
+/// How long the Settings menu must go without a tap before an adjustment is written to
 /// flash. Short enough that a change survives the unplug that ends a USB key's
 /// session, long enough that a run of −/+ taps is still one write — brightness and
 /// display-sleep live in the credential partition, whose whole design is that it
@@ -665,7 +665,7 @@ where
         let mut creds = 0u16;
         if let Some(dev) = dev {
             let _ = rsk_fido::passkeys::for_each_rp(&dev, &mut store, |rp| {
-                creds = creds.saturating_add(rp.count as u16);
+                creds = creds.saturating_add(rp.count);
             });
         }
         self.home_passkeys = creds;

@@ -10,6 +10,8 @@ passkey but your smart card is busy, check which program has the reader open.
 
 The default USB ID is `0x1209:0xF1D2` (pid.codes). Look for `RS-Key` in the
 PC/SC reader name. The [`VIDPID=Yubikey5` build](build.md) uses `0x1050:0x0407`.
+[Token2 Pico](hardware.md#romu-and-token2-pico) from 0.5.3 uses
+`349E:0010` and the product name `Token2 PIN+ RSK OTP+FIDO+CCID`.
 All the smart card applets share one reader. A program that claims it
 exclusively can block the others.
 

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 RS-Key contributors
 
-//! authenticatorVendor (0x41) — wallet-style seed backup over an MSE channel.
+//! authenticatorVendor (0x52) — wallet-style seed backup over an MSE channel.
 //!
 //! Lets the host read the device's 32-byte master seed once, at setup, to render
 //! it as a BIP-39 / SLIP-39 mnemonic, and write a seed back when restoring onto a
-//! fresh device. Six subcommands under CTAP command `0x41`:
+//! fresh device. Six subcommands under CTAP command `0x52`:
 //!
 //! - `MSE` (0x01) — P-256 ECDH key agreement → a ChaCha20-Poly1305 channel.
 //! - `BACKUP_EXPORT` (0x02) — hand the seed to the host over that channel (gated).
@@ -40,12 +40,12 @@ use rsk_led::{CONF_LEN as LED_CONF_LEN, EF_LED_CONF};
 use crate::cbordec::{cbor, def_map, skip_value};
 use crate::cert;
 use crate::consts::{
-    CONFIG_TARGET_DEV_CONF, CONFIG_TARGET_LED, CONFIG_TARGET_PHY, CONFIG_TARGET_THEME, CTAP_VENDOR,
-    EF_ATT_CHAIN, EF_ATT_KEY, EF_BACKUP_SEALED, EF_EE_DEV, EF_KEY_DEV, EF_KEY_DEV_ENC, EF_PIN,
-    VENDOR_ATT_CLEAR, VENDOR_ATT_IMPORT, VENDOR_ATT_STATE, VENDOR_AUDIT_CHECKPOINT,
-    VENDOR_AUDIT_CONFIG, VENDOR_AUDIT_READ, VENDOR_BACKUP_EXPORT, VENDOR_BACKUP_FINALIZE,
-    VENDOR_BACKUP_LOAD, VENDOR_BACKUP_STATE, VENDOR_CONFIG_READ, VENDOR_CONFIG_WRITE, VENDOR_MSE,
-    VENDOR_UNLOCK,
+    CONFIG_TARGET_DEV_CONF, CONFIG_TARGET_LED, CONFIG_TARGET_PHY, CONFIG_TARGET_THEME,
+    CONFIG_TARGET_VERSION, CTAP_VENDOR, EF_ATT_CHAIN, EF_ATT_KEY, EF_BACKUP_SEALED, EF_EE_DEV,
+    EF_KEY_DEV, EF_KEY_DEV_ENC, EF_PIN, VENDOR_ATT_CLEAR, VENDOR_ATT_IMPORT, VENDOR_ATT_STATE,
+    VENDOR_AUDIT_CHECKPOINT, VENDOR_AUDIT_CONFIG, VENDOR_AUDIT_READ, VENDOR_BACKUP_EXPORT,
+    VENDOR_BACKUP_FINALIZE, VENDOR_BACKUP_LOAD, VENDOR_BACKUP_STATE, VENDOR_CONFIG_READ,
+    VENDOR_CONFIG_WRITE, VENDOR_MSE, VENDOR_UNLOCK,
 };
 #[cfg(feature = "pqc-attestation")]
 use crate::consts::{
@@ -267,6 +267,13 @@ fn dispatch<S: Storage, R: Rng>(
     }
 }
 
+fn encode_blob(out: &mut [u8], data: &[u8]) -> CtapResult {
+    encode(out, |e| {
+        e.map(1)?.u8(1)?.bytes(data)?;
+        Ok(())
+    })
+}
+
 /// `CONFIG_READ`: return a device-config record so a host can read-modify-write it
 /// over FIDO (the phy record has no CCID-free read otherwise). Ungated — the
 /// config is not secret, like READ CONFIG (`0x42`) and the `*_STATE` subcommands.
@@ -309,14 +316,13 @@ fn config_read<S: Storage, R: Rng>(ctx: &mut Ctx<S, R>, req: &Req, out: &mut [u8
                 Ok(())
             })
         }
+        CONFIG_TARGET_VERSION => encode_blob(out, &ctx.fs.version_report()),
         CONFIG_TARGET_THEME if ctx.presence.uv_available() => {
             let block = display_theme::load(ctx.fs).map_err(|_| CtapError::Other)?;
-            encode(out, |e| {
-                e.map(1)?
-                    .u8(1)?
-                    .bytes(block.as_ref().map_or(&[][..], |bytes| bytes.as_slice()))?;
-                Ok(())
-            })
+            encode_blob(
+                out,
+                block.as_ref().map_or(&[][..], |bytes| bytes.as_slice()),
+            )
         }
         CONFIG_TARGET_LED => {
             let mut buf = [0u8; LED_CONF_LEN];
@@ -329,10 +335,7 @@ fn config_read<S: Storage, R: Rng>(ctx: &mut Ctx<S, R>, req: &Req, out: &mut [u8
                 .map_err(|_| CtapError::Other)?
                 .unwrap_or(0)
                 .min(buf.len());
-            encode(out, |e| {
-                e.map(1)?.u8(1)?.bytes(&buf[..n])?;
-                Ok(())
-            })
+            encode_blob(out, &buf[..n])
         }
         _ => Err(CtapError::InvalidParameter),
     }
@@ -419,7 +422,9 @@ fn config_write<S: Storage, R: Rng>(ctx: &mut Ctx<S, R>, req: &Req) -> CtapResul
                 return Ok(0);
             }
             rsk_phy::merge_save(ctx.fs, req.blob).map_err(|_| CtapError::Other)?;
-            ctx.state.phy_written = true;
+            if !rsk_phy::version_only(req.blob) {
+                ctx.state.phy_written = true;
+            }
         }
         // The LED config block; persisted here and applied *live* by the transport,
         // which reloads EF_LED_CONF once the write is answered (the LED atomics are
@@ -850,7 +855,7 @@ fn mlkem_leg<R: Rng>(
 
 /// Common gate for the seed-moving commands: an established MSE channel, physical
 /// presence (touch), and — when a PIN is configured — a pinUvAuthToken with the
-/// `acfg` permission over `0xff×32 ‖ 0x41 ‖ subcommand ‖ rawSubCommandParams`.
+/// `acfg` permission over `0xff×32 ‖ 0x52 ‖ subcommand ‖ rawSubCommandParams`.
 ///
 /// `title` is the trusted-display consent line: each caller names the *specific*
 /// operation (e.g. exporting the master seed) so the on-screen prompt matches the
@@ -1003,10 +1008,7 @@ fn backup_export<S: Storage, R: Rng>(
     blob.expose_mut()[12..44].copy_from_slice(ct.expose());
     blob.expose_mut()[44..].copy_from_slice(&tag);
     ct.wipe();
-    let r = encode(out, |e| {
-        e.map(1)?.u8(1)?.bytes(blob.expose())?;
-        Ok(())
-    });
+    let r = encode_blob(out, blob.expose());
     blob.wipe();
     if r.is_ok() {
         journal::append(ctx, journal::EV_BACKUP_EXPORT, 0, &[]);
@@ -1196,17 +1198,11 @@ pub fn try_backup_sealed<S: Storage>(
     fs.try_exists(EF_BACKUP_SEALED)
 }
 
-/// `CONFIG_COMMANDS`: `{1: [vendorCommandId, …]}`, every authenticatorConfig vendor
-/// id this build serves, where getInfo's `0x15` stays empty (issue #111). Ungated: the
-/// ids are public, and protocol.md lists them too.
+/// `CONFIG_COMMANDS` exposes the same public list as getInfo's 0x15.
 fn config_commands(out: &mut [u8]) -> CtapResult {
-    let ids = &crate::consts::VENDOR_PROTOTYPE_CONFIG_COMMANDS;
     encode(out, |e| {
-        e.map(1)?.u8(1)?.array(ids.len() as u64)?;
-        for &id in ids {
-            e.u64(id)?;
-        }
-        Ok(())
+        e.map(1)?.u8(1)?;
+        crate::getinfo::config_ids(e)
     })
 }
 

@@ -1106,6 +1106,18 @@ fn update_user_changes_name() {
     .unwrap();
     let name = cred_user_name(&out[..n]);
     assert_eq!(name, "alice2");
+    let seed = crate::seed::load_keydev(&dev(), &mut fs).unwrap();
+    let mut rec = [0; CRED_REC_MAX];
+    let n = fs.read(EF_CRED, &mut rec).unwrap();
+    let mut scratch = [0; CRED_REC_MAX];
+    let stored = credential_load(
+        seed.expose(),
+        cred_record_box(&rec[..n]),
+        &rp_hash,
+        &mut scratch,
+    )
+    .unwrap();
+    assert_eq!(stored.created, 10, "rename must retain registration order");
 }
 
 #[test]

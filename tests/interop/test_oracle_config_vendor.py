@@ -20,6 +20,8 @@ class Hid(PolicyPeer):
         super().__init__()
         self.card, self.fault = card, defect
         self.effective = {4: 17, 12: 3, 8: 30}
+        self.catalog = [*IDS, 0x03e43f56b34285e2, 0x1831a40f04a25ed9, 0x0e6841934e719be7]
+        self.config_ids = [] if defect == "empty-getinfo" else self.catalog
 
     def configuration(self, fields):
         if fields[1] != 255:
@@ -39,15 +41,14 @@ class Hid(PolicyPeer):
         return 0
 
     def transfer(self, command, wire, deadline, observe):
-        if wire[0] != 0x41:
+        if wire[0] != 0x52:
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         if fields[1] == 13:
             body = b"".join(bytes([tag, len(value)]) + value for tag, value in sorted(self.card.fields.items()))
             result = {1: body, 2: self.effective}
         elif fields[1] == 15:
-            values = [*IDS, 0x03e43f56b34285e2, 0x1831a40f04a25ed9, 0x0e6841934e719be7]
-            result = {1: values[:-1] if self.fault == "missing-catalog-ID" else values}
+            result = {1: self.catalog[:-1] if self.fault == "missing-catalog-ID" else self.catalog}
         else:
             raise AssertionError("unprofiled numeric CONFIG control")
         output = b"\x00" + codec.encode(result)
@@ -58,7 +59,7 @@ class Hid(PolicyPeer):
 
 @pytest.mark.parametrize("defect,needle", [(None, None), ("lock-bypass", "lock precedes identical"),
     ("rejects-overflow", "CTAP success"), ("applies-staged-GPIO", "does not change boot-effective"),
-    ("missing-catalog-ID", "every defined ID exactly once")])
+    ("missing-catalog-ID", "every defined ID exactly once"), ("empty-getinfo", "getInfo lists")])
 def test_all_numeric_vendor_IDs_truncation_default_replay_lock_and_effective_state(tmp_path, defect, needle):
     card = Card(None)
     original = dict(card.fields)

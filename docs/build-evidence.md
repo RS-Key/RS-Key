@@ -44,7 +44,7 @@ Root inputs of `flake.lock` deliberately outside this TCB:
 - `flake-utils` — The eachSystem helper generates flake outputs for the supported hosts. It emits no binaries.
 - `nixpkgs-sdl2` — SDL2 alone, for the rsk-emu raw --display window (flake.nix:9-15). Nothing from this pin enters a firmware build, a Kani run or a TLC run; it exists because unstable's sdl2-compat emits SDL3 window events the Rust crate aborts on.
 - `python-rs-key-sdk` — The Python client drives a running emulator in integration tests. No firmware or proof build consumes the client or its wheel.
-- `rsk-cli` — Host commands and device-test imports. The flash app uses rsk to request a reboot after signing. The CLI does not build the image or run a proof.
+- `rsk-cli` — The flash app uses the Go CLI to request a reboot after signing. The CLI does not build the image or run a proof.
 - `rsk-emu` — The host emulator consumes firmware sources and test images. Its code does not build the release firmware or run a proof. Emulator fidelity is tracked separately in the platform assumptions.
 - `rsk-tui` — The dashboard runs on the host. Its Rust dependencies are built separately and never linked into the firmware or proof harnesses.
 - `typescript-rs-key-sdk` — The Node client connects to the emulator after it is built. Its JavaScript, declarations and npm dependencies do not enter a firmware image or proof.
@@ -417,10 +417,10 @@ The files that decide what a release is. A digest here covers the parts the tabl
 | `.github/workflows/release.yml` | `7e6b55fc483e5c4b15ad1a28bcfadb217b844267f2b6084c202deb34a31801ca` |
 | `.github/workflows/release-build.yml` | `9b9595e65944ec31fe4232696058eedd4f166efeebd7bd5b255e6bd24d4272e7` |
 | `scripts/release.py` | `8f375b77842c77d8864692bdbe75f29f2cb585f2413d88ca64de15ec381e41e6` |
-| `nix/firmware.nix` | `5a01748dd388a9f2b7aaab20da75adf22776d42dafb399765c48356fe1b4e070` |
-| `scripts/build.sh` | `1886f1d7db3123518eb5e46a6336e29c93b54ac599e8863f0d9e68b2db926a64` |
+| `nix/firmware.nix` | `1fbbcc7507500dd799f9d1dddcec8e727dc5f49faeced78d2d4fbed25811d8c6` |
+| `scripts/build.sh` | `9c354f4f8986000ffa3a0d2d77da2ca9710e25c2d6179c09fb202d23976e610c` |
 | `scripts/build/host.rs` | `00ef70eb51b2a46f915cb2b611ec0b62227fcd96febe10ca2ec78392dc8d8d17` |
-| `scripts/build/compose.rs` | `68c936b5b4c0a628c0b66bdeedc6952b72eadc087101884cded0bd307d521c32` |
+| `scripts/build/compose.rs` | `4a916eabaa2cea088cafbd6e61d418b7cf570f8ed1a22f4770382dc7d703dddc` |
 
 The CI code that runs them, pinned by commit:
 

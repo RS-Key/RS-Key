@@ -406,7 +406,7 @@ impl<'a> OtpApplet<'a> {
     /// zero pad and the (idle) status byte. Shared by the CCID status response
     /// and the keyboard interface's status frame ([`Self::hid_status_frame`]).
     fn status_bytes<S: Storage>(&mut self, fs: &mut Fs<S>) -> [u8; 7] {
-        let (maj, min, patch) = VERSION;
+        let [maj, min, patch] = fs.reported_version();
         let mut opts = 0u8;
         let mut slot = SlotRecord::vacant();
         if self.read_slot_m(fs, EF_OTP_SLOT1, &mut slot).is_some() {

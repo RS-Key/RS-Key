@@ -64,31 +64,6 @@ fn settings_display(p: rsk_ui::Point) -> Nav {
     }
 }
 
-fn settings_themes(p: rsk_ui::Point, page: u16, dirty: &mut bool) -> Nav {
-    if rsk_ui::hit_title_back(p) {
-        return Nav::Goto(SettingsPage::Display);
-    }
-    if let Some(key) = rsk_ui::hit_pager(p) {
-        let next = super::status::paged(page, Theme::choices().count() as u16, key);
-        return if next == page {
-            Nav::Idle
-        } else {
-            Nav::Goto(SettingsPage::Themes(next))
-        };
-    }
-    let Some(choice) = rsk_ui::hit_list(p, rsk_ui::PK_LIST_TOP, rsk_ui::PK_ROWS_MAX as u16)
-        .and_then(|row| Theme::on_page(page).nth(usize::from(row)))
-    else {
-        return Nav::Idle;
-    };
-    if choice == Theme::current() {
-        return Nav::Idle;
-    }
-    choice.apply();
-    *dirty = true;
-    Nav::Stay
-}
-
 /// Display sleep: the blanking deadline, a plain atomic — no `self` in reach of it.
 fn settings_sleep(p: rsk_ui::Point, dirty: &mut bool) -> Nav {
     let Some(step) = adjust_step(p) else {
@@ -109,6 +84,8 @@ where
     /// Paint a settings page, snapshotting the live brightness/timeout/identity into
     /// the view. Clears `shown` so the ambient loop repaints once the menu releases
     /// the panel.
+    // Release the retained scene's stack space before entering a nested PIN modal.
+    #[inline(never)]
     fn render_settings(&mut self, page: SettingsPage) {
         if page == SettingsPage::Root {
             let version = self.info.version;
@@ -177,7 +154,7 @@ where
                 let repaint = match match page {
                     SettingsPage::Root => self.settings_root(p, &mut last),
                     SettingsPage::Display => settings_display(p),
-                    SettingsPage::Themes(page) => settings_themes(p, page, &mut display_dirty),
+                    SettingsPage::Themes(page) => self.settings_themes(p, page, &mut display_dirty),
                     SettingsPage::DevicePin => self.settings_device_pin(p, &mut last),
                     SettingsPage::Security => {
                         self.settings_security(p, &mut last, &mut display_dirty)
@@ -358,6 +335,35 @@ where
         self.hold_notice();
     }
 
+    fn settings_themes(&mut self, p: rsk_ui::Point, page: u16, dirty: &mut bool) -> Nav {
+        if rsk_ui::hit_title_back(p) {
+            return Nav::Goto(SettingsPage::Display);
+        }
+        if let Some(key) = rsk_ui::hit_pager(p) {
+            let next = super::status::paged(page, Theme::choices().count() as u16, key);
+            return if next == page {
+                Nav::Idle
+            } else {
+                Nav::Goto(SettingsPage::Themes(next))
+            };
+        }
+        let Some(choice) = rsk_ui::hit_list(p, rsk_ui::PK_LIST_TOP, rsk_ui::PK_ROWS_MAX as u16)
+            .and_then(|row| Theme::on_page(page).nth(usize::from(row)))
+        else {
+            return Nav::Idle;
+        };
+        if choice == Theme::current() {
+            return Nav::Idle;
+        }
+        // A checkmark promises this choice survives RESET, even before the next poll.
+        if self.save_display_with_theme(choice).is_err() {
+            return Nav::Idle;
+        }
+        *dirty = false;
+        choice.apply();
+        Nav::Stay
+    }
+
     /// Brightness: −/+ applies live, and only a value that actually moved marks the
     /// session dirty — a tap at a clamp boundary must not cost a flash write.
     fn settings_brightness(&mut self, p: rsk_ui::Point, dirty: &mut bool) -> Nav {
@@ -405,12 +411,16 @@ where
     /// Persist the whole block so an edit never drops another setting or
     /// the first-run PIN choice. The worker is parked during this write.
     pub(super) fn save_display_config(&mut self) -> Result<(), rsk_sdk::error::Error> {
+        self.save_display_with_theme(Theme::current())
+    }
+
+    fn save_display_with_theme(&mut self, theme: Theme) -> Result<(), rsk_sdk::error::Error> {
         let cfg = rsk_ui::DisplayConfig {
             brightness: self.brightness,
             sleep_secs: (SLEEP_TIMEOUT_MS.load(Ordering::Relaxed) / 1000) as u16,
             pin_declined: self.pin_declined,
             scramble_pin: self.scramble_pin,
-            theme: rsk_ui::theme::Theme::current(),
+            theme,
         };
         self.cells.fs.borrow_mut().put(EF_DISPLAY, &cfg.encode())
     }

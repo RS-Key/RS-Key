@@ -1417,7 +1417,7 @@ fn picoforge_config_is_refused_while_a_configuration_lock_is_set() {
     );
 }
 
-/// `VENDOR_PROTOTYPE_CONFIG_COMMANDS` is what `0x41`/`0x0F` tells a host this build
+/// `VENDOR_PROTOTYPE_CONFIG_COMMANDS` is what `0x52`/`0x0F` tells a host this build
 /// serves, so every id on it must reach a handler: none may answer the unknown-id
 /// INVALID_SUBCOMMAND.
 #[test]

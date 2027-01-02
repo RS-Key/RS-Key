@@ -3,7 +3,7 @@
 
 use super::*;
 
-const ALL: [Curve; 8] = [
+const ALL: [Curve; 10] = [
     Curve::P256,
     Curve::P384,
     Curve::P521,
@@ -12,6 +12,8 @@ const ALL: [Curve; 8] = [
     Curve::Bp384,
     Curve::Ed25519,
     Curve::X25519,
+    Curve::Ed448,
+    Curve::X448,
 ];
 
 #[test]
@@ -29,6 +31,8 @@ fn curve_id_tags_are_frozen() {
     assert_eq!(Curve::K256.id(), 12);
     assert_eq!(Curve::Ed25519.id(), 30);
     assert_eq!(Curve::X25519.id(), 31);
+    assert_eq!(Curve::Ed448.id(), 32);
+    assert_eq!(Curve::X448.id(), 33);
 }
 
 #[test]
@@ -38,7 +42,7 @@ fn curve_id_round_trips_and_rejects_unknown_tags() {
     }
     // Nothing outside the table decodes — an unknown tag must refuse, not alias
     // onto a neighbouring curve.
-    let known: [u8; 8] = ALL.map(Curve::id);
+    let known = ALL.map(Curve::id);
     for b in 0..=u8::MAX {
         if !known.contains(&b) {
             assert_eq!(Curve::from_id(b), None, "tag {b} must not decode");

@@ -63,7 +63,7 @@ pub const PIV_AID: &[u8] = &[
 ];
 
 /// Reported PIV application version — the shared [`rsk_sdk::FIRMWARE_VERSION`]
-/// (default 5.8.0, `FW_VERSION`-overridable).
+/// (RS-Key release, overridable with `FW_VERSION`).
 pub const VERSION: (u8, u8, u8) = rsk_sdk::FIRMWARE_VERSION;
 
 /// The status word each [`RsaError`] answers with. This table **is** wire
@@ -437,7 +437,7 @@ impl<S: Storage> Applet<Fs<S>> for PivApplet<'_> {
         };
         match apdu.ins {
             INS_VERSION => {
-                res.extend(&[VERSION.0, VERSION.1, VERSION.2]);
+                res.extend(&fs.reported_version());
                 Sw::OK
             }
             INS_YK_SERIAL => {

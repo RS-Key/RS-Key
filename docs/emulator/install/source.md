@@ -158,7 +158,7 @@ Use its `rev` for the second command if it differs from this example.
 
 ```sh
 git clone --no-checkout https://github.com/RS-Key/picoem.git target/picoem
-git -C target/picoem checkout --detach 1db4e0388d00da6970b903e8f53cf9bc141d7936
+git -C target/picoem checkout --detach 0acdaa6b3d21b6eaf423e5bb19b1892df197ca24
 ```
 
 Compare the calculated SHA-256 with the value in the sibling
@@ -308,16 +308,17 @@ and `LICENSE`. The target system still needs the
 architecture. [Install it on PATH](macos.md#build-from-source). Cargo
 produces a command-line executable that also opens the desktop.
 
-**Windows x64.** Copy the release `rsk-emu.exe` to a new folder. With
-Python 3 you can stage that folder from the checkout using the helper.
+**Windows x64.** Build with `--features windows-launcher` for the desktop
+shortcut. The Python 3 helper copies `rsk-emu.exe` and, when present,
+`rsk-emu-gui.exe` into a new folder. It names the launcher
+`RS-Key Emulator.exe`.
 
 ```powershell
 $release = "target\x86_64-pc-windows-msvc\release"
 python scripts\package_windows.py $release .\rsk-emu-windows
 ```
 
-The destination must be new. The helper copies the executable as built.
-It does not add firmware or install the USB driver.
+The helper leaves firmware and USB driver installation to you.
 
 ## Test away from the checkout
 
@@ -398,6 +399,34 @@ The test library should now report `[]`. Close the test terminal to
 restore your usual library. To connect a key to applications, follow
 the host instructions for [Linux](linux.md), [macOS](macos.md) or
 [Windows](windows.md).
+
+## Retry a macOS job that never started
+
+For maintainers of [rsk-emu](https://github.com/RS-Key/rsk-emu/actions),
+open the failed job and check the commit, attempt and annotations.
+GitHub can report a start time even when it assigned no machine.
+Look for all three signs of an allocation failure.
+
+1. The annotation says GitHub could not acquire a hosted runner.
+2. The job has no runner ID and no steps.
+3. Nobody cancelled the run.
+
+A capacity warning alone is inconclusive. If a step started, read its
+log before deciding whether to retry. Keep the original result visible.
+
+For a branch check, use **Re-run jobs** for the affected host or board
+job on the current commit. GitHub also
+[reruns dependent jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
+Check the result of every required job on that commit. A successful
+tag run has its own status.
+
+For the package matrix, rerun the entire workflow before publication.
+The images, four platform records and unsigned inventory must come
+from one attempt. A partial retry can leave the new attempt without
+the expected inputs. Keep the original tag and commit, check the
+inventory and [verify the resulting package](#verify-a-release-package).
+If publication already started, check the release and its attachments
+before taking any further action.
 
 ## Troubleshooting
 

@@ -196,7 +196,7 @@ pub(super) fn apps_body<D: DrawTarget<Color = Rgb565>>(
 ) -> Result<(), D::Error> {
     title_bar_wide(t, "Apps", theme::ACCENT, false)?;
     let (mut b0, mut b1, mut b2) = ([0u8; 16], [0u8; 16], [0u8; 16]);
-    let rows: [(Glyph, &str, &str); 3] = [
+    let rows: [(Glyph, &str, &str); crate::APP_ROWS as usize] = [
         (
             Glyph::Key,
             "OpenPGP",
@@ -225,20 +225,10 @@ pub(super) fn apps_body<D: DrawTarget<Color = Rgb565>>(
             ),
         ),
     ];
-    components::list::group_card(t, PK_LIST_TOP, rows.len() as u16)?;
     for (i, (g, name, trailing)) in rows.into_iter().enumerate() {
-        components::list::row(
-            t,
-            PK_LIST_TOP,
-            i as u16,
-            g,
-            name,
-            Some((trailing, MUTED)),
-            true,
-            true,
-            false,
-            false,
-        )?;
+        let rect = settings_row_rect(i as u16);
+        components::rect_card(t, rect)?;
+        components::rect_row(t, rect, g, name, Some((trailing, MUTED)), true)?;
     }
     Ok(())
 }

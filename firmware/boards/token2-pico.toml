@@ -6,7 +6,10 @@
 # No built-in display.
 
 [usb]
-vidpid = "RSKey"
+vid = 0x349E
+pid = 0x0010
+manufacturer = "Token2"
+product = "Token2 PIN+ RSK OTP+FIDO+CCID"
 
 # The status LED is the white one on GPIO25 (active high through 2.7k), the one
 # Token2's pico-fido firmware drives; the RGB part on GPIO22 is left unused.

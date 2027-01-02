@@ -445,8 +445,9 @@ static USR_LED: StaticCell<embassy_rp::gpio::Output<'static>> = StaticCell::new(
 // `EXCHANGE` in worker.rs). Within the thread executor, `borrow_mut()` never spans
 // an `.await`: flash ops resolve immediately via `block_on`, and all dispatch is
 // synchronous. Clippy's `await_holding_refcell_ref` lint catches regressions.
-static FS: static_cell::ConstStaticCell<RefCell<Store>> =
-    static_cell::ConstStaticCell::new(RefCell::new(Fs::new(flash_storage::FlashStorage)));
+static FS: static_cell::ConstStaticCell<RefCell<Store>> = static_cell::ConstStaticCell::new(
+    RefCell::new(Fs::with_version(flash_storage::FlashStorage, [0; 3])),
+);
 static FLASH_CELL: StaticCell<RefCell<flash_storage::AsyncFlash>> = StaticCell::new();
 static RNG_CELL: StaticCell<RefCell<FidoRng>> = StaticCell::new();
 static PRESENCE: StaticCell<RefCell<presence::Presence>> = StaticCell::new();
@@ -712,7 +713,9 @@ async fn main(spawner: Spawner) {
     let fs_ref = mounted
         .take()
         .expect("storage task publishes its handle before signaling");
-    let (usb_vid, usb_pid, phy_product, phy_manufacturer, usb_itf, _phy, rng) = {
+    let device_release: u16 = 0x0C1F;
+    let phy_boot;
+    let (usb_vid, usb_pid, phy_product, phy_manufacturer, usb_itf, version, rng) = {
         let mut fs = fs_ref.borrow_mut();
         fs.scan(); // recover dynamic files (counter, resident creds) from flash
 
@@ -729,14 +732,18 @@ async fn main(spawner: Spawner) {
         // Not `rsk_phy::load`: it folds "never written" into "the flash would not say",
         // and the second one then takes the build defaults -- including the interface
         // mask, which is the one field here that is a gate rather than an identity.
-        let phy_boot = rsk_phy::boot_load(&mut fs);
+        phy_boot = rsk_phy::boot_load(&mut fs);
         let storage_ready = fs.storage_state() == rsk_fs::storage::StorageState::Ready;
         let usb_itf = if storage_ready {
             phy_boot.usb_itf()
         } else {
             rsk_phy::USB_ITF_CCID
         };
-        let phy = phy_boot.record().copied();
+        let phy = phy_boot.record();
+        let version = phy
+            .and_then(|phy| phy.firmware_version)
+            .unwrap_or(rsk_sdk::DEFAULT_VERSION);
+        fs.set_boot_version(version, device_release);
         if let Some(phy) = phy {
             if let Some((vid, pid)) = phy.vid_pid {
                 (usb_vid, usb_pid) = (vid, pid);
@@ -874,7 +881,7 @@ async fn main(spawner: Spawner) {
         // a per-status `EF_LED_CONF` (set via `rsk led`) overrides brightness/steady;
         // the wire order is not in EF_LED_CONF, so it stands.
         #[cfg(not(led_kind = "none"))]
-        if let Some(phy) = &phy {
+        if let Some(phy) = phy {
             // OPT_DIMM ("LED Dimmable") gates the global brightness override: without
             // it, the boot brightness is not forced and the per-status EF_LED_CONF /
             // defaults stand, so the toggle actually means something.
@@ -901,15 +908,13 @@ async fn main(spawner: Spawner) {
             phy_product,
             phy_manufacturer,
             usb_itf,
-            phy,
+            version,
             rng,
         )
     };
     #[cfg(not(led_kind = "none"))]
-    let phy = _phy;
+    let phy = phy_boot.record();
     let rng_ref = RNG_CELL.init(RefCell::new(rng));
-
-    let device_release: u16 = 0x0C16;
 
     {
         let (manufacturer, product) = rsk_phy::usb_strings(
@@ -923,6 +928,7 @@ async fn main(spawner: Spawner) {
                 usb_vid,
                 usb_pid,
                 device_release,
+                version,
                 usb_itf,
                 usb_vid == YUBICO_VID,
                 manufacturer,
@@ -1002,7 +1008,6 @@ async fn main(spawner: Spawner) {
         // another driver already owns, falls back to the build default rather than
         // two owners of one pad (the const asserts above only bind BUILD_LED_PIN).
         let led_gpio = phy
-            .as_ref()
             .and_then(|p| p.led_gpio)
             .filter(|&g| g <= 29)
             .filter(|&g| !(BUILD_PRESENCE_IS_GPIO && g == BUILD_PRESENCE_PIN))
@@ -1015,7 +1020,7 @@ async fn main(spawner: Spawner) {
             // An older EF_PHY may select a driver wired to a different board.
             BUILD_DRIVER
         } else {
-            match phy.as_ref().and_then(|p| p.led_driver) {
+            match phy.and_then(|p| p.led_driver) {
                 Some(d @ 1..=3) => d,
                 _ => BUILD_DRIVER,
             }
@@ -1027,7 +1032,6 @@ async fn main(spawner: Spawner) {
         // The floor `set_timeout_secs` applies has to show up here too, or a record
         // storing 5 would advertise a 5 s window the device never actually waits.
         let effective_timeout_secs = phy
-            .as_ref()
             .and_then(|p| p.presence_timeout)
             .filter(|&t| t != 0)
             .map(|t| t.max(presence::MIN_TIMEOUT_SECS))

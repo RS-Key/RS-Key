@@ -11,11 +11,22 @@ from .info_matrix import stable
 
 def inputs():
     for protocol, sub in product((0, 1, 2, 3, 255, 2**32 - 1, 2**32, -1), (0, 1, 2, 3, 4, 5, 8, 9, 10, 255, 2**32 - 1, 2**32, -1)):
-        expected = 0x11 if protocol < 0 else 0x12 if protocol > 0xffffffff else 0x11 if sub < 0 else 0x12 if sub > 0xffffffff else 2 if protocol not in (1, 2) else 0x14 if sub in (0, 3, 4, 5, 9) else 0 if sub in (1, 2) else 0x3e
+        if protocol < 0 or protocol <= 0xffffffff and sub < 0:
+            expected = 0x11
+        elif protocol > 0xffffffff or sub > 0xffffffff:
+            expected = 0x12
+        elif protocol not in (1, 2):
+            expected = 2
+        elif sub in (3, 4, 5, 9):
+            expected = 0x14
+        elif sub in (1, 2):
+            expected = 0
+        else:
+            expected = 0x33 if protocol == 1 else 0x01
         yield f"protocol-{protocol}.sub-{sub}", {1: protocol, 2: sub}, expected
     yield "empty-map", {}, 2
     yield "missing-protocol", {2: 2}, 0x14
-    yield "missing-subcommand", {1: 2}, 0x14
+    yield "missing-subcommand", {1: 2}, 0x01
     for version, sub in product((1, 2), (1, 2)):
         for width in (0, 1, 15, 16, 17, 31, 32, 33, 79, 80, 81):
             yield f"public-read-{sub}.protocol-{version}.ignored-MAC-width-{width}", {1: version, 2: sub, 4: bytes(width)}, 0

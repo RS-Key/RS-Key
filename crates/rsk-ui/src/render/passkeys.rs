@@ -107,7 +107,7 @@ fn passkey_row<D: DrawTarget<Color = Rgb565>>(
 ) -> Result<(), D::Error> {
     let mut buf = [0u8; 5];
     let trailing = if row.accounts > 1 {
-        Some((fmt_u16(row.accounts as u16, &mut buf), MUTED))
+        Some((fmt_u16(row.accounts, &mut buf), MUTED))
     } else {
         None
     };

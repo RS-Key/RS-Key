@@ -19,9 +19,10 @@ fn a_public_algorithm_info_response_preserves_the_literal_fa_header() {
             &mut current,
             &mut output
         ),
-        (322, rsk_sdk::Sw::OK)
+        (340, rsk_sdk::Sw::OK)
     );
-    assert_eq!(&output[..4], &[0xFA, 0x82, 0x01, 0x3E]);
+    assert_eq!(&output[..4], &[0xFA, 0x82, 0x01, 0x50]);
+    assert_eq!(output[340], 0xA5);
     assert_eq!(output[4], 0xC1);
     assert_eq!(current, Some(EF_ALGO_INFO));
 }
@@ -135,12 +136,12 @@ fn advertised_algorithm_headers_preserve_the_tag_and_length_after_a_prefix() {
         if prefixed {
             assert_eq!(writer.build(EF_LOGIN_DATA), 1);
         }
-        assert_eq!(writer.build(EF_ALGO_INFO), 322);
+        assert_eq!(writer.build(EF_ALGO_INFO), 340);
         let offset = usize::from(prefixed);
-        assert_eq!(writer.len(), 322 + offset);
+        assert_eq!(writer.len(), 340 + offset);
         assert_eq!(
             &writer.bytes()[offset..offset + 4],
-            &[0xFA, 0x82, 0x01, 0x3E]
+            &[0xFA, 0x82, 0x01, 0x50]
         );
         assert_eq!(writer.bytes()[offset + 4], 0xC1);
         assert!(!writer.failed);

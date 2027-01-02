@@ -192,6 +192,14 @@ or a [worker fault](recovery.md#the-worker-stopped) first.
 
 ## Linux
 
+### The X11 display disconnected
+
+If the window disappears during a session, restore the display and run
+`rsk-emu list`. Check the key with `rsk-emu status alice`, replacing
+`alice` with its name. If the owner still responds, run
+`rsk-emu attach alice` to reopen the window. Check any request still
+waiting on the key before you approve it.
+
 ### The executable fails before doctor runs
 
 In a Linux ARM64 VM we left the PC/SC runtime library out of the
@@ -238,7 +246,7 @@ The [FIDO-only profile](reference/profile.md#expose-only-fido) produced `ready=y
 a keyboard driver would leave that configuration unchanged.
 
 <details>
-<summary>FIDO-only and default builds on Linux</summary>
+<summary>FIDO-only and default builds on Linux, captured before RS-Key 0.5.3</summary>
 
 [![Linux ARM64. The FIDO-only build has no OTP handle. On a separate default key the OTP firmware report reads 5.8.0.](../images/emulator/linux-otp-check.png)](../images/emulator/linux-otp-check.png)
 

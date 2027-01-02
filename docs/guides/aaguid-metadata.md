@@ -33,20 +33,30 @@ python -c 'import uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com
 An AAGUID is self-assigned. Legacy registrations may contain the older
 Pico FIDO2 identifier.
 
-- **One AAGUID for every flavor.** It identifies the firmware *model*, not the
-  USB branding, so the default pid.codes identity and the opt-in YubiKey-identity
-  interop build report the same AAGUID. The YubiKey-identity build deliberately
-  does **not** claim a real YubiKey AAGUID. That would be a forgery and would
-  fail attestation anyway (it cannot chain to Yubico's roots).
-- **Existing credentials keep working.** The AAGUID only appears in attestation
-  at registration time. Resident keys made on an older build still assert
-  fine. Only *new* registrations report the new AAGUID. An RP that pinned the
-  old AAGUID for attestation matching would need a re-enroll.
-- **Build-time override.** `AAGUID=<uuid-or-32-hex> bash scripts/build.sh` bakes a custom
-  AAGUID (`build.rs` validates it, `consts.rs` const-parses it); omit the flag to
-  keep the default above. A non-default build makes the checked-in Metadata
-  Statement (and the drift guard below) no longer match — reserve it for a fork
-  that ships its own metadata, not a cosmetic tweak.
+The default build and USB interop presets share this AAGUID. Changing
+the VID, PID or reader name leaves the model ID unchanged. To set a
+different model ID, use `AAGUID=<uuid-or-32-hex> bash scripts/build.sh`.
+Use metadata for the resulting model.
+
+## Token2 Pico
+
+Starting with RS-Key 0.5.3, `BOARD=token2-pico` uses the AAGUID that
+[Token2 publishes for Pico](https://www.token2.com/pages/token2-pico-rp2350-based-fido2-security-keys).
+
+```
+25cc5400-1f43-5d3f-889b-7a1e3f61040f
+```
+
+The official RS-Key 0.5.2 image for this board reported the RS-Key
+AAGUID. After an update, existing credentials still sign in. The new
+AAGUID appears in `getInfo` and new registrations. If you restrict
+enrollment by model, check your allowlist before registering another
+credential. Review [USB device rules](../hardware.md#romu-and-token2-pico)
+separately.
+
+The statements in this repository cover the RS-Key AAGUID. Consult
+Token2 for metadata for its model. A matching AAGUID alone cannot
+authenticate an issuer.
 
 ## The Metadata Statement
 
@@ -59,6 +69,7 @@ embedded `authenticatorGetInfo` that mirrors exactly what the device returns to
 
 | Field | RS-Key value |
 |---|---|
+| `authenticatorVersion` | `16778499` for RS-Key 0.5.3, the same integer as [getInfo firmwareVersion](../versioning.md#firmware-version). Overriding the reported version at build time or on the key can make getInfo differ from this statement. The model AAGUID stays the same. |
 | `attestationTypes` | `["basic_full", "basic_surrogate"]`: packed self attestation by default, with [certificate-based exceptions](attestation.md#ordinary-registration) for standalone Ed25519, ML-DSA-87 and enterprise requests |
 | `attestationRootCertificates` | `[]`: the leaf is per-device and self-signed, so there is no shareable root; a relying party requiring a trust anchor treats this attestation as untrusted |
 | `legalHeader` | Standard MDS3 text, matching the official tool's Metadata P-36; the statement remains self-published |
@@ -72,6 +83,39 @@ A drift guard, [`tests/62_metadata_statement.py`](https://github.com/RS-Key/RS-K
 checks the statement against both the firmware source (the default AAGUID in
 `build.rs`) and a live device (the embedded `authenticatorGetInfo` vs the real
 one). Run it by hand. It is not in the hardware gate.
+
+### A local profile for Metadata-Stmt-1 P-27
+
+The public templates describe `basic_full` but have no shared trust
+anchor. For a conformance run, you can pin the certificate of one
+disposable emulator key. [MDS 3.1.1 §4](https://fidoalliance.org/specs/mds/fido-metadata-statement-v3.1.1-ps-20260105.html#sctn-md-keys)
+allows an exact match to the attestation certificate.
+
+Start a fresh button key with a unique name. Keep the USB/IP export
+on loopback and leave it free for the script.
+
+```sh
+rsk-emu start --name mds-trial --backend native --board default --auto --export-only --offline --json
+```
+
+In the firmware checkout, replace `PORT` with the reported
+`export_port` and choose a new file outside the repository.
+
+```sh
+nix develop -c python tests/62_metadata_statement.py --test-port PORT --output "$HOME/mds-trial.json"
+```
+
+The script matches `getInfo` to the default or `fido-conformance`
+template. It requests a non-discoverable Ed25519 credential, checks
+the packed signature, AAGUID and self-signed device certificate, then
+adds that certificate to the local copy. It leaves the key's attestation
+settings alone and refuses to overwrite a file.
+
+Load the copy in the conformance tool for **that same key**. Keep the
+file private because the certificate identifies the key. Regenerate
+it if the certificate changes. An enterprise chain needs its own
+trust decision. This procedure gives no assurance about other devices
+and does not certify the product.
 
 ### Two caveats baked into the statement
 
@@ -109,7 +153,8 @@ certification require FIDO Alliance membership, a certification lab, and money,
 none of which is a code change. The self-published statement is the part that
 *is* actionable: an RP or library that can import a local metadata file (rather
 than only trusting the MDS BLOB) can consume it directly. If RS-Key is ever
-certified, the statement is already authored and ready to submit.
+certified, its submission would need an attestation trust anchor for
+the certified model.
 
 See also: [Enterprise attestation](attestation.md) for the org-provisioned
 cert-chain path, and the [FIDO2 interop results](https://github.com/RS-Key/RS-Key/blob/main/assurance/reports/interop.md#fido2--webauthn--u2f)

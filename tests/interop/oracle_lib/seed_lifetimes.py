@@ -6,7 +6,7 @@ from itertools import product
 
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info, u2f_apdu
 from .fido_fixtures import credential, provision_after_reset
 from .identity_chain import identity_control
@@ -234,7 +234,7 @@ def sealed(session):
                     session.ctap_value(vendor(session, 4, authenticated=True))
                     for defect in AUTH:
                         handshake(session)
-                        session.check("sealed EXPORT refuses before any PIN gate", authenticated(session, 0x41, 2, None, defect).status, 0x30)
+                        session.check("sealed EXPORT refuses before any PIN gate", authenticated(session, VENDOR_COMMAND, 2, None, defect).status, 0x30)
                         session.check("sealed EXPORT still spends a live channel", vendor(session, 6).status, 0x30)
                     session.ctap_value(vendor(session, 3, {1: wrap(session, original)}, authenticated=True))
                     session.check("LOAD remains allowed without reopening the sealed window", session.ctap_value(vendor(session, 5))[1], True)

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["firmware", "firmware/trustzone/nonsecure", "rsk-wipe", "crates/rsk-sdk", "crates/rsk-fs", "crates/rsk-usb", "crates/rsk-crypto", "crates/rsk-fido", "crates/rsk-openpgp", "crates/rsk-rsa", "crates/rsk-ec", "crates/rsk-sha512", "crates/rsk-sha256", "crates/rsk-devconf", "crates/rsk-mgmt", "crates/rsk-oath", "crates/rsk-otp", "crates/rsk-piv", "crates/rsk-x509", "crates/rsk-rescue", "crates/rsk-vendor", "crates/rsk-device", "crates/rsk-display", "crates/rsk-store", "crates/rsk-led", "crates/rsk-phy", "crates/rsk-ui", "crates/rsk-bip39", "crates/rsk-slip39", "crates/rsk-mldsa", "crates/rsk-bench", "crates/rsk-secret"]
+members = ["firmware", "firmware/trustzone/nonsecure", "rsk-wipe", "crates/rsk-sdk", "crates/rsk-fs", "crates/rsk-usb", "crates/rsk-crypto", "crates/rsk-fido", "crates/rsk-openpgp", "crates/rsk-rsa", "crates/rsk-ec", "crates/rsk-p521", "crates/rsk-sha512", "crates/rsk-sha256", "crates/rsk-devconf", "crates/rsk-mgmt", "crates/rsk-oath", "crates/rsk-otp", "crates/rsk-piv", "crates/rsk-x509", "crates/rsk-rescue", "crates/rsk-vendor", "crates/rsk-device", "crates/rsk-display", "crates/rsk-store", "crates/rsk-led", "crates/rsk-phy", "crates/rsk-ui", "crates/rsk-bip39", "crates/rsk-slip39", "crates/rsk-mldsa", "crates/rsk-bench", "crates/rsk-secret"]
 
 default-members = ["firmware", "rsk-wipe", "crates/*"]
 
@@ -46,6 +46,7 @@ rsk-fido = { path = "crates/rsk-fido" }
 rsk-openpgp = { path = "crates/rsk-openpgp" }
 rsk-rsa = { path = "crates/rsk-rsa" }
 rsk-ec = { path = "crates/rsk-ec" }
+rsk-p521 = { path = "crates/rsk-p521" }
 rsk-x509 = { path = "crates/rsk-x509" }
 # Fast byte-identical SHA-512/384 for the Cortex-M33 — a compact rolled
 # compression that fits the XIP cache, replacing `sha2`'s ~28 KB unrolled soft
@@ -97,6 +98,8 @@ embedded-graphics = { version = "0.8", default-features = false }
 # collision. SipHash is small, no_std, and already present in Cargo.lock.
 siphasher = { version = "1.0", default-features = false }
 minicbor = { version = "2.2", default-features = false }
+# Ed448 and X448 share one no_std backend. Enable its key and SHAKE wipes.
+cx448 = { version = "=0.2.0", default-features = false, features = ["zeroize"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic", "ecdh"] }
 # Additional FIDO2 signing curves; same 0.14 RustCrypto ecosystem as p256.
 p384 = { version = "0.14", default-features = false, features = ["ecdsa", "arithmetic", "ecdh"] }
@@ -170,6 +173,27 @@ opt-level = "s"    # our crates stay size-optimized…
 # at "s"). opt-level 3 here fixes that without bloating our glue.
 [profile.release.package."*"]
 opt-level = 3
+
+# Keep the multipliers compact without changing P-521 field arithmetic or
+# the placement of the P-256 and P-384 paths in rsk-ec.
+[profile.release.package.rsk-p521]
+opt-level = "z"
+
+# Keep one copy of the subtle barrier in the aligned Curve25519 group.
+[profile.release.package.cx448]
+opt-level = 2
+
+[profile.release.package.minicbor]
+opt-level = "s"
+
+[profile.release.package.der]
+opt-level = "s"
+
+[profile.release.package.sequential-storage]
+opt-level = "s"
+
+[profile.release.package.num-bigint-dig]
+opt-level = "s"
 
 # rsk-sha512 is the ONE crate where size IS speed: at "s" its SHA-512 compression
 # stays a compact rolled loop that fits the RP2350 XIP cache; at "3" it unrolls to

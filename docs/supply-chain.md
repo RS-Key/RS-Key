@@ -89,6 +89,27 @@ The attestation identifies the signing workflow and source tag.
 
 <span id="1-reproducible-build"></span>
 
+## Monitoring signing identities
+
+The [Rekor monitor](https://github.com/RS-Key/RS-Key/actions/workflows/rekor-monitor.yml)
+looks for GitHub Actions certificates under both `RS-Key/RS-Key` and
+`TheMaxMur/RS-Key`. Check the calling repository, workflow and tag for
+every match. Investigate any new signature under the previous owner.
+
+The signed tree head records log consistency. The two cursors in
+`state.json` record the first unchecked entry in each range. A successful
+job can still report a backlog. Each run resumes complete batches from
+the last successful run on `main`, including its notification step.
+If the artifact expires, the monitor replays from fixed boundaries.
+It stops on an invalid checkpoint or a change of shard.
+
+The old monitor reset its checkpoint after timeouts. At least the
+global indices from 4,619,332,844 through 4,649,629,083 need a separate
+pass. Earlier coverage is unknown. To resume that interval, run the
+workflow on `main` with **backfill** selected. The scheduled job handles
+the newer interval. Check both outstanding ranges in the job log.
+Always verify individual releases using the steps above.
+
 ## Reproducing the build
 
 On Linux, build the same flavor from the tagged checkout with its locked
@@ -115,6 +136,12 @@ secure boot, [seal a verified image with your own key](production.md).
 [exemption](https://github.com/RS-Key/RS-Key/tree/main/supply-chain)
 for each covered dependency. An exemption records a gap in review.
 The separate TUI workspace uses `cargo-deny` and Dependabot.
+
+OpenPGP and FIDO2 use `cx448` 0.2.0 with only its `zeroize` feature.
+The [review records](https://github.com/RS-Key/RS-Key/blob/main/supply-chain/audits.toml)
+for this crate, `shake` and `sponge-cursor` describe automated source reviews
+for Cargo Vet. The [crate authors](https://docs.rs/crate/cx448/0.2.0)
+report no independent audit. Treat that as a limitation when choosing a curve.
 
 See the [toolchain inventory](build-evidence.md#the-toolchain-that-builds-it)
 and [release commands](build-evidence.md#the-release-procedure-command-by-command)

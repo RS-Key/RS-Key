@@ -14,7 +14,11 @@ let
   friendlyName = "RS-Key";
   legacyFriendlyName = "RS-Key (legacy test PID)";
 
-  # Keep both rows in the section create_Info_plist.pl reads; fail on upstream drift.
+  token2 = (builtins.fromTOML (builtins.readFile ../firmware/boards/token2-pico.toml)).usb;
+  usbId = n: "0x${pkgs.lib.fixedWidthString 4 "0" (pkgs.lib.toHexString n)}";
+  token2Ids = "${usbId token2.vid}:${usbId token2.pid}";
+
+  # Keep the rows in the section create_Info_plist.pl reads.
   anchor = "# F-Secure Foundry";
   entry = "# ${friendlyName}\n${vendorId}:${productId}:${friendlyName}\n${vendorId}:${legacyProductId}:${legacyFriendlyName}\n\n${anchor}";
 in
@@ -23,6 +27,11 @@ pkgs.ccid.overrideAttrs (old: {
 
   postPatch = (old.postPatch or "") + ''
     substituteInPlace src/supported_readers.txt --replace-fail '${anchor}' '${entry}'
+    if ! grep -qi '^${token2Ids}:' src/supported_readers.txt; then
+      substituteInPlace src/supported_readers.txt --replace-fail '${anchor}' \
+        '${token2Ids}:${token2.product}
+    ${anchor}'
+    fi
   '';
 
   # Check the generated parallel arrays, not just whether the source patch landed.
@@ -35,7 +44,9 @@ pkgs.ccid.overrideAttrs (old: {
         info = plistlib.load(source)
     arrays = [info[key] for key in ("ifdVendorID", "ifdProductID", "ifdFriendlyName")]
     assert len({len(a) for a in arrays}) == 1, "ccid reader arrays differ in length"
-    readers = set(zip(*arrays))
+    readers = list(zip(*arrays))
+    token2 = [name for vid, pid, name in readers if f"{vid}:{pid}".upper() == "${token2Ids}".upper()]
+    assert len(token2) == 1, "ccid needs exactly one Token2 Pico entry"
     for product, name in (("${productId}", "${friendlyName}"),
                           ("${legacyProductId}", "${legacyFriendlyName}")):
         assert ("${vendorId}", product, name) in readers, f"ccid omits {product}: {name}"

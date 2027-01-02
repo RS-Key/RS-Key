@@ -10,8 +10,6 @@ use p521::elliptic_curve::{
 use rsk_secret::Secret;
 use zeroize::Zeroize;
 
-use crate::EcError;
-
 type FieldElement = <p521::NistP521 as FieldArithmetic>::FieldElement;
 type Coordinates = [FieldElement; 2];
 const WIDTH: usize = 4;
@@ -127,7 +125,7 @@ impl Jacobian {
     }
 }
 
-fn table(peer: &p521::AffinePoint) -> Result<Table, EcError> {
+fn table(peer: &p521::AffinePoint) -> Option<Table> {
     let base = p521::ProjectivePoint::from(*peer);
     let mut multiples = [base; 2 * ENTRIES];
     for i in 1..multiples.len() {
@@ -138,20 +136,19 @@ fn table(peer: &p521::AffinePoint) -> Result<Table, EcError> {
     for (i, (point, twice)) in table.iter_mut().enumerate() {
         for (out, input) in [(point, &affine[i]), (twice, &affine[2 * i + 1])] {
             *out = [
-                Option::from(FieldElement::from_repr(input.x())).ok_or(EcError::Failed)?,
-                Option::from(FieldElement::from_repr(input.y())).ok_or(EcError::Failed)?,
+                Option::from(FieldElement::from_repr(input.x()))?,
+                Option::from(FieldElement::from_repr(input.y()))?,
             ];
         }
     }
-    Ok(table)
+    Some(table)
 }
 
+/// Multiply a validated peer by the caller's scalar. An identity or invalid
+/// result has no affine representation and returns `None`.
 // Keep the P-521 table frame out of the other PrivKey::ecdh arms.
 #[inline(never)]
-pub(super) fn mul(
-    peer: &p521::PublicKey,
-    scalar: &p521::Scalar,
-) -> Result<Secret<p521::AffinePoint>, EcError> {
+pub fn mul(peer: &p521::PublicKey, scalar: &p521::Scalar) -> Option<Secret<p521::AffinePoint>> {
     let table = table(peer.as_affine())?;
     let repr = Secret::new(scalar.to_repr());
     let mut digits = Secret::new([0i8; DIGITS]);
@@ -197,9 +194,7 @@ pub(super) fn mul(
             magnitude.ct_eq(&0),
         );
     }
-    Ok(Secret::new(
-        Option::from(q.expose().affine()).ok_or(EcError::Failed)?,
-    ))
+    Option::from(q.expose().affine()).map(Secret::new)
 }
 
 #[cfg(test)]

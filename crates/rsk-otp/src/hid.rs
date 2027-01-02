@@ -418,6 +418,11 @@ impl OtpHid {
         }
     }
 
+    /// A Native worker can restart while its HID endpoint stays connected.
+    pub fn set_firmware_version(&mut self, version: [u8; 3]) {
+        self.status[1..4].copy_from_slice(&version);
+    }
+
     /// Seed the cached status frame at boot. A host poll can land before it (see `new`).
     pub fn set_status(&mut self, status: [u8; REPORT_SIZE]) {
         self.status = status;

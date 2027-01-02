@@ -30,7 +30,12 @@ fn device() -> Device<'static> {
 }
 #[test]
 fn offline_card() {
-    for algo in [Algorithm::Curve25519, Algorithm::P256, Algorithm::P384] {
+    for algo in [
+        Algorithm::Curve25519,
+        Algorithm::P256,
+        Algorithm::P384,
+        Algorithm::Curve448,
+    ] {
         let mut fs = Fs::new(RamStorage::new());
         let dev = device();
         let mut rng = Rand(0);
@@ -45,7 +50,9 @@ fn offline_card() {
         assert!(apply(&dev, &mut fs, &mut rng, ADMIN, setup()).is_err());
         let mut public = [0; PUBLIC_MAX];
         let size = public_key(&mut fs, Role::Decrypt, &mut public).unwrap();
-        let kdf = if matches!(algo, Algorithm::P384) {
+        let kdf = if matches!(algo, Algorithm::Curve448) {
+            [3, 1, 10, 9]
+        } else if matches!(algo, Algorithm::P384) {
             [3, 1, 9, 8]
         } else {
             [3, 1, 8, 7]
@@ -92,7 +99,12 @@ fn offline_card() {
                 for _ in 0..2 {
                     let (bits, rest) = values.split_first_chunk::<2>().unwrap();
                     let bits = usize::from(u16::from_be_bytes(*bits));
-                    assert!((1..=384).contains(&bits));
+                    let width = if matches!(algo, Algorithm::Curve448) {
+                        456
+                    } else {
+                        384
+                    };
+                    assert!((1..=width).contains(&bits));
                     values = rest.get(bits.div_ceil(8)..).unwrap();
                 }
                 assert!(values.is_empty());

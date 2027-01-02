@@ -225,6 +225,7 @@ the workspace manifests.
 | `rsk-led` | `EF_LED_CONF` codec for status LED behavior |
 | `rsk-crypto` | Hashes, MACs, KDFs, symmetric crypto, DRBG and post-quantum primitives |
 | `rsk-ec` | EC and Edwards key formats, public-key derivation, signing and key agreement |
+| `rsk-p521` | P-521 fixed-base multiplication and key agreement for `rsk-ec` |
 | `rsk-rsa` | RSA key generation and sealed CRT key layout, blinded and fault-checked private operations, with Rust Montgomery arithmetic shared by the host and device |
 | `rsk-mldsa` | Stack-bounded ML-DSA for the three parameter sets |
 | `rsk-sha256` | SHA-256 compression and digest implementation |
@@ -236,6 +237,10 @@ the workspace manifests.
 | `rsk-slip39` | SLIP-39 share encoding for the display's recovery screen |
 | `rsk-ui` | Display layout, prompt text and sanitization, retained scenes and rasterization |
 | `rsk-display` | Trusted-display flows for confirmation, PIN entry and local applet screens over panel and touch traits |
+
+`rsk-ec` uses `cx448` for Ed448 in OpenPGP and FIDO2. Only the OpenPGP
+decryption slot uses X448. PIV keeps its own list of allowed curves.
+See the [algorithm limits](limitations.md) and [wire formats](protocol.md).
 
 ## Flash layout
 
@@ -306,6 +311,12 @@ files across the applets) and `OATH_SLOTS` (255 OATH credentials).
 `MAX_VALUE_BYTES` is 4078 bytes. File size, shared slots and available
 flash can limit a workload before it reaches an applet's slot count.
 
+All 256 passkeys can belong to one RP. The existing `EF_RP` count byte
+stores 1 through 254 directly. At 255 the firmware counts live `EF_CRED`
+headers matching the full RP hash. A delete or rollback recounts after
+the slot is gone, so the first deletion from 256 leaves 255 accounts.
+Existing records keep their offsets and sealed contents.
+
 ### Storage authority and recovery
 
 KVMAIN holds payloads. KVCNT holds two 44 KiB main-directory journals
@@ -336,6 +347,8 @@ Boot initializes blank media or imports a readable legacy store.
 Import verifies its backups before it erases the old counter
 partition and can resume after interruption. Read faults, damaged
 authority and malformed legacy layouts take the CCID rescue path.
+The backend keeps the failed step in RAM. Rescue can report it even
+when the store cannot be read. A successful mount clears the step.
 See [storage initialization and upgrades](guides/cli.md#storage-initialization-and-upgrades)
 for attended recovery.
 
@@ -351,7 +364,10 @@ interface mask. S resolves the effective identity before NS builds its
 descriptors. The effective VID also selects the default reader strings
 and the CCID ATR variant. The USB serial descriptor is `rs-key-0001`.
 Chip-derived identifiers used by the applets are separate from that
-descriptor. `FW_VERSION` sets the reported applet firmware version.
+descriptor. The secure side resolves the reported version from `EF_PHY`
+or the build default (`FW_VERSION`) once per boot. Applets use the
+snapshot in the file system and NS receives the same bytes in the USB
+identity. The model AAGUID and the release in attestations stay fixed.
 USB `bcdDevice` is the build counter described in [Versions](versioning.md).
 
 ## User presence

@@ -164,8 +164,10 @@ With only power connected, open **Apps → OpenPGP → Card setup**.
    If a host configured PIN derivation (KDF), use that host for administration.
 2. **Card holder** lets you set the public name, login and two-letter
    language code. These fields are visible over USB.
-3. Choose **Create all keys** for three empty slots. The Curve25519 preset
-   uses Ed25519 for signing and authentication and Curve25519 for encryption.
+3. Choose **Create all keys** for three empty slots. **Ed25519 + CV25519**
+   uses Ed25519 for signing and authentication and X25519 for encryption.
+   **Ed448 + X448** assigns Ed448 to signing and authentication and X448
+   to encryption. GnuPG calls the encryption curve `cv448`.
    P-256 and P-384 use the same curve across all three roles. To choose
    algorithms separately, including RSA 2048, 3072 or 4096, open a role
    and tap **Manage slot**.
@@ -207,8 +209,8 @@ gpg read back):
 
 | Family | Choices | Notes |
 |---|---|---|
-| ECC (sign/auth) | **Ed25519**, NIST **P-256 / P-384 / P-521**, **secp256k1**, **brainpoolP256r1 / P384r1** | EdDSA on Ed25519; ECDSA on the Weierstrass curves |
-| ECC (encrypt) | **Cv25519** (X25519), NIST **P-256 / P-384 / P-521**, **secp256k1**, **brainpoolP256r1 / P384r1** | ECDH; the DEC slot only |
+| ECC (sign/auth) | **Ed25519**, **Ed448**, NIST **P-256 / P-384 / P-521**, **secp256k1**, **brainpoolP256r1 / P384r1** | EdDSA on Ed25519 and Ed448, ECDSA on the Weierstrass curves |
+| ECC (encrypt) | **Cv25519** (X25519), **Cv448** (X448), NIST **P-256 / P-384 / P-521**, **secp256k1**, **brainpoolP256r1 / P384r1** | ECDH in the DEC slot |
 | RSA | **2048 / 3072 / 4096**, plus **1024** | exponent fixed at 65537 (what gpg imports) |
 
 Build `0x0BF4` makes deterministic P-521 signatures use the same leftmost 521
@@ -226,11 +228,20 @@ It is below every current guidance (NIST SP 800-131A retired it in 2013) and it
 is here only so a key generated under an older build keeps working. Do not pick
 it for a new key.
 
-Not supported: **X448**, **Ed448** and **brainpoolP512r1**. gpg will offer them;
-the card advertises none of the three in DO `0xFA` and refuses the `key-attr`
-write with `0x6A80`, so a slot cannot end up announcing a curve it will not use.
-No mature `no_std` Rust arithmetic exists for those yet, so shipping them would
-mean unaudited curve math.
+Before selecting Ed448 or X448, run `gpg --with-colons --list-config curve`
+and check for `ed448` and `cv448`. Check the recipient's software too.
+Use SHA-512 when signing with Ed448. We tested signing, decryption and
+authentication through GnuPG 2.4.4 and scdaemon with libgcrypt 1.10.3
+on an emulated card. See the [implementation limits](../limitations.md)
+before choosing a curve.
+
+Firmware 0.5.2 cannot use these keys. In a downgrade test on a copy
+of the virtual key, all three operations returned `6A80`. They worked
+again after reinstalling 0.5.3. Keep a second way to sign in before
+changing firmware.
+
+GnuPG can also offer **brainpoolP512r1**. The card omits it from DO
+`0xFA` and refuses the `key-attr` write with `0x6A80`.
 
 On-card generation means the private keys never existed anywhere else, and
 **cannot be backed up**. gpg's "make an off-card backup" prompt covers the

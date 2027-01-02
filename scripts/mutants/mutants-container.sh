@@ -13,14 +13,7 @@ rsk_root="$PWD"
 rsk_output="${MUTANTS_OUT:-target/mutants}"
 mkdir -p "$rsk_output"
 rsk_output="$(cd "$rsk_output" && pwd)"
-rsk_image="$(docker image inspect nixos/nix:latest --format '{{index .RepoDigests 0}}' 2>/dev/null)" || {
-  docker pull nixos/nix:latest
-  rsk_image="$(docker image inspect nixos/nix:latest --format '{{index .RepoDigests 0}}')"
-}
-if ! [[ "$rsk_image" =~ ^nixos/nix@sha256:[0-9a-f]{64}$ ]]; then
-  echo "FAIL: mutation image has no immutable registry digest" >&2
-  exit 1
-fi
+rsk_image=nixos/nix@sha256:c6d705b3a31501522d4492c4c136d785618a593ea0f30a6be1cbf3e5d8e0fc90
 printf '%s\n' "$rsk_image" > "$rsk_output/container-image.txt"
 rsk_run="$(mktemp -d "$rsk_output/.runner.XXXXXX")"
 cleanup() {

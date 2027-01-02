@@ -42,6 +42,9 @@ if "$platform"; then
   build_hostile dma-write "$HOSTILE_DMA" write
   build_hostile matrix-read 0 read
   build_hostile matrix-write 0 write
+  RSK_TZ_PROBE_NAME= RSK_TZ_PROBE_ADDRESS= RSK_TZ_GATEWAY_PROBES=0 \
+    BOARD=token2-pico bash scripts/build.sh --features pinplus
+  cp "$TZ_OUT/combined.elf" "$WORK/token2-pico.elf"
 fi
 RSK_TZ_PROBE_NAME= RSK_TZ_PROBE_ADDRESS= RSK_TZ_GATEWAY_PROBES=0 bash scripts/build.sh --features no-touch
 image="$TZ_OUT/combined.elf"
@@ -90,5 +93,7 @@ done
 if "$platform"; then
   python scripts/emu/scripts/image_otp_seal.py --binary "$EMU" --image "$WORK/firmware-pt.elf" \
     --out "$WORK/otp-seal" 2>&1 | tee "$WORK/otp-seal.log"
+  PYTHONPATH="tests/compat${PYTHONPATH:+:$PYTHONPATH}" python -m scenarios.token2_pico \
+    --emulator "$EMU" --image "$WORK/token2-pico.elf" 2>&1 | tee "$WORK/token2-pico.log"
 fi
 echo "IMAGE SUITES PASSED"

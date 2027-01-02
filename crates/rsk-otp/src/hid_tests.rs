@@ -222,6 +222,16 @@ fn an_idle_poll_serves_the_status_frame() {
     assert_eq!(get(&mut hid, false), [0, 5, 7, 4, 1, 0x0F, 0, 0]);
 }
 
+#[test]
+fn boot_version_only_changes_the_idle_status() {
+    let mut hid = OtpHid::new();
+    hid.finish_response(status_frame([5, 7, 4, 2, 0x0F, 0, 0]), &[0xAB; 4]);
+    hid.set_firmware_version([3, 0, 1]);
+    assert_eq!(get(&mut hid, false)[..4], [0xAB; 4]);
+    assert_eq!(get(&mut hid, false)[REPORT_DATA], 0x40);
+    assert_eq!(get(&mut hid, false), [0, 3, 0, 1, 2, 0x0F, 0, 0]);
+}
+
 /// A complete frame is handed over exactly once — a second `take_request` would
 /// run the command twice, and for a slot-configure that is two program-sequence
 /// bumps for one host write.

@@ -2,7 +2,7 @@
 # Copyright (C) 2026 RS-Key contributors
 
 """Every parsed integer gets signedness and representable-width controls."""
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .field_matrix import commands, replace, halt
 from .fido import info
 from .fido_fixtures import credential
@@ -33,7 +33,7 @@ def integers(command, fields):
         elif fields[1] == 255:
             yield (2, 1), 64, False
             yield (2, 3), 64, False
-    elif command == 0x41:
+    elif command == VENDOR_COMMAND:
         for key in (1, 3):
             yield (key,), 32, False
         if fields[1] in (12, 13, 14):

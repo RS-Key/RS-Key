@@ -176,8 +176,10 @@ A reset clears the nicknames.
 
 ## Apps
 
-USB power is enough to open **Apps** and inspect slot details. To make
-changes, enter the device PIN if set, then the applet's credentials.
+USB power is enough to open **Apps** and inspect slot details. Tap the
+OpenPGP, PIV or OATH row anywhere inside its border. The number on the
+right shows how many keys, slots or codes are in use. To make changes,
+enter the device PIN if set, then the applet's credentials.
 A local card change ends the host's PIV and OpenPGP sessions before
 its next command.
 
@@ -188,14 +190,16 @@ its next command.
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../images/display-openpgp.png">
-    <img src="../images/light/display-openpgp.png" width="240" height="320" loading="lazy" alt="OpenPGP shows the three key roles, cardholder and PIN attempts.">
+    <img src="../images/light/display-openpgp.png" width="240" height="320" loading="lazy" alt="OpenPGP shows Ed448 for signing and authentication, and Cv448 for encryption.">
   </picture>
 </p>
 
 - **[OpenPGP](openpgp.md#set-up-openpgp-on-the-display)**. Open **Card setup**
   for PINs, recovery, cardholder fields, three-key setup and the public
-  certificate. Tap Signature, Encryption or Authentication to inspect a
-  fingerprint or manage that role.
+  certificate. **Create all keys → Ed448 + X448** sets up both curves
+  on an empty card. The Encryption row labels X448 as **Cv448**. Tap
+  Signature, Encryption or Authentication to inspect a fingerprint or
+  manage that role.
 - **[PIV](piv.md#manage-a-slot-on-the-display)**. Choose 9A, 9C, 9D or 9E.
   For 82–95 open **Retired & F9 → Choose slot**. Each slot shows its
   algorithm, PIN and touch policies, key origin and certificate status.
@@ -230,8 +234,9 @@ and **RS-Key Light** come first. A fresh key uses **RS-Key Dark**.
 The dots beside each name show its colors. Use the arrows below the list
 to browse without changing the display.
 
-Tap a row to apply the theme. A checkmark moves to your selection.
-The key saves it automatically and opens the same page next time.
+Tap a row to choose a theme. The checkmark moves once the key saves
+your choice. You can press RESET as soon as the new colors appear.
+The picker opens on the same page next time.
 
 <p class="panels">
   <picture>
@@ -323,7 +328,9 @@ passkeys, denials, PIN changes, lockouts, resets and power cycles.
 
 **Backup** shows whether a seed exists and whether export is open. To
 view recovery words, set a device PIN first. Choose **Show recovery phrase**,
-enter the PIN and follow the hold prompt in private. The key displays
+enter the PIN, choose a format and follow the hold prompt in private.
+Use the back arrow at the format picker to leave without revealing
+any words. The key displays
 24 BIP-39 words or a threshold set of SLIP-39 shares locally. The words
 never cross USB in this flow. The firmware clears the temporary secret
 buffers after rendering.
@@ -339,8 +346,9 @@ buffers after rendering.
 the normal interface. A factory reset creates a different seed. Read
 [seed backup](seed-backup.md) before sealing.
 
-**Factory reset** on the panel clears user data across applets, scrubs
-flash and reboots after the device PIN check and a hold. Organization
+**Factory reset** asks for the device PIN if you set one. You can still
+go back at **Hold to wipe**. Holding the button clears user data across
+applets, scrubs flash and reboots the key. Organization
 attestation, the [PIV F9 identity](piv.md#attestation) and fused OTP
 and Secure Boot settings survive.
 

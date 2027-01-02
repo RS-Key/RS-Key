@@ -19,7 +19,7 @@ class MatrixPeer(PinPeer):
         self.initial_seed = self.mse_peer.seed
 
     def transfer(self, command, wire, deadline, observe):
-        if wire[0] not in (0x41, 13):
+        if wire[0] not in (0x52, 13):
             return super().transfer(command, wire, deadline, observe)
         fields = codec.decode(wire[1:])
         sub, parameters = fields[1], fields.get(2, {})
@@ -59,7 +59,7 @@ class MatrixPeer(PinPeer):
             elif sub == 2 and fields[5] != channel[1]:
                 status = 0x33
             elif sub != 6:
-                payload = b"\xff" * 32 + b"\x41" + bytes([sub]) + (codec.encode(parameters) if 2 in fields else b"")
+                payload = b"\xff" * 32 + b"\x52" + bytes([sub]) + (codec.encode(parameters) if 2 in fields else b"")
                 if sub == 2:
                     payload += channel[1]
                 if fields.get(3) not in (1, 2):

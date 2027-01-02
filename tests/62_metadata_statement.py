@@ -15,9 +15,8 @@ Part A (host-only, always runs):
   * `aaguid` (dashed) == the firmware `AAGUID` const in rsk-fido/consts.rs
     == the dashless `authenticatorGetInfo.aaguid`;
   * attestation-root invariant: attestationTypes == ["basic_surrogate"] implies
-    attestationRootCertificates == []; RS-Key declares ["basic_full"] and also
-    lists no root, because its x5c leaf is a per-device self-signed certificate
-    with no shareable root to publish;
+    attestationRootCertificates == []. RS-Key also supports basic_full.
+    Only a local test profile can pin an individual key's self-signed leaf;
   * `authenticationAlgorithms` (FIDO Registry strings) map exactly onto the
     classic COSE ids in `authenticatorGetInfo.algorithms`;
   * `authenticatorVersion` == `authenticatorGetInfo.firmwareVersion`;
@@ -32,9 +31,8 @@ Part B (runs only if a FIDO HID device is plugged in):
   * encIdentifier / encCredStoreState change on every call, so only presence is
     compared, one way: a member the device sends must be declared.
 
-Part D (host-only, always runs): every published statement against the rules the
-FIDO Metadata Statement spec (v3.1.1) and the FIDO Registry (v2.3) write down,
-plus the official tool's exact MDS3 legal header, using metadata-stmt-1 case IDs.
+Part D (host-only, always runs): shared MDS3, Registry and P-36 checks.
+For P-27 use --test-port PORT --output FILE with an isolated USB/IP export.
 
 The statement describes the DEFAULT (shipping) build profile, which advertises
 EdDSA (-8): the Windows WebAuthn API drops unadvertised algorithms, breaking
@@ -45,6 +43,7 @@ conformance tool cannot verify a secp256k1 self-attestation). The
 shipping statement minus EdDSA. Part B checks the exact optional prefixes from
 `composite-pqc` and `advertise-pqc` in front of either profile's algorithms.
 """
+import argparse
 import base64
 import hashlib
 import json
@@ -139,6 +138,8 @@ def part_a(stmt):
     if unknown:
         fails.append(f"unknown authenticationAlgorithms strings: {unknown}")
     gi_cose = {a["alg"] for a in gi.get("algorithms", [])}
+    if -53 in gi_cose:
+        fails.append("Ed448 is available on request only")
     if gi_cose.intersection(COMPOSITE + STANDALONE):
         fails.append("default-profile statement should not advertise PQC algorithms")
     if want != gi_cose:
@@ -243,7 +244,10 @@ def part_b(stmt):
         m = ten.decode(resp[1:])
     finally:
         dev.close()
+    check_live(stmt, m)
 
+
+def check_live(stmt, m):
     live = {
         "versions": m[0x01],
         "extensions": m[0x02],
@@ -279,7 +283,7 @@ def part_b(stmt):
     sent = {name for key, name in ENCRYPTED_MEMBERS if key in m}
     for name in sent:
         live[name] = ""
-    compare_get_info(stmt, live, sent)
+    return compare_get_info(stmt, live, sent)
 
 
 def compare_get_info(stmt, live, sent):
@@ -325,6 +329,7 @@ def compare_get_info(stmt, live, sent):
         sys.exit("Part B: live getInfo drifted from the statement")
     print(f"Part B OK — live device getInfo matches the statement "
           f"(stateful fields {sorted(STATEFUL | STATEFUL_OPTIONS)} ignored)")
+    return ref
 
 
 def part_c(stmt):
@@ -754,7 +759,7 @@ def _check_samples(stmt, family, out):
 
 
 def mds3_problems(stmt, family):
-    """Every MDS / Registry or P-36 rule `stmt` breaks, as (case, member, detail) — typed, so
+    """Shared template findings as (case, member, detail) — typed, so
     the self-test can ask which rule answered. `family` is the one its file publishes,
     so a wrong protocolFamily is one finding rather than a different rulebook."""
     out = []
@@ -797,16 +802,63 @@ def part_d(stmt):
         for f in fails:
             print(f"  FAIL: {f}")
         sys.exit(f"Part D: {len(fails)} failure(s)")
-    print(f"Part D OK — {len(paths)} statement(s) hold MDS 3.1.1 / Registry 2.3 and P-36")
+    print(f"Part D OK — {len(paths)} template(s) passed shared checks including P-36. "
+          "P-27 needs a test key's attestation certificate.")
+
+
+def check_test_anchor(profile, verified_leaf):
+    """MDS 3.1.1 §4 permits an exact match to the attestation certificate."""
+    expected = base64.b64encode(verified_leaf).decode("ascii")
+    if (not verified_leaf or "basic_full" not in profile["attestationTypes"]
+            or profile["attestationRootCertificates"] != [expected]):
+        raise ValueError("P-27: expected the verified test key's attestation certificate")
+
+
+def write_test_profile(stmt, port, path):
+    from compat.scenarios.emulated_hid import Key
+    from compat.scenarios.metadata_profile import register_test_key
+    from fido2 import cbor
+
+    if os.path.lexists(path):
+        raise FileExistsError("choose a new path for the test profile")
+    with Key(port) as key:
+        info = key.exchange(0x90, b"\x04")
+        if not info or info[0] != 0:
+            raise ValueError("test key did not return getInfo")
+        live = cbor.decode(info[1:])
+        template = check_live(stmt, live)
+        if template is None or live[0x0A] != template["authenticatorGetInfo"]["algorithms"]:
+            raise ValueError("no matching classic metadata template")
+        if template["attestationRootCertificates"]:
+            raise ValueError("refusing to replace existing trust anchors")
+        leaf = register_test_key(key, live[3])
+    profile = dict(template, attestationRootCertificates=[base64.b64encode(leaf).decode("ascii")])
+    check_test_anchor(profile, leaf)
+    problems = mds3_problems(profile, "fido2")
+    if problems:
+        raise ValueError(problems)
+    with open(path, "x", encoding="utf-8", opener=lambda p, flags: os.open(p, flags, 0o600)) as output:
+        json.dump(profile, output, indent=2)
+        output.write("\n")
+    print("P-27 — pinned one verified test leaf. Keep this profile local.")
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Check RS-Key FIDO metadata")
+    parser.add_argument("--test-port", type=int, help="USB/IP port of a disposable local emulator")
+    parser.add_argument("--output", help="new file for the key-specific test statement")
+    args = parser.parse_args()
+    if (args.test_port is None) != (args.output is None):
+        parser.error("--test-port and --output must be used together")
     stmt = json.load(open(META))
     part_a(stmt)
     check_conformance_variant(stmt)
     part_c(stmt)
     part_d(stmt)
-    part_b(stmt)
+    if args.test_port is None:
+        part_b(stmt)
+    else:
+        write_test_profile(stmt, args.test_port, args.output)
 
 
 if __name__ == "__main__":

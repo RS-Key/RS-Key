@@ -117,12 +117,12 @@ fn getassertion_empty_params_is_invalid_cbor() {
 
 #[test]
 fn clientpin_missing_subcommand() {
-    // {1: proto} with no subCommand → MISSING_PARAMETER.
+    // A fresh YubiKey 5.8.0 answers PIN_AUTH_INVALID with no PIN set.
     let req = enc(|e| {
         e.map(1).unwrap();
         e.u8(1).unwrap().u64(2).unwrap();
     });
-    expect(CTAP_CLIENT_PIN, &req, CtapError::MissingParameter);
+    expect(CTAP_CLIENT_PIN, &req, CtapError::PinAuthInvalid);
 }
 
 #[test]
@@ -250,9 +250,25 @@ fn trailing_bytes_after_the_request_map_are_invalid_cbor() {
     );
 }
 
+#[test]
+fn vendor_wire_command_owns_only_52_including_the_cbor_gate() {
+    let mut device = Authr::fresh();
+    let state = [0xA1, 0x01, 0x05];
+    let malformed = [0xA0, 0x00];
+    for body in [&state[..], &malformed[..]] {
+        assert_eq!(device.send(0x41, body).status, 0x01);
+    }
+    assert_eq!(
+        device.send(0x52, &malformed).status,
+        CtapError::InvalidCbor.as_u8()
+    );
+    assert_eq!(device.send(0x52, &state).status, 0);
+    assert_eq!(CTAP_CREDENTIAL_MGMT, 0x0A);
+}
+
 /// The dispatch match is a second roster over the same commands as the canonical-form
 /// gate above, and nothing tied the two together: every vendor test calls `vendor()`
-/// directly, and the gate's own row for `0x41` sends a *malformed* body, which is
+/// directly, and the gate's own row for `0x52` sends a *malformed* body, which is
 /// refused before the match is reached. Dropping an arm therefore left the suite
 /// green while the command answered INVALID_COMMAND — the status a YubiKey keeps for
 /// a command it does not implement at all.

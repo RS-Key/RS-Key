@@ -99,6 +99,7 @@ fn serialize_parse_roundtrip() {
     if kani::any() {
         phy.led_num = Some(kani::any());
     }
+    phy.firmware_version = kani::any();
 
     let mut buf = [0u8; PHY_MAX_SIZE];
     let n = phy.serialize(&mut buf).unwrap();
@@ -122,6 +123,7 @@ fn serialize_parse_roundtrip() {
     assert_eq!(got.led_driver, phy.led_driver);
     assert_eq!(got.led_order, phy.led_order);
     assert_eq!(got.led_num, phy.led_num);
+    assert_eq!(got.firmware_version, phy.firmware_version);
     assert!(got.usb_manufacturer.is_none());
 }
 
@@ -174,6 +176,7 @@ fn serialize_max_fits() {
     phy.led_driver = Some(kani::any());
     phy.led_order = Some(kani::any());
     phy.led_num = Some(kani::any());
+    phy.firmware_version = Some(kani::any());
     phy.usb_product = Product::new(&a);
     phy.usb_manufacturer = Product::new(&b);
 
@@ -220,6 +223,7 @@ fn overlay_never_drops_a_stored_field() {
         led_driver: Some(kani::any()),
         led_order: Some(kani::any()),
         led_num: Some(kani::any()),
+        firmware_version: Some(kani::any()),
     };
     // Without this the two string clauses below would hold vacuously.
     assert!(base.usb_product.is_some() && base.usb_manufacturer.is_some());
@@ -247,6 +251,7 @@ fn overlay_never_drops_a_stored_field() {
     // A tag whose byte never appears in the blob cannot have been parsed as a
     // TLV, so its field must come through untouched — value and all.
     let absent = |tag: u8| !blob.contains(&tag);
+    assert!(!absent(TAG_FIRMWARE_VERSION) || merged.firmware_version == base.firmware_version);
     assert!(
         !absent(TAG_VIDPID) || merged.vid_pid == base.vid_pid,
         "vid/pid moved"

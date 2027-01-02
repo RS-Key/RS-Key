@@ -228,7 +228,7 @@ answer = "discarded"
 class = "bookkeeping"
 metadata = "none"
 disposition = "best-effort"
-why = "the blob is AAD-bound to its credential slot, so the slot's next owner cannot open a survivor, and credential_store clears it anyway."
+why = "the blob is AAD-bound to its credential slot, so the slot's next owner cannot open a survivor, and store_registration clears it anyway."
 
 [[site]]
 file = "crates/rsk-fido/src/passkeys.rs"

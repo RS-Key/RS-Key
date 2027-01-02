@@ -90,15 +90,20 @@ export async function relatedPullRequests(repository, workflowRun) {
     }));
 }
 
-export function selectArtifacts(artifacts) {
+export function selectArtifacts(artifacts, expectedSha) {
   const selected = new Map();
+  let revision = expectedSha;
   for (const variant of SAFE_VARIANTS) {
     const prefix = `preview-firmware-${variant}-`;
     const matches = artifacts.filter((artifact) =>
       !artifact.expired && artifact.name.startsWith(prefix) && /^[0-9a-f]{40}$/.test(artifact.name.slice(prefix.length)),
     );
     if (matches.length > 1) throw new Error(`More than one artifact matches ${variant}.`);
-    if (matches[0]) selected.set(variant, matches[0]);
+    if (!matches[0]) continue;
+    const sha = matches[0].name.slice(prefix.length);
+    revision ??= sha;
+    if (sha !== revision) throw new Error(`The ${variant} artifact has an unexpected firmware revision.`);
+    selected.set(variant, matches[0]);
   }
   if (selected.size === 0) return null;
   if (selected.size !== SAFE_VARIANTS.length) {
@@ -137,6 +142,7 @@ export async function requestGitHubOidcToken(audience) {
   const url = new URL(requiredEnvironment("ACTIONS_ID_TOKEN_REQUEST_URL"));
   url.searchParams.set("audience", audience);
   const response = await fetch(url, {
+    redirect: "error",
     headers: { Authorization: `Bearer ${requiredEnvironment("ACTIONS_ID_TOKEN_REQUEST_TOKEN")}` },
   });
   if (!response.ok) throw new Error(`GitHub OIDC returned ${response.status}: ${await response.text()}`);
@@ -166,8 +172,12 @@ export function createArchive(assets, directory, compress = compressZstd) {
 }
 
 async function previewApi(url, init) {
-  const response = await fetch(url, init);
-  if (!response.ok) throw new Error(`Preview API returned ${response.status}: ${await response.text()}`);
+  const response = await fetch(url, { ...init, redirect: "error" });
+  if (!response.ok) {
+    const error = new Error(`Preview API returned ${response.status}: ${await response.text()}`);
+    error.status = response.status;
+    throw error;
+  }
   return response;
 }
 
@@ -196,6 +206,7 @@ export async function publish(metadata, archive) {
       });
       return await finished.json();
     } catch (error) {
+      if (error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) throw error;
       lastError = error;
       if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
     }
@@ -235,14 +246,15 @@ export function buildMetadata(event, workflowRun, pullRequests, assets) {
   };
 }
 
-async function main() {
-  const event = JSON.parse(await (await import("node:fs/promises")).readFile(requiredEnvironment("GITHUB_EVENT_PATH"), "utf8"));
+export async function publishRun(event) {
   const workflowRun = event.workflow_run;
   const repository = event.repository.full_name;
   if (workflowRun.conclusion !== "success") return;
   if (workflowRun.event !== "pull_request" && !(workflowRun.event === "push" && workflowRun.head_branch === "main")) return;
 
-  const artifacts = selectArtifacts(await runArtifacts(repository, workflowRun.id));
+  // PR artifacts use the test merge SHA. The workflow event identifies the contributor's head.
+  const expectedSha = workflowRun.event === "push" ? workflowRun.head_sha : undefined;
+  const artifacts = selectArtifacts(await runArtifacts(repository, workflowRun.id), expectedSha);
   if (!artifacts) {
     console.log("No firmware artifacts were produced; preview publication is a no-op.");
     return;
@@ -267,4 +279,6 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await publishRun(JSON.parse(readFileSync(requiredEnvironment("GITHUB_EVENT_PATH"), "utf8")));
+}

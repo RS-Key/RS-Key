@@ -1493,7 +1493,7 @@ const DEV_CONF_BLOB: &[u8] = &[0x03, 0x02, 0x02, 0x00];
 
 /// Build a `VENDOR_CONFIG_WRITE` request `{1: subcmd, 2: {1: target, 2: blob}
 /// [, 3: 2, 4: mac]}`. With `authed`, splice a PERM_ACFG pinUvAuth MAC over
-/// `0xff×32 ‖ 0x41 ‖ subcmd ‖ subCommandParams` (as `pin_gate` verifies it).
+/// `0xff×32 ‖ 0x52 ‖ subcmd ‖ subCommandParams` (as `pin_gate` verifies it).
 fn config_write_req(target: u64, blob: &[u8], authed: bool, buf: &mut [u8]) -> usize {
     use rsk_crypto::pinproto;
 
@@ -1878,6 +1878,60 @@ fn config_read_returns_the_phy_record_ungated() {
     assert_eq!(rsk_phy::PhyData::parse(got).presence_timeout, Some(30));
     assert_eq!(d.u8().unwrap(), 2);
     assert_eq!(d.map().unwrap(), Some(0));
+}
+
+#[test]
+fn firmware_report_is_boot_local_and_version_patch_defers_reboot() {
+    let (mut fs, mut rng, mut st) = setup();
+    fs.set_boot_version([5, 8, 0], 0x0c1f);
+    let mut req = [0; 128];
+    let mut out = [0; 128];
+    for blob in [&[16, 3, 255, 1, 2][..], &[16, 0]] {
+        let n = config_write_req(CONFIG_TARGET_PHY, blob, false, &mut req);
+        call(
+            &mut fs,
+            &mut rng,
+            &mut st,
+            &mut AlwaysConfirm,
+            &req[..n],
+            &mut out,
+        )
+        .unwrap();
+        assert!(!st.take_phy_written());
+        assert_eq!(
+            rsk_phy::load(&mut fs).unwrap().firmware_version,
+            (blob.len() == 5).then_some([255, 1, 2])
+        );
+        let n = config_read_req(CONFIG_TARGET_VERSION, &mut req);
+        let len = call(
+            &mut fs,
+            &mut rng,
+            &mut st,
+            &mut Decline,
+            &req[..n],
+            &mut out,
+        )
+        .unwrap();
+        let mut d = Decoder::new(&out[..len]);
+        assert_eq!(d.map().unwrap(), Some(1));
+        assert_eq!(d.u8().unwrap(), 1);
+        let report = d.bytes().unwrap();
+        assert_eq!(&report[..3], &rsk_sdk::BUILD_VERSION);
+        assert_eq!(&report[3..6], &rsk_sdk::DEFAULT_VERSION);
+        assert_eq!(&report[6..], &[5, 8, 0, 0x0c, 0x1f]);
+        assert_eq!(d.position(), len);
+    }
+    let n = config_write_req(CONFIG_TARGET_PHY, &[16, 0, 4, 1, 2], false, &mut req);
+    call(
+        &mut fs,
+        &mut rng,
+        &mut st,
+        &mut AlwaysConfirm,
+        &req[..n],
+        &mut out,
+    )
+    .unwrap();
+    assert!(st.take_phy_written());
 }
 
 #[test]
@@ -2270,7 +2324,7 @@ fn idempotent_phy_and_led_config_writes_append_no_journal_entry() {
     assert_eq!(cur, led);
 }
 
-/// A subcommand `0x41` does not implement answers INVALID_PARAMETER, mirroring
+/// A subcommand `0x52` does not implement answers INVALID_PARAMETER, mirroring
 /// credentialManagement — which is what a YubiKey 5.7.4 gives for its own `0x41`.
 /// Not INVALID_SUBCOMMAND: that stays the answer for an unknown `vendorCommandId`
 /// under `CONFIG_VENDOR`, where the spec names it explicitly.
@@ -2383,7 +2437,7 @@ fn mse_coordinate_must_be_exactly_32_bytes() {
     }
 }
 
-/// The `0x41` channel's own copy of the protocol rule. No oracle exists for a
+/// The `0x52` channel's own copy of the protocol rule. No oracle exists for a
 /// vendor command, so the rule is its siblings': a present-but-unsupported
 /// `pinUvAuthProtocol` — `0` included — is INVALID_PARAMETER, judged before the
 /// token it belongs to is found missing.
@@ -3402,12 +3456,16 @@ fn mse_without_a_coordinate_is_missing_parameter() {
 }
 
 /// `{1: subcmd, 3: 2, 4: mac}`: a vendor subcommand with no parameters, carrying a
-/// pinUvAuthParam under `token` over `0xff×32 ‖ 0x41 ‖ subcmd`, as `pin_gate` checks.
+/// pinUvAuthParam under `token` over `0xff×32 ‖ 0x52 ‖ subcmd`, as `pin_gate` checks.
 fn authed_one_byte_req(buf: &mut [u8], subcmd: u64, token: &[u8; 32]) -> usize {
+    authed_for_command(buf, 0x52, subcmd, token)
+}
+
+fn authed_for_command(buf: &mut [u8], command: u8, subcmd: u64, token: &[u8; 32]) -> usize {
     use rsk_crypto::pinproto;
 
     let mut vp = [0u8; 34];
-    let vp_len = crate::state::puat_subcommand_msg(&mut vp, CTAP_VENDOR, subcmd as u8, &[]);
+    let vp_len = crate::state::puat_subcommand_msg(&mut vp, command, subcmd as u8, &[]);
     let mut mac = [0u8; 32];
     let mlen = pinproto::authenticate(PinProto::Two, token, &vp[..vp_len], &mut mac).unwrap();
     let mut e = Encoder::new(Cursor::new(buf));
@@ -3430,6 +3488,21 @@ fn a_gated_read_with_a_pin_takes_only_a_valid_acfg_token() {
     let mut req = [0u8; 96];
     let mut out = [0u8; 3072];
 
+    let n = authed_for_command(&mut req, 0x41, VENDOR_AUDIT_READ, &ACFG_TOKEN);
+    assert_eq!(
+        call(
+            &mut fs,
+            &mut rng,
+            &mut st,
+            &mut AlwaysConfirm,
+            &req[..n],
+            &mut out
+        ),
+        Err(CtapError::PinAuthInvalid),
+        "a MAC for the retired command opened the audit journal"
+    );
+
+    arm_acfg(&mut st);
     let n = authed_one_byte_req(&mut req, VENDOR_AUDIT_READ, &[0x55; 32]);
     assert_eq!(
         call(
@@ -3645,7 +3718,7 @@ fn load_moves_the_credential_store_tag() {
 #[path = "vendor_lock_tests.rs"]
 mod config_lock;
 
-/// The vendor config command list (`0x41`/`0x0F`); its own file, it needs this
+/// The vendor config command list (`0x52`/`0x0F`); its own file, it needs this
 /// module's fixtures.
 #[path = "vendor_caps_tests.rs"]
 mod config_commands;

@@ -74,7 +74,7 @@ WINDOW = 3
 #: so a measurement landing as data would otherwise have been the one file in
 #: assurance/ whose terms a reader guesses.
 CHECKED = frozenset({".rs", ".py", ".sh", ".nix", ".svg", ".x", ".tla", ".js", ".mjs", ".ts", ".html",
-                     ".css", ".hbs", ".c", ".h", ".S", ".yml", ".tsv", ".dict",
+                     ".css", ".hbs", ".c", ".h", ".S", ".go", ".swift", ".yml", ".tsv", ".dict",
                      ".bash", ".desktop", ".sudoers", ".wxs"})
 
 #: Below this the guard is green over nothing. It has no roster to go empty, but

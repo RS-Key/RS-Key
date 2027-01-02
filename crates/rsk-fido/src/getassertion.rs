@@ -24,6 +24,7 @@ use minicbor::{Decoder, Encoder};
 use rsk_crypto::pinproto::PinProto;
 use rsk_crypto::sha256;
 use rsk_fs::Storage;
+use rsk_secret::Secret;
 
 use crate::cbordec::{cbor, def_map, parse_credential_descriptors, skip_value};
 use crate::clientpin::{UvOutcome, builtin_uv_enabled, builtin_uv_step};
@@ -46,7 +47,7 @@ use crate::largeblobext::{self, GaInput};
 #[cfg(feature = "preview-sign")]
 use crate::previewsign;
 use crate::seed::{bump_sign_counter, report_sign_counter, set_cred_sign_counter};
-use crate::state::{AssertionState, MAX_ASSERTION_CREDS, PERM_GA};
+use crate::state::{AssertionState, PERM_GA};
 use crate::{Ctx, Rng};
 
 mod accounts;
@@ -568,8 +569,7 @@ fn resolve_from_allowlist<S: Storage, R: Rng>(
     Ok(())
 }
 
-/// Only platform selection is limited by the getNextAssertion queue. Local
-/// selection must reach even the oldest eligible account (§6.2.2 step 12).
+/// Local and platform selection share the same ordered set of eligible accounts.
 fn resolve_by_discovery<S: Storage, R: Rng>(
     ctx: &mut Ctx<S, R>,
     req: &Request,
@@ -637,9 +637,7 @@ fn resolve_by_discovery<S: Storage, R: Rng>(
         }
         arm_get_next_assertion(
             &mut ctx.state.gna,
-            slots
-                .get(..ncand.min(MAX_ASSERTION_CREDS))
-                .ok_or(CtapError::Other)?,
+            slots,
             req,
             rp_id_hash,
             uv,
@@ -668,7 +666,7 @@ fn arm_get_next_assertion(
     // Carry the request's RAW `up` (not want_up) so every getNextAssertion leg emits
     // the same inert UP=0 as the Begin leg for an up:false pre-flight under strict-up.
     gna.up = req.up;
-    gna.total = u8::try_from(slots.len()).map_err(|_| CtapError::Other)?;
+    gna.total = u16::try_from(slots.len()).map_err(|_| CtapError::Other)?;
     gna.counter = 1;
     gna.started_ms = now_ms;
     gna.slots
@@ -690,6 +688,7 @@ fn arm_get_next_assertion(
         gna.hmac_salt_auth_len = u8::try_from(sa).map_err(|_| CtapError::Other)?;
     }
     gna.ext_cred_blob = req.ext_cred_blob;
+    gna.ext_large_blob_key = req.ext_large_blob_key == Some(true);
     gna.ext_third_party_payment = req.ext_third_party_payment;
     Ok(())
 }
@@ -770,7 +769,7 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     // largeBlobKey response field (0x07) — only when the request and the stored
     // credential both opted in.
     let large_blob_key = if req.ext_large_blob_key == Some(true) && sel_large_blob {
-        Some(derive_large_blob_key(seed, key_input))
+        Some(Secret::new(derive_large_blob_key(seed, key_input)))
     } else {
         None
     };
@@ -943,12 +942,8 @@ fn get_assertion_inner<S: Storage, R: Rng>(
         }
     }
     if multi {
-        // Clamp to what the getNextAssertion queue can actually serve
-        // (MAX_ASSERTION_CREDS): over-reporting strands the excess credentials
-        // behind a premature NOT_ALLOWED.
-        let served = u32::try_from(MAX_ASSERTION_CREDS).unwrap_or(u32::MAX);
         enc.u8(5)
-            .and_then(|e| e.u32(best.found.min(served)))
+            .and_then(|e| e.u32(best.found))
             .map_err(|_| CtapError::Other)?;
     }
     if best.user_selected {
@@ -958,7 +953,7 @@ fn get_assertion_inner<S: Storage, R: Rng>(
     }
     if let Some(lbk) = large_blob_key {
         enc.u8(7)
-            .and_then(|e| e.bytes(&lbk))
+            .and_then(|e| e.bytes(lbk.expose()))
             .map_err(|_| CtapError::Other)?;
     }
     largeblobext::write_ga_output(&mut enc, &large_blob, &ctx.state.lba.temp)
@@ -1115,6 +1110,8 @@ fn next_assertion_response<S: Storage, R: Rng>(
     // getNextAssertion only walks resident discovery, so a v2 credential keys off
     // its stable resident id here too (matching the first assertion's key).
     let key_input = resident_key_input(cred_box, Some(resident_id));
+    let large_blob_key = (ctx.state.gna.ext_large_blob_key && cred.ext.large_blob_key)
+        .then(|| Secret::new(derive_large_blob_key(seed, key_input)));
 
     // getNextAssertion only ever walks a multi-credential resident discovery;
     // name / displayName are user-identifiable and returned only when the user
@@ -1215,7 +1212,7 @@ fn next_assertion_response<S: Storage, R: Rng>(
     let entries = 1 + u64::from(with_name) + u64::from(with_display);
     let user_id = user.get(..user_len).ok_or(CtapError::Other)?;
     let mut enc = Encoder::new(Cursor::new(&mut *out));
-    enc.map(4)
+    enc.map(4 + u64::from(large_blob_key.is_some()))
         .and_then(|e| e.u8(1)?.map(2))
         .and_then(|e| e.str("id")?.bytes(resident_id))
         .and_then(|e| e.str("type")?.str("public-key"))
@@ -1236,6 +1233,11 @@ fn next_assertion_response<S: Storage, R: Rng>(
         let s = core::str::from_utf8(display).unwrap_or("");
         enc.str("displayName")
             .and_then(|e| e.str(s))
+            .map_err(|_| CtapError::Other)?;
+    }
+    if let Some(lbk) = large_blob_key {
+        enc.u8(7)
+            .and_then(|e| e.bytes(lbk.expose()))
             .map_err(|_| CtapError::Other)?;
     }
     let resp_len = enc.writer().position();

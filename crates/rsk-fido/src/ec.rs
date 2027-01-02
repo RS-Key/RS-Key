@@ -17,9 +17,9 @@ use zeroize::Zeroize;
 
 use crate::Rng;
 use crate::consts::{
-    ALG_EDDSA, ALG_ES256, ALG_ES256K, ALG_ES384, ALG_ES512, ALG_MLDSA44, ALG_MLDSA65, ALG_MLDSA87,
-    CURVE_ED25519, CURVE_MLDSA44, CURVE_MLDSA65, CURVE_MLDSA87, CURVE_P256, CURVE_P256K1,
-    CURVE_P384, CURVE_P521,
+    ALG_ED448, ALG_EDDSA, ALG_ES256, ALG_ES256K, ALG_ES384, ALG_ES512, ALG_MLDSA44, ALG_MLDSA65,
+    ALG_MLDSA87, CURVE_ED448, CURVE_ED25519, CURVE_MLDSA44, CURVE_MLDSA65, CURVE_MLDSA87,
+    CURVE_P256, CURVE_P256K1, CURVE_P384, CURVE_P521,
 };
 use crate::cose::{cose_key_akp, cose_key_ec2_var, cose_key_okp_var};
 
@@ -130,6 +130,7 @@ pub enum CredKey {
     P521(p521::NonZeroScalar),
     K256(k256::NonZeroScalar),
     Ed25519(ed25519_dalek::SigningKey),
+    Ed448(Secret<[u8; rsk_ec::ED448_KEY_LEN]>),
     // ML-DSA-44's ~16.5 KB expanded key (the in-tree `rsk-mldsa`, which streams the
     // matrix A so signing fits the RP2350 stack). HEAP-BOXED, not inline: signing
     // (`getAssertion`) nearly fills the RP2350's ~222 KiB worker stack on its own,
@@ -157,6 +158,7 @@ impl Drop for CredKey {
             Self::P384(s) => s.zeroize(),
             Self::P521(s) => s.zeroize(),
             Self::K256(s) => s.zeroize(),
+            Self::Ed448(seed) => seed.wipe(),
             // Ed25519's `SigningKey` wipes itself (ed25519-dalek's `zeroize` feature),
             // and so does rsk-mldsa's expanded key, which dropping its `Box` drops.
             #[cfg(feature = "composite-pqc")]
@@ -294,6 +296,12 @@ impl CredKey {
                 seed.wipe();
                 Some(Self::Ed25519(key))
             }
+            c if c == i64::from(CURVE_ED448) => {
+                let mut seed = Secret::zeroed();
+                seed.expose_mut()
+                    .copy_from_slice(raw.get(..rsk_ec::ED448_KEY_LEN)?);
+                Some(Self::Ed448(seed))
+            }
             // The lattice keygen (`expand`) has a 31-52 KiB matrix-expansion
             // frame; keep it behind an `#[inline(never)]` call so it is NOT folded
             // into `from_raw`'s own frame, which would otherwise reserve that
@@ -316,6 +324,7 @@ impl CredKey {
             Self::P521(_) => ALG_ES512,
             Self::K256(_) => ALG_ES256K,
             Self::Ed25519(_) => ALG_EDDSA,
+            Self::Ed448(_) => ALG_ED448,
             Self::MlDsa44(_) => ALG_MLDSA44,
             Self::MlDsa65(_) => ALG_MLDSA65,
             Self::MlDsa87(_) => ALG_MLDSA87,
@@ -327,7 +336,7 @@ impl CredKey {
     /// digest: P-256 / P-384 / secp256k1 deterministic RFC 6979 (P-256 signs `k·G`
     /// with the fixed-base [`rsk_ec::comb_mul_p256`], see `sign_p256_comb`); P-521
     /// a random nonce from `rng`, with `k·G` via the fixed-base
-    /// [`rsk_ec::comb_mul_p521`]. EdDSA emits the raw 64 bytes; ML-DSA-44 the raw
+    /// [`rsk_ec::comb_mul_p521`]. EdDSA emits 64 or 114 bytes. ML-DSA-44 emits the raw
     /// 2420-byte FIPS 204 signature, hedged with 32 `rng` bytes.
     pub fn sign(&self, msg: &[u8], rng: &mut impl Rng, out: &mut [u8]) -> usize {
         fn put(bytes: &[u8], out: &mut [u8]) -> usize {
@@ -338,6 +347,7 @@ impl CredKey {
             #[cfg(feature = "composite-pqc")]
             Self::Composite(k) => k.sign(msg, rng, out).unwrap_or(0),
             Self::P256(k) => sign_p256_comb(k, msg, out),
+            Self::Ed448(seed) => rsk_ec::sign_ed448(seed.expose(), msg, out).unwrap_or(0),
             Self::P384(d) => sign_p384_comb(d, msg, out),
             Self::K256(d) => sign_k256_comb(d, msg, out),
             Self::P521(d) => {
@@ -401,6 +411,12 @@ impl CredKey {
             Self::Ed25519(k) => {
                 let pk = k.verifying_key().to_bytes();
                 cose_key_okp_var(enc, alg, CURVE_ED25519, &pk)
+            }
+            Self::Ed448(seed) => {
+                let mut point = [0; rsk_ec::ED448_KEY_LEN];
+                rsk_ec::ed448_public(seed.expose(), &mut point)
+                    .map_err(|_| CborError::message("Ed448 key"))?;
+                cose_key_okp_var(enc, alg, CURVE_ED448, &point)
             }
             #[cfg(feature = "composite-pqc")]
             Self::Composite(k) => {
@@ -469,6 +485,7 @@ impl CredKey {
                 )
             }
             Self::Ed25519(k) => put(&k.verifying_key().to_bytes(), out),
+            Self::Ed448(seed) => rsk_ec::ed448_public(seed.expose(), out).ok(),
             Self::MlDsa44(_) | Self::MlDsa65(_) | Self::MlDsa87(_) => None,
             #[cfg(feature = "composite-pqc")]
             Self::Composite(_) => None,
@@ -498,6 +515,7 @@ pub fn cached_point_len(curve: i64) -> Option<usize> {
         c if c == CURVE_P384 as i64 => 97,
         c if c == CURVE_P521 as i64 => 133,
         c if c == CURVE_ED25519 as i64 => 32,
+        c if c == i64::from(CURVE_ED448) => rsk_ec::ED448_KEY_LEN,
         _ => return None,
     })
 }
@@ -533,6 +551,12 @@ pub fn cose_public_from_point<W: Write>(
         c if c == CURVE_P256K1 as i64 => ec2(enc, alg, CURVE_P256K1, point, 32),
         c if c == CURVE_ED25519 as i64 && point.len() == 32 => {
             cose_key_okp_var(enc, alg, CURVE_ED25519, point)
+        }
+        c if c == i64::from(CURVE_ED448)
+            && alg == ALG_ED448
+            && point.len() == rsk_ec::ED448_KEY_LEN =>
+        {
+            cose_key_okp_var(enc, alg, CURVE_ED448, point)
         }
         _ => Err(CborError::message("uncacheable curve")),
     }

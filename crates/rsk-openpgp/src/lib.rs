@@ -539,8 +539,7 @@ impl<S: Storage> Applet<Fs<S>> for OpenpgpApplet<'_> {
             consts::INS_VERSION => {
                 // Report the shared device firmware version, like a real YubiKey
                 // (whose OpenPGP applet version == its firmware version).
-                let (major, minor, patch) = rsk_sdk::FIRMWARE_VERSION;
-                res.extend(&[major, minor, patch]);
+                res.extend(&fs.reported_version());
                 Sw::OK
             }
             consts::INS_MSE => mse::mse(&mut self.sess, apdu),

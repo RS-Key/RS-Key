@@ -6,6 +6,7 @@ import argparse
 import os
 
 from async_apdu import ACCEPTED, BUSY, OK, STALE, control, execute, finish, poll, prepare, supported
+from ctaphid import decode
 from emu import CCID_HEADER, CCID_SECURE, CCID_XFR_BLOCK, DEFAULT_CCID_ADDR, ENV_CCID_ADDR, EmuCard
 
 B = bytes.fromhex
@@ -53,21 +54,32 @@ def tails(tx):
     select(tx, READS[-1][1])
     info = B("80100000010400")
     get = B("00c0000000")
-    assert tx(info)[-2:] == B("6100")
+    first = tx(info)
+    assert first[-2:] == B("6100")
     assert supported(tx, info[:4])
-    assert tx(get)[-2:] == B("613e")
-    assert tx(get)[-2:] == OK
+    second = tx(get)
+    third = tx(get)
+    assert [len(part) - 2 for part in (first, second, third)] == [256, 256, 125]
+    assert second[-2:] == bytes([0x61, len(third) - 2]) and third[-2:] == OK
     state, data, owner = execute(tx, info)
-    assert state == 0x10 and data[-2:] == B("6100") and owner
+    assert state == 0x10 and data == first and owner
     assert tx(get) == BUSY
     assert poll(tx, owner) == STALE
     assert tx(control(5, bytes(16) + B("0005") + get)) == STALE
     state, middle, other = execute(tx, get, owner)
-    assert state == 0x10 and middle[-2:] == B("613e") and other and owner != other
+    assert state == 0x10 and middle == second and other and owner != other
     state, end, last = execute(tx, get, other)
-    assert state == 0x10 and end[-2:] == OK and not last
+    assert state == 0x10 and len(end) == len(third) and end[-2:] == OK and not last
     assert poll(tx, other) == STALE
-    assert len(data[:-2] + middle[:-2] + end[:-2]) == 574
+    assert data[0] == 0
+    direct = decode(first[1:-2] + second[:-2] + third[:-2])
+    queued = decode(data[1:-2] + middle[:-2] + end[:-2])
+    # encIdentifier and encCredStoreState each use a fresh IV per getInfo.
+    for key in (0x19, 0x1E):
+        left, right = direct.pop(key), queued.pop(key)
+        assert isinstance(left, bytes) and isinstance(right, bytes)
+        assert len(left) == len(right) == 32 and left[:16] != right[:16]
+    assert direct == queued
     print("CTAP response ownership passed", flush=True)
 
 

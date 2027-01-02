@@ -21,7 +21,7 @@ use minicbor::encode::{Error, Write};
 
 use crate::consts::{
     AAGUID, ALG_EDDSA, ALG_ES256, ALG_ES384, ALG_ES512, ALG_MLDSA44, ALG_MLDSA65, ALG_MLDSA87,
-    ATT_FMT_PACKED, ENC_GETINFO_MEMBER_LEN, FIRMWARE_VERSION, LARGE_BLOB_EXT, MAX_CRED_ID_LENGTH,
+    ATT_FMT_PACKED, ENC_GETINFO_MEMBER_LEN, LARGE_BLOB_EXT, MAX_CRED_ID_LENGTH,
     MAX_CREDBLOB_LENGTH, MAX_CREDENTIAL_COUNT_IN_LIST, MAX_LARGE_BLOB_SIZE, MAX_MIN_PIN_RPIDS,
     MAX_MSG_SIZE, TRANSPORTS,
 };
@@ -51,6 +51,7 @@ const EXTENSIONS: u64 = 9 + if cfg!(feature = "preview-sign") { 1 } else { 0 };
 // struct would only relocate them, not reduce the surface.
 #[allow(clippy::too_many_arguments)]
 pub fn get_info(
+    version: [u8; 3],
     pin_set: bool,
     min_pin_len: u8,
     force_change: bool,
@@ -66,6 +67,7 @@ pub fn get_info(
     let mut enc = Encoder::new(minicbor::encode::write::Cursor::new(out));
     write_info(
         &mut enc,
+        version,
         pin_set,
         min_pin_len,
         force_change,
@@ -84,6 +86,7 @@ pub fn get_info(
 #[allow(clippy::too_many_arguments)] // mirrors get_info's distinct inputs (see above)
 fn write_info<W: Write>(
     enc: &mut Encoder<W>,
+    version: [u8; 3],
     pin_set: bool,
     min_pin_len: u8,
     force_change: bool,
@@ -281,7 +284,7 @@ fn write_info<W: Write>(
     enc.u8(0x0D)?.u8(min_pin_len)?;
 
     // 0x0E firmwareVersion
-    enc.u8(0x0E)?.u32(FIRMWARE_VERSION)?;
+    enc.u8(0x0E)?.u32(rsk_sdk::ctap_version(version))?;
 
     // 0x0F maxCredBlobLength
     enc.u8(0x0F)?.u64(MAX_CREDBLOB_LENGTH as u64)?;
@@ -294,10 +297,8 @@ fn write_info<W: Write>(
     // slots (capacity minus the occupied EF_CRED slots), supplied by the caller.
     enc.u8(0x14)?.u16(remaining_rk)?;
 
-    // 0x15 vendorPrototypeConfigCommands: present, since §6.11.3 implements the 0xFF
-    // arm only with it, and EMPTY, as §6.4 allows — the ids are 64-bit and Yubico's
-    // Android SDK fails the whole getInfo on one (issue #111). docs/protocol.md lists them.
-    enc.u8(0x15)?.array(0)?;
+    enc.u8(0x15)?;
+    config_ids(enc)?;
 
     // 0x16 attestationFormats — the formats we CHOOSE from. Only "packed": an
     // `attestationFormatsPreference` of exactly ["none"] still yields an empty
@@ -363,8 +364,7 @@ fn write_info<W: Write>(
     // arm was absent while the wire spec documented it. Not an obscurity measure
     // either way: §6.11.3 also says "Vendors MUST NOT count on obscurity of the
     // vendorCommandId value as any sort of security", and the arm needs an `acfg`
-    // token regardless. Its companion 0x15 is present and empty — §6.11.3 ties the
-    // two, so neither is advertised without the other.
+    // token regardless. Its companion 0x15 lists the supported IDs.
     enc.u8(0x1F)?
         .array(4)?
         .u8(0x01)?
@@ -372,6 +372,15 @@ fn write_info<W: Write>(
         .u8(0x03)?
         .u8(0xFF)?;
 
+    Ok(())
+}
+
+pub(crate) fn config_ids<W: Write>(enc: &mut Encoder<W>) -> Result<(), Error<W::Error>> {
+    let ids = &crate::consts::VENDOR_PROTOTYPE_CONFIG_COMMANDS;
+    enc.array(ids.len() as u64)?;
+    for &id in ids {
+        enc.u64(id)?;
+    }
     Ok(())
 }
 

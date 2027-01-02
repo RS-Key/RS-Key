@@ -157,6 +157,12 @@ active channel can end the operation before approval. The automatic
 reset window still applies. Use only one of `--auto-touch-ms`, `--touch`
 and `--display`. Run `rsk-emu raw --help` for the complete option list.
 
+To test the same window through the session owner, start a disposable
+Native button key with `rsk-emu start --backend native --board default --auto`.
+Send CTAP reset 13 seconds after startup. Expect `0x30`, including when
+you set an automatic touch delay. Use a fresh test key for the positive
+case because an accepted reset erases credentials.
+
 To check which channel can cancel a prompt, start a fresh virtual key
 with `rsk-emu raw --touch`. From the firmware checkout, run the following
 command without pressing the button.

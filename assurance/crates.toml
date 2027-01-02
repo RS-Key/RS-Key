@@ -146,8 +146,13 @@ note = "functional division spec + the sieve, proved."
 
 [crate.rsk-ec]
 class = "pure"
-evidence = ["crates/rsk-ec/src/tests.rs", "crates/rsk-ec/src/key_tests.rs", "crates/rsk-ec/src/key_x25519_tests.rs", "crates/rsk-ec/src/key_bp_kat.rs", "crates/rsk-ec/src/curve_tests.rs", "crates/rsk-ec/src/pubdo_tests.rs"]
-note = "the crate is the comb signers AND, since the key type came down out of rsk-openpgp, the PrivKey/Curve both card applets seal plus the 7F49 public-key DO. Still pure — no flash, no status word, no session. Zero Kani proofs and NOT a gap: every operation is checked against an independent reference rather than a model — byte-identical differential vs p256/p384/k256/p521 for the comb, OpenSSL 3.6 vectors for brainpool, RFC 7748 for X25519, and a re-parse of the DO for the wrapper. The one thing no differential can catch is a renumbered curve tag, because both sides would move together: curve_tests.rs writes the eight persisted bytes out one by one instead."
+evidence = ["crates/rsk-ec/src/tests.rs", "crates/rsk-ec/src/key_tests.rs", "crates/rsk-ec/src/key_448_tests.rs", "crates/rsk-ec/src/key_x25519_tests.rs", "crates/rsk-ec/src/key_bp_kat.rs", "crates/rsk-ec/src/curve_tests.rs", "crates/rsk-ec/src/pubdo_tests.rs"]
+note = "Pure key operations, persisted curve tags and the 7F49 public key object. Host tests use p256, p384 and k256 as references for fixed-base multiplication, OpenSSL vectors for Brainpool, RFC 7748 for X25519 and X448, and RFC 8032 for Ed448. The wrapper tests parse its output. Literal byte values in curve_tests.rs detect changes to stored tags. These are tests without Kani proofs."
+
+[crate.rsk-p521]
+class = "pure"
+evidence = ["crates/rsk-p521/src/comb_p521_tests.rs", "crates/rsk-p521/src/ecdh_p521_tests.rs"]
+note = "Fixed-base and peer-point multiplication are checked against p521 for individual scalar bits, dense values and boundary cases. Host tests also check coordinate wiping. No Kani proofs."
 
 [crate.rsk-sha256]
 class = "pure"

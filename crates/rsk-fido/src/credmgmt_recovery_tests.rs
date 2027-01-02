@@ -8,7 +8,7 @@ use rsk_fs::cut::{Snap, sweep_recovery};
 /// every credential's RP has a record.
 fn agrees<S: rsk_fs::Storage>(fs: &mut Fs<S>) -> bool {
     let mut buf = [0u8; RP_REC_MAX];
-    let mut named = std::collections::BTreeMap::<[u8; 32], u8>::new();
+    let mut named = std::collections::BTreeMap::<[u8; 32], u16>::new();
     for i in cred_slots(fs) {
         if let Some(n) = fs.read(EF_CRED + i, &mut buf)
             && n >= 32
@@ -22,7 +22,10 @@ fn agrees<S: rsk_fs::Storage>(fs: &mut Fs<S>) -> bool {
             && n >= RP_PREFIX
         {
             let hash: [u8; 32] = buf[1..RP_PREFIX].try_into().unwrap();
-            recorded.insert(hash, buf[0]);
+            recorded.insert(
+                hash,
+                crate::credential::rp_population(fs, &hash, buf[0]).unwrap(),
+            );
         }
     }
     named == recorded

@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
@@ -22,10 +23,11 @@ from fido2.ctap import CtapError
 from fido2.ctap2 import ClientPin, Config, Ctap2
 from fido2.hid import CAPABILITY
 from rs_key import Emulator
-from rsk import pq_attestation as pq
-from rsk.backup import _vendor
-from rsk.fido import CONFIG_EA_RPIDS
-from rsk.lock import _config_vendor
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from rsk_vendor import CONFIG_EA_RPIDS, config_vendor, send_vendor
+
+from . import pq_attestation as pq
 
 from .attestation import require, roundtrip
 from .emulated_hid import Key
@@ -36,12 +38,13 @@ PIN = "12345678"  # Disposable emulator only.
 
 
 class Client:
-    """Expose the same USB/IP endpoint to python-fido2 and the rsk HID helpers."""
+    """Expose the same USB/IP endpoint to python-fido2 and the test HID helpers."""
 
     capabilities = CAPABILITY.CBOR
 
     def __init__(self, key):
         self.key = key
+        self.release_number = key.release_number
 
     def call(self, cmd, data=b"", event=None, on_keepalive=None):
         return self.key.exchange(0x80 | cmd, data)
@@ -90,7 +93,7 @@ def issue(client, cid):
 def enterprise(key, algorithms, extended):
     client, cid = Client(key), key.cid
     status = {1: pq.STATUS}
-    require(_vendor(client, cid, status) == (0, {1: False}), "unexpected initial identity")
+    require(send_vendor(client, cid, status) == (0, {1: False}), "unexpected initial identity")
     disabled = key(1, {1: os.urandom(32), 2: {"id": LISTED}, 3: {"id": os.urandom(16)},
                        4: [{"alg": -7, "type": "public-key"}], 10: 1})
     require(disabled == b"\x02", "disabled enterprise attestation must reject the request")
@@ -105,12 +108,14 @@ def enterprise(key, algorithms, extended):
         raise AssertionError("incorrect PIN accepted")
     token = pin.get_pin_token(PIN, permissions=ClientPin.PERMISSION.AUTHENTICATOR_CFG)
     Config(ctap, pin.protocol, token).enable_enterprise_attestation()
-    require(_config_vendor(client, cid, PIN, CONFIG_EA_RPIDS, rp_ids=[LISTED]) == 0, "RP allowlist")
+    require(config_vendor(client, cid, PIN, CONFIG_EA_RPIDS, rp_ids=[LISTED]) == 0, "RP allowlist")
     # A fresh key has no organization identity. Authorized EA still supplies the device certificate.
     print(json.dumps(roundtrip(key, LISTED, -7, "basic", resident=False,
                                enterprise=1, formats=["none"])), flush=True)
+    print(json.dumps(roundtrip(key, LISTED, -53, "basic", resident=False,
+                               enterprise=2, formats=["none"])), flush=True)
     root = issue(client, cid)
-    require(_vendor(client, cid, status) == (0, {1: True}), "missing identity")
+    require(send_vendor(client, cid, status) == (0, {1: True}), "missing identity")
 
     def verify(rp=LISTED, alg=-7, level=1, policy="issued", issuer=root, formats=None):
         result = roundtrip(key, rp, alg, policy, resident=False, issuer=issuer, enterprise=level,
@@ -151,7 +156,7 @@ def enterprise(key, algorithms, extended):
     else:
         raise AssertionError("previous root accepted the replacement identity")
     pq._command(client, cid, PIN, pq.CLEAR, None, "clear both PQ slots")
-    require(_vendor(client, cid, status) == (0, {1: False}), "identity survived clear")
+    require(send_vendor(client, cid, status) == (0, {1: False}), "identity survived clear")
     verify(policy="basic", issuer=None)
 
 
@@ -257,7 +262,7 @@ def main():
             display_registration(device, info)
             return
         with Key(info.export_port, extended=extended) as key:
-            for alg, statement in ((-7, "self"), (-8, "basic")):
+            for alg, statement in ((-7, "self"), (-8, "basic"), (-53, "self"), (-53, "none")):
                 print(json.dumps(roundtrip(key, LISTED, alg, statement)), flush=True)
             for alg in algorithms:
                 basic = alg in (-50, -57) and "pqc-self-attestation" not in features

@@ -309,7 +309,7 @@ fn tab_switches_match_complete_frames_and_keep_unchanged_chrome() {
     let rows = [RpRow {
         id: max_entropy_label(),
         nick: alternate_max_entropy_label(),
-        accounts: u8::MAX,
+        accounts: 256,
     }; crate::PK_ROWS_MAX];
     let tabs = [
         TabView::Home(&HomeView {
@@ -498,6 +498,26 @@ fn semantic_damage_finalization_does_not_request_a_damage_key() {
     }
 
     assert_eq!(sink.rectangle_counts, [1]);
+}
+
+#[test]
+fn solid_clipped_at_the_left_edge_uses_band_relative_coordinates() {
+    let mut scene = Scene::default();
+    scene.clear(Rgb565::BLACK).unwrap();
+    scene
+        .fill_solid(
+            &Rectangle::new(Point::new(1, 13), Size::new(3, 1)),
+            Rgb565::RED,
+        )
+        .unwrap();
+    scene.finalize(DAMAGE_KEY).unwrap();
+
+    let mut band = [0xa5; 3 * 6 * 2];
+    scene.raster_band(Rect::new(2, 12, 6, 3), 12, 3, &mut band);
+    let mut expected = [0; 3 * 6 * 2];
+    // Only x = 2 and 3 on the middle row overlap the solid.
+    expected[12..16].copy_from_slice(&[0xf8, 0x00, 0xf8, 0x00]);
+    assert_eq!(band, expected);
 }
 
 #[test]
@@ -948,7 +968,7 @@ fn every_semantic_renderer_fits_the_damage_rectangle_capacity() {
     let next_rps = [RpRow {
         id: next_label,
         nick: next_label,
-        accounts: u8::MAX,
+        accounts: 256,
     }; crate::PK_ROWS_MAX];
     retained_damage_fits("render_passkeys_page", |frame| {
         crate::render_passkeys_page(
@@ -1134,7 +1154,7 @@ fn census_full_frames(label: crate::Label) {
     let rp_rows = [RpRow {
         id: label,
         nick: label,
-        accounts: u8::MAX,
+        accounts: 256,
     }; crate::PK_ROWS_MAX];
     let account_rows = [AccountRow {
         name: label,

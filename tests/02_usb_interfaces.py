@@ -27,13 +27,15 @@ installed — the same environment the tools under test need.
 
 The device is picked by its product string ("RS-Key" / "RSK"); pass --index to
 choose among several, which is also how to point it at a real YubiKey as a
-reference. A key with the OTP interface disabled
-(`ykman config usb --disable OTP`) will fail here by design: the frame protocol
-is gone from both interfaces then.
+reference with the matching `FW_VERSION=X.Y.Z`. A key with OTP disabled
+(`ykman config usb --disable OTP`) will fail here by design: the frame
+protocol is gone from both interfaces then.
 """
 import argparse
 import contextlib
 import sys
+
+from _device import FW_VERSION_HINT, fw_version
 
 try:
     import usb.core
@@ -139,8 +141,10 @@ def main():
     frame = probes[kbd_itf][1]
     if frame is None or len(frame) != STATUS_FRAME_LEN:
         sys.exit(f"FAIL: interface {kbd_itf} served no OTP status frame")
-    if not 1 <= frame[1] <= 9:
-        sys.exit(f"FAIL: interface {kbd_itf} status frame looks wrong: {frame.hex(' ')}")
+    expected = bytes(fw_version())
+    if frame[1:4] != expected:
+        sys.exit(f"FAIL: interface {kbd_itf} status frame {frame.hex(' ')} "
+                 f"expected version {expected.hex(' ')} {FW_VERSION_HINT}")
     print(
         f"  OK  itf {kbd_itf} status frame {frame.hex(' ')} "
         f"(version {frame[1]}.{frame[2]}.{frame[3]})"

@@ -74,7 +74,7 @@ def invalid_clock(session):
 
 
 def selectors(session):
-    sizes = {2: 20, 3: 3, 6: 3, 7: 2, 8: 2}
+    sizes = {2: 20, 3: 3, 6: 3, 7: 2, 8: 2, 9: 4}
     for selector in (1, 2, 3, 5, 6, 7, 8, 0, 9, 255):
         with session.case(f"rescue.READ.selector-{selector}", ("R01", "G01", "G03", "G04", "G14")):
             active(session)
@@ -96,9 +96,13 @@ def selectors(session):
                 session.check("secure-boot state flags are Boolean", value[0] in (0, 1) and value[1] in (0, 1))
             elif selector == 6:
                 session.check("rollback state within reported capacity", value[0] in (0, 1) and 0 <= value[1] <= value[2] and value[2] > 0)
+            elif selector == 8:
+                session.check("active storage has no failure stage", request(session, 0x1E, 8, 1), b"\x02\x01\x00")
+            elif selector == 9:
+                session.check("seal status has a known version", value[0], 1)
             request(session, 0x1E, selector, data=b"x", expected=0x6700)
             session.check("invalid read leaves storage active", request(session, 0x1E, 8), b"\x02\x01")
-    for ins, p1, p2, data, status in ((0x1E, 8, 1, b"", 0x6A86), (0x1E, 4, 0, b"", 0x6A86),
+    for ins, p1, p2, data, status in ((0x1E, 8, 2, b"", 0x6A86), (0x1E, 4, 0, b"", 0x6A86),
                                      (0x1E, 4, 3, b"", 0x6A86), (0x1C, 0, 0, b"", 0x6A86),
                                      (0x1C, 255, 0, b"x", 0x6A86), (0x1F, 2, 0, b"", 0x6A86),
                                      (0x1F, 255, 0, b"", 0x6A86), (0x1F, 0, 0, b"x", 0x6700),

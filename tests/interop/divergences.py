@@ -161,7 +161,7 @@ RULES = [
      Tolerance("RS-Key store capacity differs from YubiKey's 25")),
     ("*.remaining*", Tolerance("live remaining-capacity counter")),
 
-    # ── version fields — RS-Key reports FW_VERSION (default 5.8.0, as the reference) ──
+    # ── version fields — RS-Key reports its own release by default ──
     # A skew (another reference key, a `FW_VERSION=X.Y.Z` build) is free and the shape is
     # pinned, as a vanished version is a regression; each surface equalling FW_VERSION is
     # tests/*.py's check. The card-spec `openpgp.openpgp_version` (3.4 on both) has no rule.
@@ -210,12 +210,10 @@ RULES = [
      ExpectDiff(None, r"^4078$",
                 "RS-Key advertises its store's true per-value ceiling, rsk_fs::MAX_VALUE_BYTES")),
     ("fido.getinfo.maxCredBlobLength", ExpectDiff(None, r"^128$", "RS-Key 128 vs real 32")),
-    # A YubiKey publishes neither 0x15 nor the 0xFF entry in 0x1F; RS-Key implements
-    # the arm, and §6.11.3 ties the two. Pinned EMPTY: the ids are 64-bit, and
-    # Yubico's Android SDK fails the whole getInfo on one (issue #111).
     ("fido.getinfo.vendorPrototypeConfigCommands",
-     ExpectDiff(None, r"^$",
-                "RS-Key implements vendorPrototype, so §6.11.3 needs 0x15 present; §6.4 lets it be empty")),
+     ExpectDiff(None, r"^1038151815040965607,1743354915178307289,2783008008553857119,"
+                r"280418718411032034,8055560605607898362,8550182048006734589,8879174565946325320$",
+                "RS-Key lists the seven 64-bit CONFIG_COMMANDS IDs in getInfo")),
     ("fido.getinfo.maxRPIDsForSetMinPINLength", ExpectDiff(None, r"^8$", "RS-Key 8 vs real 1")),
 
     # ── FIDO getInfo option skew (build-config), each side pinned ──────────

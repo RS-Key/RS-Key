@@ -33,7 +33,7 @@ class Peer(Tokens):
         if status is None:
             sub = fields.get(2, 0)
             if sub not in (1, 2, 3, 4, 5, 9):
-                status = 0x14 if sub == 0 else 0x3e
+                status = {1: 0x33, 2: 0x01}[fields[1]]
             elif sub in (3, 4, 5, 9) and 3 not in fields:
                 status = 0x14
             elif self.defect == "public-read-requires-MAC" and sub in (1, 2) and 4 in fields and not fields[4]:

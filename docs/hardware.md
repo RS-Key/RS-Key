@@ -87,8 +87,18 @@ FIDO2. Check the `rgb_gpio` driver with `rsk hw --transport fido --get`.
 
 **Token2 Pico** uses BOOTSEL and the white LED on GPIO25. The `token2-pico`
 release and `nix build .#firmware-token2-pico` enable [PIN+](build.md#cargo-features).
-The firmware reports the [RS-Key AAGUID](guides/aaguid-metadata.md),
-which differs from the one on Token2's factory RS-Key build.
+Starting with 0.5.3, the image uses the USB identity and
+[AAGUID](guides/aaguid-metadata.md#token2-pico) of the factory RS-Key build.
+
+| USB field | Through 0.5.2 | From 0.5.3 |
+|---|---|---|
+| VID/PID | `1209:F1D2` | `349E:0010` |
+| Manufacturer | `RS-Key` | `Token2` |
+| Product | `RS-Key Security Key` | `Token2 PIN+ RSK OTP+FIDO+CCID` |
+
+If you filter devices by USB ID, update your rules before upgrading.
+[Stored USB settings](build.md#runtime-overrides-phy-record) still take
+precedence. GPIO22 stays unused.
 
 <span id="defaults-and-the-knobs-to-change-them"></span>
 

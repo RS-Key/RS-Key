@@ -170,7 +170,7 @@ class FakeBackup:
         self.calls += 1
         return b"owner-seed" if self.calls == 1 else self.post_seed
 
-    def _vendor(self, dev, cid, request):
+    def send_vendor(self, dev, cid, request):
         return (0, {1: self.sealed}) if request == {1: self.STATE} else (0, {1: 1})
 
 
@@ -737,7 +737,7 @@ def _(r):
 @check("S15: the remedy names the refusal instead of a later cut", "S15-refused")
 def _(r):
     """A RESET refused past CTAP 2.1 §6.6 comes back 0x30 well under the
-    keepalive floor. `cut later than 100 ms` is the wrong remedy for it, and
+    keepalive floor. A later cut cannot help with that refusal, and
     `sender` was the clue the record held and the console never printed."""
     said, console = str(r.exit_code), r.said("what the RESET sender came back with")
     return ("0x30" in said and "no cut delay changes that" in said
@@ -1087,7 +1087,7 @@ class World:
         self.tmp = tmp
         self.runs = {}
         self.defaults = {}
-        # The pristine load first, so `replug`, `ctaphid` and `rsk.backup` are in
+        # The pristine load first, so `replug`, `ctaphid` and `rsk_vendor` are in
         # `sys.modules` before a mutant is exec'd from a temp directory, where
         # its own `sys.path` edit cannot reach them.
         self.subject = load(SCRIPT, None)

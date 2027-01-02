@@ -33,6 +33,9 @@ impl Storage for Recovery {
     fn state(&self) -> StorageState {
         StorageState::Recovery
     }
+    fn recovery_stage(&self) -> rsk_fs::storage::RecoveryStage {
+        rsk_fs::storage::RecoveryStage::LegacyCounters
+    }
     fn administer(&mut self, action: StorageAction, epoch: [u8; 16]) -> rsk_sdk::error::Result<()> {
         assert_eq!(action, self.action);
         assert_ne!(epoch, [0; 16]);
@@ -50,6 +53,8 @@ fn recovery_serves_its_status_and_bootsel_but_refuses_other_storage_and_time_acc
     let mut ready = Fs::new(RamStorage::new());
     let status = apdu(0x80, INS_READ, 0x08, 0, &[]);
     assert_eq!(run(&mut app, &mut ready, &status), (Sw::OK, vec![2, 1]));
+    let detail = apdu(0x80, INS_READ, 0x08, 1, &[]);
+    assert_eq!(run(&mut app, &mut ready, &detail), (Sw::OK, vec![2, 1, 0]));
     let calls = Rc::new(Cell::new(0));
     let mut fs = Fs::new(Recovery {
         inner: RamStorage::new(),
@@ -59,6 +64,15 @@ fn recovery_serves_its_status_and_bootsel_but_refuses_other_storage_and_time_acc
     });
     fs.scan();
     assert_eq!(run(&mut app, &mut fs, &status), (Sw::OK, vec![2, 0]));
+    assert_eq!(run(&mut app, &mut fs, &detail), (Sw::OK, vec![2, 0, 4]));
+    assert_eq!(
+        run(&mut app, &mut fs, &apdu(0x80, INS_READ, 8, 2, &[])),
+        (Sw::INCORRECT_P1P2, vec![])
+    );
+    assert_eq!(
+        run(&mut app, &mut fs, &apdu(0x80, INS_READ, 8, 1, &[1])),
+        (Sw::WRONG_LENGTH, vec![])
+    );
     platform.borrow_mut().seal_status = seal::Status::Incomplete;
     platform.borrow_mut().pre_otp_left = Some(otp_lock::PRE_OTP_KEY_UNREADABLE);
     assert_eq!(

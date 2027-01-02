@@ -661,7 +661,7 @@ constant-time analysis and stack measurements have their own scope. See the
 
 The vendor MSE channel uses ML-KEM-768 alongside P-256 when the client
 supplies an encapsulation key. The standard CTAP PIN/UV protocols use their
-own key agreement. See the [MSE protocol](protocol.md#91-the-mse-channel-0x41--0x01).
+own key agreement. See the [MSE protocol](protocol.md#91-the-mse-channel-0x52--0x01).
 
 ## PIV issuer trust <span id="TM-PIV-ISSUER"></span>
 

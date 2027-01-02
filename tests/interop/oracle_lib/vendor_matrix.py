@@ -6,7 +6,7 @@
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .fido import info, pin_token, token_mac
 from .fido_fixtures import credential
 from .hid_sequences import allocate, hooks
@@ -84,12 +84,12 @@ def authenticated(session, command, subcommand, parameters, defect, version=None
     permission = 2 if defect == "wrong-permission" else 64 if defect == "readonly" else 32
     version, token = pin_token(session, permission, "vendor-gate.oracle.invalid" if permission == 2 else None, version=version)
     fields = {1: subcommand}
-    if command == 0x41 and subcommand == 2 and mse_pub is not None:
+    if command == VENDOR_COMMAND and subcommand == 2 and mse_pub is not None:
         fields[5] = mse_pub
     if parameters is not None:
         fields[2] = parameters
     payload = b"\xff" * 32 + bytes([command, subcommand]) + (codec.encode(parameters) if parameters is not None else b"")
-    if command == 0x41 and subcommand == 2 and mse_pub is not None:
+    if command == VENDOR_COMMAND and subcommand == 2 and mse_pub is not None:
         payload += mse_pub
     fields.update({3: version, 4: token_mac(version, token, payload)})
     if defect == "missing-auth":
@@ -128,7 +128,7 @@ def consumers(session):
                     nonce = session.fixture("vendor.semantic.nonce", 12)
                     blob = nonce + ChaCha20Poly1305(key).encrypt(nonce, raw, aad)
                     params = {1: blob, 2: chain} if subcommand == 9 else {1: blob} if subcommand in (3, 6) else None
-                    reply = authenticated(session, 0x41, subcommand, params, defect, mse_pub=aad)
+                    reply = authenticated(session, VENDOR_COMMAND, subcommand, params, defect, mse_pub=aad)
                     session.check("MSE consumer refuses authorization defect", reply.protocol, "applet_error")
                     session.check("authorization refusal spends one-shot MSE", vendor(session, 2, authenticated=True).status, 0x30)
                     session.check("failed consumer preserves exact identity", session.ctap_value(vendor(session, 11)), identity)

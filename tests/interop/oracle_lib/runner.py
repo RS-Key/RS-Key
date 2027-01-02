@@ -8,11 +8,11 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from enum import Enum
 
-from . import codec
+from . import VENDOR_COMMAND, codec
 from .trace import CaptureError, Outcome, TransferError, json_value
 from .transport import HID_CBOR, HID_INIT, HID_MSG, HID_PING
 
-SCENARIO_REVISION = 4
+SCENARIO_REVISION = 5
 
 AIDS = {
     "fido": bytes.fromhex("a0000006472f0001"),
@@ -317,7 +317,7 @@ class Session:
             raise
 
     def _ctap_uses_pin_reference(self, data):
-        if not data or data[0] not in (1, 2, 6, 0x41):
+        if not data or data[0] not in (1, 2, 6, VENDOR_COMMAND):
             return False
         try:
             fields = codec.decode(data[1:])
@@ -327,7 +327,7 @@ class Session:
             return False
         if data[0] == 6:
             return fields.get(2) in (4, 5, 6, 9)
-        if data[0] == 0x41:
+        if data[0] == VENDOR_COMMAND:
             sub = fields.get(1)
             parameters = fields.get(2, {})
             if sub == 14 and (not isinstance(parameters, dict) or parameters.get(1, 0) not in (0, 1)):
@@ -400,7 +400,7 @@ class Session:
         if self.ctap_route == CtapRoute.CARD:
             return self.ctap_card(data)
         name = f"ctap.{command:02x}"
-        key = 2 if command == 6 else 1 if command in (10, 13, 0x41) else None
+        key = 2 if command == 6 else 1 if command in (10, 13, VENDOR_COMMAND) else None
         if isinstance(fields, dict) and isinstance(fields.get(key), int):
             name += f".{fields[key]:02x}"
         reply = self.hid_call(HID_CBOR, data, name)

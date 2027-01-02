@@ -269,6 +269,10 @@ fn version_ins_reports_firmware_version() {
     assert_eq!(app.process(&apdu, &mut fs, &mut res), Sw::OK);
     let (major, minor, patch) = rsk_sdk::FIRMWARE_VERSION;
     assert_eq!(res.as_slice(), &[major, minor, patch]);
+    fs.set_boot_version([9, 8, 7], 0x0c1f);
+    let mut res = ResBuf::new(&mut buf);
+    assert_eq!(app.process(&apdu, &mut fs, &mut res), Sw::OK);
+    assert_eq!(res.as_slice(), &[9, 8, 7]);
 }
 
 #[test]

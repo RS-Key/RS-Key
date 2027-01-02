@@ -43,6 +43,7 @@ provides no certificate of device origin.
 | ML-DSA-44 and ML-DSA-65 | `-48`, `-49` | Self |
 | Composites with ML-DSA-44 or ML-DSA-65, including ML-DSA-44 + Ed25519 | `-54`, `-55`, `-56`, `-58` | Self |
 | Standalone Ed25519 | `-8`, `-19` | Basic for Windows Hello compatibility |
+| Ed448 | `-53` | Self when requested explicitly |
 | ML-DSA-87 and ML-DSA-87 + P-384 | `-50`, `-57` | Basic to keep the response within the 7,609-byte CTAPHID limit |
 
 The table describes defaults for the enabled algorithms. With
@@ -65,9 +66,10 @@ Ed25519 self attestation also broke `ed25519-sk` enrollment through Windows
 Hello ([issue #26](https://github.com/RS-Key/RS-Key/issues/26)).
 
 The per-device certificate is a stable identifier. Two relying parties
-that receive the same leaf can link registrations. The self-signed leaf
-has no trust anchor, so `attestationRootCertificates` in the metadata
-statement stays empty.
+that receive the same leaf can link registrations. The public metadata
+has no shared trust anchor. For a conformance run, you can
+[pin a single test key's leaf](aaguid-metadata.md#a-local-profile-for-metadata-stmt-1-p-27)
+in a private copy.
 
 An organization can replace that device cert with its
 **own attestation key and certificate chain**, so its relying parties can
@@ -216,7 +218,7 @@ must be set. `getInfo` reports the current state in the `ep` option, which the
 firmware mirrors straight from `EF_EA_ENABLED`:
 
 ```sh
-# python-fido2, the same library `rsk` uses:
+# Read the attestation with python-fido2.
 python3 - <<'PY'
 from fido2.hid import CtapHidDevice
 from fido2.ctap2 import Ctap2

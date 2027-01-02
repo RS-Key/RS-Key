@@ -87,6 +87,8 @@ pub struct Removal {
 /// The file system: the set of live dynamic FIDs and a present-cache over a
 /// [`Storage`] backend.
 pub struct Fs<S: Storage> {
+    reported_version: [u8; 3],
+    device_release: u16,
     storage: S,
     dynamic: Vec<u16, MAX_DYNAMIC_FILES>,
     /// Negative cache (paired with [`decided`](Self#structfield.decided)): bit
@@ -151,7 +153,15 @@ pub struct Fs<S: Storage> {
 
 impl<S: Storage> Fs<S> {
     pub const fn new(storage: S) -> Self {
+        Self::with_version(storage, rsk_sdk::DEFAULT_VERSION)
+    }
+
+    /// Firmware supplies zeros until it can read EF_PHY. A nonzero static
+    /// initializer would put the entire file-system cache into flash.
+    pub const fn with_version(storage: S, reported_version: [u8; 3]) -> Self {
         Fs {
+            reported_version,
+            device_release: 0,
             storage,
             dynamic: Vec::new(),
             present: [0u8; FID_PRESENT_BYTES],
@@ -160,6 +170,25 @@ impl<S: Storage> Fs<S> {
             scan_truncated: false,
             rescrub_refused: false,
         }
+    }
+
+    /// Snapshot the identity once at boot. Applets sharing this store must keep
+    /// reporting the same value as USB even after a pending configuration edit.
+    pub fn set_boot_version(&mut self, version: [u8; 3], device_release: u16) {
+        self.reported_version = version;
+        self.device_release = device_release;
+    }
+
+    pub fn reported_version(&self) -> [u8; 3] {
+        self.reported_version
+    }
+
+    pub fn version_report(&self) -> [u8; 11] {
+        let [a, b, c] = rsk_sdk::BUILD_VERSION;
+        let [d, e, f] = rsk_sdk::DEFAULT_VERSION;
+        let [major, minor, patch] = self.reported_version;
+        let [hi, lo] = self.device_release.to_be_bytes();
+        [a, b, c, d, e, f, major, minor, patch, hi, lo]
     }
 
     /// The store's mutation generation — bumped by every content-changing
@@ -191,6 +220,10 @@ impl<S: Storage> Fs<S> {
 
     pub fn storage_state(&self) -> crate::storage::StorageState {
         self.storage.state()
+    }
+
+    pub fn recovery_stage(&self) -> crate::storage::RecoveryStage {
+        self.storage.recovery_stage()
     }
 
     pub fn storage_root_closed(&self) -> bool {

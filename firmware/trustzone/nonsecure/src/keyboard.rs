@@ -25,7 +25,7 @@ use crate::{Drv, abi, exchange, rsk_tz_control};
 static HID: Mutex<CriticalSectionRawMutex, RefCell<OtpHid>> =
     Mutex::new(RefCell::new(OtpHid::new()));
 static REQUEST: Signal<CriticalSectionRawMutex, ()> = Signal::new();
-pub struct Handler;
+pub struct Handler(pub [u8; 3]);
 
 impl RequestHandler for Handler {
     fn set_report(&mut self, id: ReportId, data: &[u8]) -> OutResponse {
@@ -56,7 +56,7 @@ impl RequestHandler for Handler {
             return None;
         }
         let [sequence, slots, pad, idle] = status.to_le_bytes();
-        let (major, minor, patch) = rsk_otp::VERSION;
+        let [major, minor, patch] = self.0;
         let status = [0, major, minor, patch, sequence, slots, pad, idle];
         let mut report = [0u8; REPORT_SIZE];
         HID.lock(|cell| {

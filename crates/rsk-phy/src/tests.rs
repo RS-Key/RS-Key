@@ -4,6 +4,51 @@
 use super::*;
 
 #[test]
+fn firmware_version_is_independent_of_usb_identity() {
+    let old = [0, 4, 0x12, 9, 0xf1, 0xd2, 6, 2, 0, 8, 4, 1, 6];
+    let before = PhyData::parse(&old);
+    let mut buf = [0; PHY_MAX_SIZE];
+    let set = [16, 3, 5, 8, 0];
+    let stored = before.overlay(&set);
+    assert_eq!(stored.vid_pid, before.vid_pid);
+    let n = stored.serialize(&mut buf).unwrap();
+    assert!(
+        buf[..n].ends_with(&set),
+        "firmware version TLV lost on write"
+    );
+    let loaded = PhyData::parse(&buf[..n]);
+    assert_eq!(loaded.overlay(&[16, 0]), before);
+    for invalid in [
+        &[16, 1, 0][..],
+        &[16, 2, 3, 2],
+        &[16, 3, 5, 6],
+        &[16, 4, 0, 1, 2, 3],
+    ] {
+        assert_eq!(loaded.overlay(invalid), loaded);
+    }
+    assert_eq!(
+        loaded.overlay(&[4, 1, 7]).overlay(&[16, 0]),
+        before.overlay(&[4, 1, 7])
+    );
+}
+
+#[test]
+fn only_an_exact_version_patch_defers_reboot() {
+    assert!(version_only(&[16, 0]));
+    assert!(version_only(&[16, 3, 0, 0, 0]));
+    for patch in [
+        &[16, 0, 4, 1, 7][..],
+        &[0, 0],
+        &[16, 3, 1, 2],
+        &[16, 1, 1],
+        &[16, 3, 1, 2, 3, 4],
+        &[4, 3, 0, 0, 0],
+    ] {
+        assert!(!version_only(patch));
+    }
+}
+
+#[test]
 fn invalid_utf8_is_copied_with_a_bound_and_empty_needles_do_not_match() {
     let mut out = [0xa5; 8];
     assert_eq!(clamp_usb_string(&[0xff], &mut out), 1);
@@ -30,6 +75,7 @@ fn roundtrip_all_fields() {
         led_driver: Some(3),
         led_order: Some(LED_ORDER_GRB),
         led_num: Some(4),
+        firmware_version: Some([255, 0, 254]),
     };
     let mut buf = [0u8; PHY_MAX_SIZE];
     let n = phy.serialize(&mut buf).unwrap();
@@ -51,6 +97,7 @@ fn the_maximum_record_fills_its_declared_buffer() {
         led_driver: Some(3),
         led_order: Some(LED_ORDER_GRB),
         led_num: Some(4),
+        firmware_version: Some([255, 0, 254]),
     };
     let mut buf = [0; PHY_MAX_SIZE];
     let n = phy.serialize(&mut buf).unwrap();

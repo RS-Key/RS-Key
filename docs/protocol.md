@@ -6,7 +6,7 @@ a [transport](#1-transports) and look up the [status codes](#2-status-words--err
 for that interface. Each command specifies the request and response
 bytes and the authorization it requires.
 
-The [Python CLI](https://github.com/RS-Key/rsk-cli) provides runnable
+The [Go CLI](https://github.com/RS-Key/rsk-cli) provides runnable
 examples for the management operations it exposes. See
 [architecture](architecture.md) and the cited firmware sources for
 storage, cryptography and build internals.
@@ -19,7 +19,7 @@ storage, cryptography and build internals.
 > **Stability.** The transports and the **standard** applets (FIDO2, U2F, PIV,
 > OATH, OTP, OpenPGP, Yubico Management) are stable. They follow public specs.
 > The **RS-Key-specific** surface (Rescue applet, Vendor/LED applet, CTAP
-> `authenticatorVendor 0x41`) is versioned by `bcdDevice` and may grow; new
+> `authenticatorVendor 0x52`) is versioned by `bcdDevice` and may grow; new
 > tags/subcommands are added, existing ones are not silently repurposed. Probe the
 > version handshakes (§3, §6.1) and treat unknown tags as skippable.
 
@@ -118,7 +118,8 @@ selected applet then receives `CLA INS P1 P2 [Lc <data>] [Le]`. There is no ISO
 master file, so the master-file SELECT (`00 A4 00 0C …`, GnuPG's `3F00` probe)
 answers `6D00` like a YubiKey. The power-on ATR is T=1, its historical bytes labelled
 `YubiKey` when the effective USB VID is `1050` and `RS-Key` otherwise (identical
-card capabilities). The reference transport is [`rsk/ccid.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/ccid.py):
+card capabilities). The [Go client](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/ccid.go)
+selects applets over PC/SC. The equivalent Python request follows.
 
 ```python
 def select(conn, aid):
@@ -286,9 +287,10 @@ continuation frames: `CID(4) | SEQ(1) | data[:59]`. `CTAPHID_INIT = 0x86`,
 `CTAPHID_CBOR = 0x90`, `CTAPHID_KEEPALIVE = 0xBB`. A CTAP2 message is
 `command_byte | CBOR_payload`. A CTAP2 response starts with a one-byte status.
 Native HID DeviceInfo commands use their own HID command byte (§6.1).
-Reference implementation in [`rsk/ctaphid.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/ctaphid.py).
+The Go client opens the selected device and sends vendor requests in
+[`fidodev.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/fidodev.go).
 
-While a CBOR command runs, the device sends `CTAPHID_KEEPALIVE` every 100 ms
+While a CBOR command runs, the device schedules `CTAPHID_KEEPALIVE` every 90 ms
 with status `01` (processing) or `02` (waiting for user presence). A
 zero-length `CTAPHID_CANCEL` (wire command `0x91`) on the active CID gets no
 separate reply. The original CBOR request returns `2D`
@@ -399,7 +401,7 @@ Source: `crates/rsk-sdk/src/sw.rs`.
 ### 2.2 CTAP2 errors
 
 Standard CTAP2 status bytes (`0x00` = success), returned by CTAP2 and by the
-`0x41` vendor command. Source: `crates/rsk-fido/src/error.rs`. The ones the vendor
+`0x52` vendor command. Source: `crates/rsk-fido/src/error.rs`. The ones the vendor
 surface returns:
 
 | Byte | Name | Meaning here |
@@ -418,7 +420,7 @@ surface returns:
 | `0x36` | PUAT_REQUIRED | the request requires a PIN token or on-device PIN entry (§9.2) |
 | `0x39` | REQUEST_TOO_LARGE | `subCommandParams` over the limit |
 | `0x3D` | INTEGRITY_FAILURE | blob failed authenticated decryption |
-| `0x3E` | INVALID_SUBCOMMAND | unknown `vendorCommandId` under `authenticatorConfig`'s `0xFF`. A `0x41` **subcommand** this build does not implement is `0x02`, matching a YubiKey |
+| `0x3E` | INVALID_SUBCOMMAND | unknown `vendorCommandId` under `authenticatorConfig`'s `0xFF`. A `0x52` **subcommand** this build does not implement is `0x02`, matching a YubiKey |
 | `0x7F` | OTHER | internal failure, for example an unreadable CONFIG_READ record |
 
 ---
@@ -434,6 +436,10 @@ The build picks a VID/PID preset (`firmware/build.rs`):
 | `RSKey` (**default**) | `1209:F1D2` | `RS-Key` / `RS-Key Security Key` | [pid.codes allocation](https://pid.codes/1209/F1D2/) |
 | `Yubikey5` (opt-in interop) | `1050:0407` | `Yubico` / `YubiKey RSK OTP+FIDO+CCID` | so `ykman`/Yubico Authenticator derive PID from the PC/SC reader name |
 | others | NitroHSM, NitroFIDO2, GnuPG, Pico, Dev | — | local interop only |
+
+From 0.5.3, `BOARD=token2-pico` sets `349E:0010`, manufacturer `Token2`
+and product `Token2 PIN+ RSK OTP+FIDO+CCID`. These are board defaults.
+The `VIDPID=Pico` preset selects a different device identity.
 
 The VID/PID, the product string and the manufacturer string can all be overridden
 at **runtime** via the phy record (§7), taking effect at the next boot: VID/PID
@@ -463,19 +469,32 @@ See the [threat model](threat-model.md).
 For PC/SC discovery, `rsk` looks for `RS-Key`, `RSK` or the appended USB
 serial `(rs-key-0001)` in reader names. Linux pcscd may use the driver's
 friendly name in place of the USB product string. Probe the applet you
-need on a candidate reader. See `RSK_READER_TOKENS` in [`rsk/ccid.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/ccid.py).
+need on a candidate reader. See `readerTokens` in [`ccid.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/ccid.go).
 
 ### 3.2 Firmware version & `bcdDevice`
 
 | Field | Value | Where |
 |---|---|---|
-| firmwareVersion | `5.8.0` → `0x00050800` | CTAP getInfo `0x0E`; Management/OTP DeviceInfo `TAG_VERSION`; Management SELECT (`"Virtual mgr - FW version 5.8.0"` ASCII, a YubiKey 5.8.0's words) |
+| firmwareVersion | `0x01000503` | CTAP getInfo `0x0E`, unsigned integer with bytes `01 major minor patch` |
+| Reported version | `0.5.3` by default | CTAPHID INIT, Management/OTP DeviceInfo `TAG_VERSION`, OATH, OTP, PIV, OpenPGP vendor VERSION and Management SELECT (ASCII) |
 | `bcdDevice` | Firmware build counter | USB device descriptor (`firmware/src/main.rs` `device_release`) |
-| AAGUID | `2479c7bf-6b30-5683-9ec8-0e8171a918b7` | CTAP getInfo `0x03`; one value across every VID/PID flavor of a build, overridable at build time with `AAGUID=<uuid>` |
+| AAGUID | `2479c7bf-6b30-5683-9ec8-0e8171a918b7` by default, `25cc5400-1f43-5d3f-889b-7a1e3f61040f` on [Token2 Pico](guides/aaguid-metadata.md#token2-pico) | CTAP getInfo `0x03`. Set `AAGUID=<uuid>` at build time to override the model ID. |
 
-The build accepts `FW_VERSION=X`, `X.Y` or `X.Y.Z`. The default is `5.8.0`
-for compatibility with Yubico tooling. Read `bcdDevice` from the USB descriptor
-when checking for an RS-Key protocol change.
+The build accepts `FW_VERSION=X`, `X.Y` or `X.Y.Z`. The default follows
+the release. The leading byte in [getInfo](versioning.md#firmware-version)
+keeps the value above legacy versions under the same AAGUID. Read
+`bcdDevice` from the USB descriptor when choosing the vendor command.
+A stored PHY version overrides the build default after a restart.
+
+On RS-Key 0.5.3 and later, Rescue `80 1E 0A 00 00` and CTAP
+`CONFIG_READ` target `4` return the same 11 diagnostic bytes. CTAP wraps
+them as `{1: bstr}`. The first three triples give the compiled release,
+the build default and the active reported version, in that order. Each
+triple is three unsigned bytes in major, minor, patch order. The last
+two bytes give the USB build counter in big-endian order. For example,
+`00 05 03 05 08 00 04 02 13 0C 1F` means release 0.5.3, default 5.8.0,
+active 4.2.19 and `bcdDevice` 0x0C1F. PIV and OpenPGP attestations
+continue to use the compiled release.
 
 ---
 
@@ -563,9 +582,17 @@ leaves no `getNextAssertion` continuation. The user map contains only
 (`0x27`). Host cancellation returns `KEEPALIVE_CANCEL` (`0x2D`).
 
 On button keys and for silent discovery (`up: false`), a
-`getAssertion`/`getNextAssertion` walk returns up to the newest 16 distinct
-credentials. These responses omit key 6, as do single matches and requests
-with an `allowList`.
+`getAssertion`/`getNextAssertion` walk returns every eligible credential,
+newest first. The 16-entry limit applies to client lists. The first
+response reports the count when there are multiple matches. Each reply
+includes key 7 only if the caller requested `largeBlobKey` and that
+credential supports it. These responses omit key 6, as do single matches
+and requests with an `allowList`.
+
+The creation field advances within each RP across restarts. Renaming a
+user preserves it. Existing records keep their stored values, including
+any ties from earlier firmware. A requested zero-length `credBlob`
+returns `true` at registration and reads back as an empty byte string.
 
 RS-Key implements:
 
@@ -639,7 +666,8 @@ RS-Key implements:
   **Packed attestation** normally carries `{alg, sig}`. The credential key
   signs `authData ‖ clientDataHash` with its exact COSE algorithm. Standalone
   Ed25519 (`-8`, `-19`) and ML-DSA-87 (`-50`, `-57`) use `{alg: -7, sig, x5c}`
-  with the device certificate by default. ML-DSA-44 + Ed25519 (`-58`) self-attests.
+  with the device certificate by default. Ed448 (`-53`) and ML-DSA-44 +
+  Ed25519 (`-58`) self-attest.
   See [ordinary registration](guides/attestation.md#ordinary-registration)
   for all identifiers. Enterprise requests retain certificate-based signing.
   **makeCredential accepts `attestationFormatsPreference` (request
@@ -688,7 +716,10 @@ RS-Key implements:
   curve-explicit ids ESP256 `-9`, Ed25519 `-19`, ESP384 `-51` and ESP512 `-52`
   are negotiable and unadvertised on the same terms, and the attested key
   carries the id the request selected rather than the classic spelling of the
-  same curve.
+  same curve. An explicit `-53` selects Ed448. Its public COSE_Key is
+  `{1: 1, 3: -53, -1: 7, -2: x}`, with a 57-byte `x` and no `y`.
+  The 114-byte signature covers `authenticatorData || clientDataHash`
+  using pure Ed448 with an empty context.
   (`crates/rsk-fido/src/consts.rs`.)
 - **Optional PQ statements.** `pqc-self-attestation` extends `packed`
   `{alg, sig}` to ordinary ML-DSA-87 (`-50`) and its P-384 composite (`-57`).
@@ -744,6 +775,14 @@ RS-Key implements:
 - **OTP**: Yubico OTP / HOTP keyboard + CCID.
 - **OpenPGP card 3.x.** An unreadable variable GET DATA child or password-status
   record makes the complete response fail with `6581` and no body.
+  Algorithm information (`FA`) includes Ed448 (`16 2B 65 71`) for C1 and
+  C3 and X448 (`12 2B 65 6F`) for C2. Import an Ed448 seed of 57 bytes
+  or an X448 private key of 56 bytes. Public tag `86` carries the raw
+  57-byte or 56-byte public key, respectively, without a point prefix.
+  PSO:CDS and INTERNAL AUTHENTICATE use pure Ed448 with an empty context
+  over the supplied bytes and return 114 bytes. PSO:DECIPHER takes a
+  56-byte little-endian X448 coordinate in `A6/7F49/86`, returns a
+  56-byte shared secret and refuses an all-zero result.
   PUT DATA C1/C2/C3 changes a slot's algorithm
   attribute; when the value changes, RS-Key invalidates that slot's existing
   private/public key pair before the new attribute becomes visible. An
@@ -768,13 +807,30 @@ RS-Key implements:
   ACTIVATE FILE put back 3, 3, 3.
 
 The management extensions are in §6 (DeviceInfo), §7 (Rescue), §8 (Vendor/LED)
-and §9 (CTAP `0x41`).
+and §9 (CTAP `0x52`).
 
 ### 5.1 Where a standard command answers differently
 
-Places where a host that works against other authenticators sees a status
-byte it may not expect. All are spec-permitted strictness, not extensions, and
-each says where it matches the YubiKey this project is measured against.
+These cases matter when a host interprets status bytes or decides whether
+to retry. Some replies deliberately follow YubiKey behavior and differ
+from the general rule in CTAP 2.3 §8.1.
+
+**Client PIN.** For `getPINRetries` alone, a map containing only keys 1
+and 2 can omit the protocol, reverse the keys or repeat identical values.
+Conflicting values are refused. A map key encoded as a 64-bit integer
+returns `0x11`. Keep using the canonical encoding for interoperability.
+
+With a PIN set, an absent, zero or unknown clientPIN subcommand in
+`{1: protocol, 2: subcommand}` returns `0x33` for protocol 1 and
+`0x01` for protocol 2, as measured on YubiKey 5.8.0. Without a PIN,
+an absent or zero subcommand returns `0x33` for either protocol.
+These dispatch errors spend no PIN retry. Built-in UV commands without
+a local PIN pad still return `0x3E`.
+
+**Credential Management and Config.** With a PIN set, an unknown
+Credential Management subcommand such as `0x7F` returns `0x36` without
+authorization and `0x02` with it. Config returns `0x14` for an absent
+or zero subcommand and `0x02` for `0x7F`. Both follow YubiKey 5.8.0.
 
 **`authenticatorReset` has a power-up window.** CTAP 2.1 §6.6 lets an
 authenticator with no display refuse a reset that does not follow a fresh
@@ -798,7 +854,7 @@ implementation has to plan for:
 
 Practically: prompt the user to replug, then send the reset. `rsk offboard` does
 exactly that — it sends the reset, and only on `0x30` prints the unplug/replug
-prompt and retries in the new window ([`rsk/offboard.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/offboard.py)), so it stays
+prompt and retries in the new window ([`offboard.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/offboard.go)), so it stays
 correct against a display build and against pre-`0x0854` firmware, which both
 accept the first attempt.
 
@@ -916,6 +972,21 @@ CTAP2 and U2F alike answer `6986` until the next Select, by the AID or a prefix 
 it. A chain's segments are still acknowledged, and CTAPHID is not affected. A
 YubiKey 5.8.0 answers each of these the same.
 
+**FIDO2 over USB on iOS via CCID.** Keep CCID enabled in `ENABLED_USB_ITF`
+(bit `0x01`, set by default) and leave FIDO2 enabled. In
+[CryptoTokenKit](https://developer.apple.com/documentation/cryptotokenkit/tksmartcard),
+open a session on the chosen card. If no provider handles the key, select
+the FIDO AID above and send `80 10 00 00 01 04 00` for getInfo. The same
+sequence works for Token2 Pico. The reader name alone cannot tell an app
+whether a card supports a proprietary channel.
+
+With raw `transmit`, append each response body without its two status bytes.
+For `61 xx`, send `00 C0 00 00 xx` again until `90 00` or an error.
+`61 00` requests another 256 bytes. Check the CTAP status at the start of
+the assembled response before decoding CBOR. Keep the session open while
+the user confirms. See the [Apple transport test](testing.md#cryptotokenkit-over-usb)
+for the tested platforms and the on-device procedure.
+
 **Chaining runs in both directions.** Send a CTAP2 command longer than 255 bytes
 in an extended APDU or in `CLA|0x10` segments. A response longer than the short
 `Le` ships its first chunk with `61xx` and the rest through GET RESPONSE
@@ -1025,7 +1096,7 @@ surface, `crates/rsk-devconf/src/lib.rs` for the `EF_DEV_CONF` record it reads
 and writes.
 
 **SELECT** returns the firmware version in a YubiKey 5.8.0's ASCII words,
-`"Virtual mgr - FW version 5.8.0"`; take the version from its last word.
+`"Virtual mgr - FW version 0.5.3"`. Read the version from its last word.
 
 | INS | Name | Request | Response |
 |---|---|---|---|
@@ -1042,7 +1113,7 @@ Response = one **leading overall-length byte**, then concatenated `TAG LEN VALUE
 | `01` | USB_SUPPORTED | 2 | capability bitmask (BE16) of applications the firmware implements |
 | `02` | SERIAL | 4 | 8-digit serial (chip-id\[0..4], MSB masked `& 0x03`) |
 | `04` | FORM_FACTOR | 1 | `01` = USB-A keychain |
-| `05` | VERSION | 3 | `major, minor, patch` (default `05 08 00`) |
+| `05` | VERSION | 3 | `major, minor, patch` (default `00 05 03`) |
 | `03` | USB_ENABLED | 2 | currently-enabled capability bitmask (BE16) |
 | `08` | DEVICE_FLAGS | 1 | `80` = touch-eject, `40` = remote wakeup; `00` unless a host set them |
 | `0A` | CONFIG_LOCK | 1 | `00` = unlocked, `01` = a lock code is set (§6.2) |
@@ -1179,7 +1250,7 @@ attestation key, and the one-way OTP fuses. Source:
 
 **SELECT response** (identity): `MCU(1) | PRODUCT(1) | SDK_MAJOR(1) | SDK_MINOR(1) | serial(8)`
 = `01 02 08 06 <8-byte chip serial>`. (`MCU 1` = RP2350, `PRODUCT 2` = FIDO,
-`SDK 8.6` is the applet SDK version, distinct from the `5.8.0` firmware version.)
+`SDK 8.6` is the applet SDK version, distinct from the `0.5.3` firmware version.)
 Use this to identify a Rescue applet. A successful SELECT does not imply that
 every selector is supported. Probe read-only selectors individually.
 
@@ -1200,11 +1271,13 @@ every selector is supported. Probe read-only selectors individually.
 | `1E` | `06` | `00` | — | `required(1) ‖ version(1) ‖ capacity(1)` | READ anti-rollback state |
 | `1E` | `07` | `00` | — | `left(2)` BE16 | This boot's outstanding seal work. Bits `0001` FIDO seed/attestation key/grant, `0002` device key, `0004` PIV, `0008` OATH (including legacy OTP PIN), `0010` OTP, `0020` storage authority. `FFFF` means no fused key was provisioned. `FFFE` means the fused key was unreadable and the seal pass did not run |
 | `1E` | `09` | `00` | — | `version(1) ‖ status(1) ‖ left(2)` BE16 | Read-only automatic page-58 seal result; version `01`, status values below |
+| `1E` | `0A` | `00` | — | `release(3) ‖ default(3) ‖ active(3) ‖ bcdDevice(2)` | Read-only firmware diagnostic (§3.2) |
 | `1B` | `58` | `00` | `"LOCK58"` | — | ⚠️ **IRREVERSIBLE** legacy service command — attempt `3D3D3D` into page-58 lock row `0xFF5`, over a blank row or a subset of the latch. ROM refuses completion once the Secure read-only majority is set (`6400`). `9000` with nothing burnt when the full latch is there; `6985` over foreign bits, unfinished migration (`1E/07 != 0000`), or declined presence. From the next boot on no device-sealed record opens under the pre-burn key or in the clear |
 | `1B` | `48` | `00` | `"ROLLBK"` | — | ⚠️ **IRREVERSIBLE** — set ROLLBACK_REQUIRED fuse (user-presence-gated) |
 | `1F` | `00` | `00` | — | — | REBOOT (warm; device drops off bus) |
 | `1F` | `01` | `00` | — | — | REBOOT to BOOTSEL bootloader |
 | `1E` | `08` | `00` | — | `format(1) ‖ ready(1)` | Storage state: `02 01` means active v2 authority; `02 00` means recovery required |
+| `1E` | `08` | `01` | — | `format(1) ‖ ready(1) ‖ stage(1)` | Since 0.5.3. The same two bytes followed by the last failed storage step. Older v2 firmware returns `6A86` |
 | `20` | `00` | `00` | `"INITV2"` | — | Initialize wholly erased storage; physical confirmation required, occupied/active media refused; success queues a warm restart |
 | `20` | `01` | `00` | `"IMPORTV2"` | — | Explicitly trust and import readable legacy records; physical confirmation required; success queues a warm restart |
 
@@ -1226,6 +1299,27 @@ signed image. Rescue `1B/48` only sets that flag and checks that Secure Boot
 is enabled. It does not inspect the running image's rollback metadata.
 An already-set flag returns `9000` without another burn or touch. Follow the
 [production sequence](production.md) for image signing and provisioning.
+
+The extended status read (`80 1E 08 01 00`) returns a step cached in RAM.
+It performs no flash or OTP access. The step identifies the operation that
+stopped. A read error and invalid data can stop the same operation.
+
+| Stage | Operation |
+|---|---|
+| `00` | Storage ready, or no step available if the ready byte is zero |
+| `01` | Set up storage and select its root |
+| `02` | Look for a migration manifest, activation record or authenticated bank headers |
+| `03` | Check the legacy main pages |
+| `04` | Check the legacy counter pages, including the E10 padding check |
+| `05` | Prepare the import, including the directory and counter backups |
+| `06` | Resume the import or finish cleanup |
+| `07` | Open or maintain authenticated storage |
+
+Stage `07` covers opening the main and counter banks, checking their
+common epoch and reading the directory. It also covers activation repair,
+closing the pre-OTP state and checkpointing history after cleanup.
+The byte describes the current boot. It cannot identify which operation
+failed on an earlier upgrade.
 
 Storage recovery mode exposes CCID with the Rescue AID only. It permits READ
 selectors `03`, `04`, `06`, `07`, `08`, `09`, reboot and storage setup.
@@ -1340,6 +1434,12 @@ changed without wiping the rest. The meaning of zero depends on the tag. To
 clear either USB string, send a length of `01` with one NUL byte as the value.
 A zero-length string TLV is ignored.
 
+Check the §3.2 diagnostic before sending tag `10`. Older firmware can
+acknowledge a write while ignoring this tag and may drop it when rewriting
+the record. Existing records without the tag retain the build default.
+To verify a change, read back the PHY record and check tag `10` or its
+absence after a clear. The active value changes only at the next boot.
+
 ![EF_PHY record: a TAG(1) LEN(1) VALUE(LEN) triple, then a worked three-record blob concatenating VIDPID (1209:F1D2), LED_DRIVER (ws2812) and OPTS (LED_STEADY)](images/phy-record.svg)
 
 | Tag | Name | Len | Value |
@@ -1356,10 +1456,11 @@ A zero-length string TLV is ignored.
 | `0D` | LED_ORDER | 1 | WS2812 wire order: `0` = rgb, `1` = grb |
 | `0E` | LED_NUM | 1 | **RS-Key extension** — addressable LEDs actually connected (`1..=255`; `0`/absent = the build's `MAX_LEDS`). Firmware saturates a value above its compiled `MAX_LEDS` ceiling. |
 | `0F` | USB_MANUFACTURER | 1..33 | iManufacturer string with the same encoding as USB_PRODUCT. `0F 01 00` clears the override and restores the default described in §3.1 |
+| `10` | FIRMWARE_VERSION | 0 or 3 | Reported version at next boot. Send `10 03 05 08 00` to select 5.8.0 or `10 00` to remove the override. Other lengths leave it unchanged. |
 
 Notes for a host implementation:
 - **Read-modify-write.** READ the record, change only your tags, WRITE it back.
-  This is exactly what `rsk hw` does ([`rsk/hw.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/hw.py)).
+  This is exactly what `rsk hw` does ([`hw.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/hw.go)).
   Preserving tags you don't recognize costs you nothing, but note the **device** does
   not: `merge_save` overlays your blob onto the parsed record and re-serializes only the
   tags this firmware knows, so a tag it does not recognize is dropped at the first write
@@ -1422,7 +1523,7 @@ The current palette stays in use during confirmation.
 per device status), persisted in flash and applied immediately. Source:
 `crates/rsk-vendor/src/lib.rs`,
 `firmware/src/led.rs`. Reference client:
-[`rsk/led.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/led.py).
+[`led.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/led.go).
 
 | INS | P1 | P2 | Request | Response | Purpose |
 |---|---|---|---|---|---|
@@ -1536,10 +1637,26 @@ APDU `00 10 10 24 02 02 0F`.
 
 ---
 
-## 9. CTAP `authenticatorVendor` (`0x41`) — seed backup, attestation, audit
+## 9. CTAP `authenticatorVendor` (`0x52`) — seed backup, attestation, audit
 
-A CTAP2 vendor command with command byte `0x41` followed by a CBOR map.
+A CTAP2 vendor command with command byte `0x52` followed by a CBOR map.
 Send it inside `CTAPHID_CBOR` or over CTAP on CCID (§5.3).
+
+**Breaking change in 0.5.3.** Firmware 0.5.2 used `0x41`. On 0.5.3
+the old byte returns `01` (`CTAP1_ERR_INVALID_COMMAND`) before the
+device parses the body.
+
+Clients that support both releases use the USB `bcdDevice` of the key
+they open. Compare the raw 16-bit value. Use `0x41` for a nonzero value
+below `0x0C1B` and `0x52` for `0x0C1B` or later. Use that same byte in
+the PIN authentication message (§9.2). Read the number again when
+opening another device. If it is unavailable or zero, report the error
+before requesting a PIN token or sending a vendor command. Never
+retry a request with the other byte.
+
+Credential Management (`0x0A`) and the outer CTAPHID configuration
+commands (`0x42` and `0x43`) are unchanged.
+
 It can export the device master seed. Source:
 `crates/rsk-fido/src/vendor.rs`, constants in
 `crates/rsk-fido/src/consts.rs`.
@@ -1563,7 +1680,7 @@ token authentication when the gate requires it (§9.2).
 | `0A` | ATT_CLEAR | — | — | MSE + presence + PIN gate. Without a host PIN, also asks “Erase this identity?” |
 | `0B` | ATT_STATE | — | `{1: present, 2: sha256(packed_chain)?, 3: true?}` | **Ungated.** Keys `1` and `2` describe the P-256 identity. From `0x0C06` key `3` appears only if any PQ slot, certificate or staged fragment remains, even on a classic build. This does not imply a usable signer. Key `2` hashes the device's packed record. It can be absent even when `1` is true if the chain is missing, unreadable or oversized |
 | `0C` | CONFIG_WRITE | `{1: target(uint), 2: blob(bstr)}` — target `0`=DEV_CONF, `1`=PHY, `2`=LED, `3`=THEME | — | The configuration lock applies to all targets (§6.2). THEME always requires presence and the PIN gate. Other targets require both under `strict-config`. No MSE |
-| `0D` | CONFIG_READ | `{1: target(uint)}` — target `1`=PHY, `2`=LED, `3`=THEME | PHY `{1: blob(bstr), 2: {phy_tag: uint}}`, LED and THEME `{1: blob(bstr)}` | **Ungated.** An absent record gives an empty blob. A read failure returns `7F` |
+| `0D` | CONFIG_READ | `{1: target(uint)}` — target `1`=PHY, `2`=LED, `3`=THEME, `4`=VERSION (§3.2) | PHY `{1: blob(bstr), 2: {phy_tag: uint}}`, LED, THEME and VERSION `{1: blob(bstr)}` | **Ungated.** An absent record gives an empty blob. A read failure returns `7F` |
 | `0E` | AUDIT_CONFIG | `{1: op(uint)}` — `0`=disable, `1`=enable, `2`=status | `{1: enabled(bool)}` | Setting requires PIN gate + presence. Status (`2`) is ungated |
 | `0F` | CONFIG_COMMANDS | — | `{1: [vendorCommandId(uint), …]}` | **Ungated.** Lists the `authenticatorConfig` `vendorPrototype` (`0xFF`) IDs this build serves (§11). Older builds before `bcdDevice 0x0A80` answer `0x02` |
 | `10` | PQ_GENERATE | `{1: challenge(32)}` | `{1: public key(1312), 2: proof(2420)}` | New pending key |
@@ -1578,7 +1695,12 @@ invalid encrypted key blob.
 
 ### ML-DSA enterprise enrollment
 
-Vendor `0x41` subcommands `0x10–0x14` require `pqc-attestation`.
+Vendor `0x52` subcommands `0x10–0x14` require `pqc-attestation`.
+Use CTAPHID for enrollment. The 3072-byte CCID buffer (§5.3) cannot hold
+the public key and proof for `PQ_GENERATE` or the record assembled by
+`PQ_INSTALL`. Both return `CTAP2_ERR_LIMIT_EXCEEDED` (`15`) over CCID
+even if the first certificate chunk was accepted.
+
 Each write requires a configured Client PIN, fresh MSE, the existing
 `acfg` authorization over the exact request and a separate confirmation.
 The public request file adds key `3` containing the original challenge.
@@ -1656,6 +1778,12 @@ ATT_STATE digest with a known chain, hash the packed form
 > Wrong lengths return `INVALID_LENGTH`. Unknown versions and invalid colors
 > return `INVALID_PARAMETER`. There is no CCID management equivalent.
 >
+> **Version writes.** Use PHY target `1` with the same lock, PIN and
+> presence policy as other PHY fields. A patch consisting solely of one
+> version set or clear defers the reboot for readback. Reconnect to apply
+> it. A mixed PHY patch retains the usual reboot policy. Target `4` is
+> read-only.
+>
 > **Replays and the audit journal.** A write whose result equals what is already
 > stored returns `0x00` and writes nothing — no flash write, no journal entry, and
 > for `PHY` no auto-reboot latch. An `LED` replay is still applied live, as SET LED's
@@ -1706,7 +1834,7 @@ ATT_STATE digest with a known chain, hash the packed form
 > `BACKUP_FINALIZE` closes the export window. The `fips-profile` build
 > refuses export entirely.
 
-### 9.1 The MSE channel (`0x41 / 0x01`)
+### 9.1 The MSE channel (`0x52 / 0x01`)
 
 Establishes an encrypted channel for the seed-moving subcommands.
 
@@ -1753,8 +1881,10 @@ With a host `clientPIN` configured, commands marked **PIN gate** require
 carry the `acfg` permission (`0x20`).
 
 ```text
-HMAC-SHA256(pinUvAuthToken, FF × 32 ‖ 41 ‖ subcommand ‖ rawSubCommandParams)
+HMAC-SHA256(pinUvAuthToken, FF × 32 ‖ 52 ‖ subcommand ‖ rawSubCommandParams)
 ```
+
+For 0.5.2 the byte after the 32-byte prefix is `41`.
 
 `BACKUP_EXPORT` always requires top-level key `5`, a byte string containing the
 65-byte uncompressed device P-256 public key returned by its MSE handshake,
@@ -1770,7 +1900,7 @@ subcommands retain the MAC message above.
 
 Use the first 16 MAC bytes with protocol 1 and all 32 with protocol 2.
 `rawSubCommandParams` is the verbatim CBOR encoding of the key-2 map, or
-zero bytes if key 2 is absent. The reference client is [`rsk/backup.py`](https://github.com/RS-Key/rsk-cli/blob/main/rsk/backup.py).
+zero bytes if key 2 is absent. The reference client is [`backup.go`](https://github.com/RS-Key/rsk-cli/blob/main/internal/rsk/backup.go).
 
 An unsupported protocol (including `0`) returns `02`. Missing key 4 returns
 `36`. If key 4 is present and key 3 is missing, the device returns `14`.
@@ -1859,8 +1989,9 @@ SELECT  00 A4 04 00 05 F0 00 00 00 01 00
 SET     00 10 40 11        # P1=0x40 brightness, P2 = color 1 | status 1<<4 = 0x11
 ```
 
-**Read backup state over CTAPHID.** Send CTAP2 message `41 A1 01 05`
-(`0x41` + CBOR `{1: 5}`) → on a fresh provisioned device
+**Read backup state over CTAPHID.** Send CTAP2 message `52 A1 01 05`
+on 0.5.3 or `41 A1 01 05` on 0.5.2. Both encode the CBOR map
+`{1: 5}` after the command byte. A freshly provisioned device returns
 `00 A5 01 F4 02 F5 03 F4 04 F4 05 F4`. After the `00` status byte,
 the map sets `has_seed` to true and `sealed`, `locked`, `unlocked`
 and `rescrub_refused` to false.
@@ -1893,9 +2024,14 @@ with subcommand `vendorPrototype` (`0xFF`) and parameters
 | PhysicalLedBrightness | `0x76a85945985d02fd` | Global brightness |
 | PhysicalOptions | `0x269f3b09eceb805f` | PHY OPTS bitmask (§7.1) |
 
-getInfo lists `0xFF` in `authenticatorConfigCommands` (`0x1F`) and returns
-an empty `vendorPrototypeConfigCommands` array (`0x15`). Use
-`authenticatorVendor` CONFIG_COMMANDS (`41 / 0F`) to retrieve the 64-bit IDs.
+Since 0.5.3 getInfo lists `0xFF` in `authenticatorConfigCommands` (`0x1F`)
+and all seven unsigned 64-bit IDs in `vendorPrototypeConfigCommands` (`0x15`).
+`authenticatorVendor` CONFIG_COMMANDS (`52 / 0F`) returns the same IDs in
+the same order. Preserve the integer precision when reading CBOR or JSON.
+[Older Android clients](https://github.com/RS-Key/RS-Key/issues/111)
+may reject the entire getInfo reply when they encounter a 64-bit ID.
+The [YubiKit 3.4.0 decoder](https://github.com/Yubico/yubikit-android/blob/3.4.0/fido/src/main/java/com/yubico/yubikit/fido/Cbor.java)
+can read all seven IDs.
 The list includes soft-lock enable and disable (`0x03e43f56b34285e2` and
 `0x1831a40f04a25ed9`) and the enterprise-attestation RP list
 (`0x0e6841934e719be7`, RP IDs at key 4). Soft-lock enable also uses MSE.
@@ -1908,8 +2044,9 @@ device attached until the host or operator reboots it.
 
 Use DeviceInfo for applet enable/disable (§6), and require explicit confirmation
 before fuse burns (§7), rebooting to BOOTSEL (§7/§8) or exporting a seed (§9).
-Reference client paths under [the CLI](https://github.com/RS-Key/rsk-cli/tree/main/rsk) include `ccid.py`, `ctaphid.py`,
-`hw.py`, `led.py`, `backup.py`, `status.py` and `inventory.py`.
+The [CLI](https://github.com/RS-Key/rsk-cli/tree/main/internal/rsk) handles the transports
+in `ccid.go` and `fidodev.go`. See `hw.go`, `led.go`, `backup.go`, `status.go` and
+`inventory.go` for command handlers.
 
 The keyboard-HID SWAP frame (`0x06`) carries its six-byte access code in the
 first six bytes of the fixed 64-byte payload; the padding is not APDU data.

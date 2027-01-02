@@ -56,6 +56,10 @@ jobs:
 
   diff:
     needs: changes
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     if: needs.changes.outputs.mutants == 'true'
     continue-on-error: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
@@ -71,12 +75,45 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Select this revision's mutations in the pinned container
+        id: selection
+        if: >-
+          github.event_name == 'pull_request' && github.run_attempt == 1 &&
+          github.repository_id == '1266469959' && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          github.head_ref == 'dev' && github.base_ref == 'main'
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+          MUTANTS_SHARD: ${{ matrix.shard }}
+          MUTANTS_OUT: ${{ runner.temp }}/selected
+        run: |
+          list="$MUTANTS_OUT/mutants.out/selection.txt"
+          if nix develop -c ./scripts/mutants/mutants-container.sh --list-diff "$BASE" && test -s "$list"; then
+            echo "digest=$(sha256sum "$list" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check the previous execution of this shard
+        id: reuse
+        if: steps.selection.outputs.digest != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.changes.outputs.base }}
+          MUTANTS_SHARD: ${{ matrix.shard }}
+          ROSTER: ${{ steps.selection.outputs.digest }}
+        run: python3 -B scripts/ci/mutation_evidence.py
       - name: mutants over the changed lines
+        if: steps.reuse.outputs.hit != 'true'
         env:
           BASE: ${{ needs.changes.outputs.base }}
           POLICY: ${{ github.event_name == 'pull_request' && '--required' || '--advisory' }}
           MUTANTS_SHARD: ${{ matrix.shard }}
         run: nix develop -c ./scripts/mutants/mutants-container.sh --in-diff "$BASE" "$POLICY"
+      - name: CI evidence ${{ steps.reuse.outputs.evidence }}
+        if: steps.reuse.outputs.evidence != ''
+        env:
+          HIT: ${{ steps.reuse.outputs.hit }}
+        run: |
+          if [[ "$HIT" != true ]]; then
+            cmp "$RUNNER_TEMP/selected/mutants.out/selection.txt" target/mutants/mutants.out/selection.txt
+          fi
 
   # Branch rules use this fixed check name, independent of the shard count.
   mutants-pr:

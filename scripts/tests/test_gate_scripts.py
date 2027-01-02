@@ -109,8 +109,23 @@ def test_dev_scope_keeps_unmerged_code_in_view(scope_history):
 
     head = commit("crates/rsk-fido/src/large.rs", "const _: () = ();\n" * 2100)
     commit("crates/rsk-fido/src/state_kani.rs", "// a Kani fixture\n" * 4000)
-    assert scope("pull_request", "refs/pull/149/merge", "")["mutants_shards"] == '["1/3","2/3","3/3"]'
+    assert json.loads(scope("pull_request", "refs/pull/149/merge", "")["mutants_shards"]) == [
+        f"{i}/17" for i in range(1, 18)
+    ]
     assert scope("push", "refs/heads/dev", head)["mutants_shards"] == '["1/1"]'
+
+
+@pytest.mark.parametrize("lines, count", [(128, 1), (129, 2), (831, 7), (4097, 32)])
+def test_mutation_shards_for_production_lines(scope_history, lines, count):
+    git, commit, scope = scope_history
+    git("init", "-q")
+    base = commit("README.md")
+    git("update-ref", "refs/remotes/origin/main", base)
+    commit("crates/rsk-fido/src/lib.rs", "const _: () = ();\n" * lines)
+    for event, ref in [("push", "refs/heads/dev"), ("pull_request", "refs/pull/193/merge")]:
+        result = scope(event, ref, base)
+        assert result["mutants_base"] == base
+        assert json.loads(result["mutants_shards"]) == [f"{i}/{count}" for i in range(1, count + 1)]
 
 
 def test_only_modifying_existing_guides_can_use_the_short_pr_path(scope_history):
@@ -503,7 +518,7 @@ def test_the_mutation_tables_are_collected():
 def test_overlap_preserves_every_invocation(tmp_path, runner):
     probe = r"""
 slots=16
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 run_tests() { run "$@"; }
 run() {
   local row
@@ -551,7 +566,7 @@ def test_optional_overlap(tmp_path, runner, background, foreground, fault, statu
     probe = r"""
 slots=12
 if [[ $FAULT == small ]]; then slots=2; fi
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 await_file() {
   for i in {1..200}; do
     if [[ -f $1 ]]; then return 0; fi
@@ -675,7 +690,7 @@ PWD=.
 unset CARGO_TARGET_LOCAL_TEST_RUNNER
 if [[ $FAULT == small ]]; then slots=8; fi
 if [[ $FAULT == custom ]]; then export CARGO_TARGET_LOCAL_TEST_RUNNER=custom; fi
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 run() { :; }
 run_tests() {
   if [[ $1 != 'test (host)' ]]; then return; fi
@@ -709,7 +724,7 @@ def test_host_and_interop_verdict(tmp_path, slots, workers, fault, expected):
     # including when either fails. No other row should build or run anything.
     probe = r"""
 slots=$SLOTS
-export RSK_CLI_SOURCE=cli RSK_TUI_SOURCE=tui
+export RSK_NIX_SYSTEM=x86_64-linux RSK_TUI_SOURCE=tui
 await_file() {
   for i in {1..200}; do
     if [[ -f $1 ]]; then return 0; fi
@@ -902,7 +917,16 @@ def test_only_the_pr_guide_signal_can_exempt_the_assurance_job():
     assert "    needs: changes" in header
     assert "    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.guides_only != 'true') }}" in header
     docs = job("docs")
-    assert not re.search(r"^\s+if:", docs, re.M)
+    assert "    if: ${{ !cancelled() }}" in docs.splitlines()
+    assert "    needs: changes" in docs.splitlines()
+    assert docs.count("        if:") == 2
+    assert "        if:" not in docs.partition("      - name: Betterleaks")[0]
+    assert "    if: needs.changes.outputs.docs_only != 'true'" in job("check").splitlines()
+    for name in ("Betterleaks", "workflow lint"):
+        assert f"      - name: {name}\n        if: needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'false'\n" in docs
+    check_sh = (ROOT / "scripts/check.sh").read_text()
+    assert 'run "workflow lint"            actionlint -no-color -oneline' in check_sh
+    assert 'run "betterleaks (history)"    betterleaks git --config .betterleaks.toml --redact --no-banner' in check_sh
     commands = [body for body, run in gate_lines.yaml_runs(docs) if run]
     for check in ("./scripts/docs.sh check", "betterleaks git", "actionlint"):
         assert any(check in cmd for cmd in commands)

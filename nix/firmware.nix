@@ -64,6 +64,7 @@ let
   # signing-key environment variables are deliberately not forwarded.
   firmwareKnobs = [
     "BOARD"
+    "AAGUID"
     "VIDPID"
     "USB_VID"
     "USB_PID"
@@ -191,7 +192,7 @@ let
         version =
           if imageVersion == null then
             builtins.head (
-              builtins.match ''.*unwrap_or_else\(\|_\| "([0-9.]+)"\.into\(\)\).*'' (
+              builtins.match ''.*const RELEASE: &str = "([0-9.]+)";.*'' (
                 builtins.readFile ../crates/rsk-sdk/build.rs
               )
             )

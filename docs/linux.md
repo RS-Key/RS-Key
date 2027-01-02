@@ -13,6 +13,13 @@ The default RS-Key build uses `0x1209:0xF1D2` (pid.codes). Look for
 this ID. For `ykman`, the [`VIDPID=Yubikey5` build](build.md) presents
 `0x1050:0x0407`.
 
+For [Token2 Pico](hardware.md#romu-and-token2-pico) from 0.5.3, use
+`349e` and `0010` in the vendor and product fields of the udev rules
+below. Check for the pair in your CCID driver too. The version pinned
+here (1.8.4) lists other Token2 devices but omits this pair. The
+optional Nix overlay adds `Token2 PIN+ RSK OTP+FIDO+CCID` as its
+reader name.
+
 If you use GnuPG, set `disable-ccid` in `scdaemon.conf` so `scdaemon`
 shares the reader through `pcscd`. Otherwise it can block `ykman` and
 `pcsc-tools` by opening the raw interface.
@@ -49,8 +56,8 @@ Until then, pick one:
   yubico udev rules cover it too. Nothing to patch; this is why the applets work
   out of the box on that build.
 - **Apply this flake's ccid overlay** ([NixOS](#nixos-declarative)) — the same
-  driver with the allocated id and the legacy test id in its reader list;
-  the build checks both entries in the generated bundle.
+  driver with the RS-Key, legacy and Token2 Pico IDs in its reader list.
+  The build checks all three entries in the generated bundle.
 - **Add the id to your local ccid driver.** Building from source, a one-line
   addition to `supported_readers.txt` before the build; on an FHS distro,
   edit `/usr/lib/pcsc/drivers/ifd-ccid.bundle/Contents/Info.plist`, which holds
@@ -238,4 +245,5 @@ Substitute this device wherever it says YubiKey.
 - **Verify the reader:** `pcsc_scan` (or `opensc-tool -l`) should list
   `RS-Key Security Key` on the default build (or `Yubico YubiKey RSK
   OTP+FIDO+CCID` on the opt-in `VIDPID=Yubikey5` build). On that opt-in build,
-  `ykman info` should report `5.8.0` with all six applications enabled.
+  `ykman info` may limit available applications based on the
+  [advertised firmware version](versioning.md#firmware-version).

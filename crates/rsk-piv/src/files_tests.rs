@@ -142,6 +142,14 @@ fn a_removed_value_with_unremoved_metadata_cannot_complete_either_wipe_phase() {
 }
 
 #[test]
+fn attestation_slot_and_public_object_share_the_certificate_file() {
+    assert_eq!(cert_fid_for_slot(0xf9), Some(EF_ATTESTATION_CERT));
+    assert_eq!(object_fid(0x5f_ff_01), cert_fid_for_slot(SLOT_ATTESTATION));
+    assert_eq!(cert_fid_for_slot(0xf8), None);
+    assert_eq!(cert_fid_for_slot(0xfa), None);
+}
+
+#[test]
 fn unknown_wire_slots_have_no_certificate_fid() {
     for slot in [0, 0x81, 0x96, 0xff] {
         assert_eq!(cert_fid_for_slot(slot), None);

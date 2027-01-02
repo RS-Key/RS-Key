@@ -13,19 +13,20 @@ on macOS 27 (libffi), and hand-writing the exchange is also what makes the
 chaining visible.
 
   1. SELECT A0000006472F0001            -> 9000 with body "U2F_V2"
-  2. 80 10 .. getInfo                   -> 61xx chained, CTAP2_OK, a CBOR map
+  2. 80 10 .. getInfo with Le 256 and 32 -> 61xx chained, CTAP2_OK, a CBOR map
   3. the AAGUID over CCID               -> the same one CTAPHID reports
   4. U2F VERSION on the same AID        -> 9000 with "U2F_V2"
   5. two clientPIN getKeyAgreement calls, one per transport
                                         -> the SAME ephemeral key
+  6. polling, chaining, END and prefix selection
+  7. BACKUP_STATE on both transports    -> 0x52 works, 0x41 is refused
 
 Step 5 is the one worth the suite: the transports share one `FidoState`, so a
 power cycle has exactly one key agreement. Two states would answer two — and
 would also carry two per-boot PIN-mismatch budgets, which is why they do not.
 
-⚠️ On the default `0x1209:0xF1D2` identity the `ccid` driver does not bind the
-interface at all, so a REAL board must be built `VIDPID=Yubikey5` (or the host
-must carry the `ccid-rs-key` overlay) for this to find a reader.
+On Linux, use the ccid-rs-key overlay if the driver does not bind the reader.
+For Apple's raw TKSmartCard transport see tests/apple/FidoCCID.swift.
 """
 import os
 import sys
@@ -49,21 +50,70 @@ def fail(msg):
     sys.exit(1)
 
 
-def chain(conn, command):
+def chain(conn, command, frames=None):
     """Send one APDU and follow 61xx with GET RESPONSE, as `_chain_apdus` does."""
     body = bytearray()
     resp, sw1, sw2 = conn.transmit(list(command))
     while True:
         body += bytes(resp)
+        if frames is not None:
+            frames.append((len(resp), sw1, sw2))
         if sw1 != 0x61:
             return bytes(body), (sw1, sw2)
+        if not resp or len(body) > 65536:
+            fail("GET RESPONSE chain stalled or exceeded the extended APDU limit")
         resp, sw1, sw2 = conn.transmit([0x00, 0xC0, 0x00, 0x00, sw2])
 
 
-def ctap2(conn, payload):
+def ctap2(conn, payload, le=0, frames=None):
     """NFCCTAP_MSG: one CTAP2 command in the data field, Le appended."""
-    apdu = [0x80, 0x10, 0x00, 0x00, len(payload)] + list(payload) + [0x00]
-    return chain(conn, apdu)
+    apdu = [0x80, 0x10, 0x00, 0x00, len(payload)] + list(payload) + [le]
+    return chain(conn, apdu, frames)
+
+
+def short_info(conn, le):
+    """Check the fragments as seen by a raw APDU client such as TKSmartCard."""
+    frames = []
+    body, sw = ctap2(conn, bytes([CTAP_GET_INFO]), le, frames)
+    if sw != (0x90, 0) or body[:1] != b"\x00" or len(frames) < 2:
+        fail(f"short getInfo with Le={le or 256} did not chain successfully: {frames}")
+    left = len(body)
+    limit = le or 256
+    for size, sw1, sw2 in frames:
+        if size != min(limit, left):
+            fail(f"getInfo ignored short Le={limit}, received {size} bytes with {left} left")
+        left -= size
+        expected = (0x61, left if left < 256 else 0) if left else (0x90, 0)
+        if (sw1, sw2) != expected:
+            fail(f"wrong GET RESPONSE length for {left} remaining bytes")
+        limit = sw2 or 256
+    info = decode(body[1:])
+    if not isinstance(info, dict):
+        fail(f"getInfo body decoded to {type(info).__name__}, not a map")
+    # Each call refreshes the IVs of encIdentifier and encCredStoreState.
+    for key in (0x19, 0x1E):
+        if key in info:
+            if not isinstance(info[key], bytes) or len(info[key]) != 32:
+                fail(f"invalid encrypted getInfo member {key:#x}")
+            info[key] = None
+    print(f"2. getInfo Le={le or 256}, {len(body)} bytes, {len(frames)} frames")
+    return info
+
+
+def vendor_state(conn, dev, cid):
+    """Only the current vendor byte can read state, on either transport."""
+    for command in (0x52, 0x41):
+        request = bytes([command, 0xA1, 0x01, 0x05])
+        hid = send_cbor(dev, cid, request)
+        card, sw = ctap2(conn, request)
+        if sw != (0x90, 0) or hid != card:
+            fail(f"vendor command {command:#x} disagrees across HID and CCID")
+        if command == 0x41:
+            if card != b"\x01":
+                fail("retired vendor command did not return INVALID_COMMAND")
+        elif card[:1] != b"\x00" or not isinstance(decode(card[1:]).get(1), bool):
+            fail("BACKUP_STATE did not return the sealed flag")
+    print("7. vendor state agrees over HID and CCID, retired command refused")
 
 
 def polling(conn, expected):
@@ -116,15 +166,9 @@ def main():
         fail(f"SELECT body is {body!r}, want b'U2F_V2' (a host reads it as CTAP1 support)")
     print("1. SELECT A0000006472F0001 -> 9000 U2F_V2")
 
-    body, sw = ctap2(conn, bytes([CTAP_GET_INFO]))
-    if sw != (0x90, 0x00):
-        fail(f"getInfo over CCID answered {sw[0]:02x}{sw[1]:02x}")
-    if not body or body[0] != 0x00:
-        fail(f"getInfo status byte {body[:1].hex()}, want 00")
-    info = decode(body[1:])
-    if not isinstance(info, dict):
-        fail(f"getInfo body decoded to {type(info).__name__}, not a map")
-    print(f"2. getInfo over CCID -> CTAP2_OK, {len(body)} bytes, {len(info)} members")
+    info = short_info(conn, 0)
+    if short_info(conn, 32) != info:
+        fail("changing short Le changed the getInfo fields")
 
     over_ccid_aaguid = info[0x03]
 
@@ -158,6 +202,7 @@ def main():
                  "state is forked, which also forks the per-boot PIN retry budget")
         print("5. one clientPIN key agreement for both transports: state is shared")
         polling(conn, over_ccid)
+        vendor_state(conn, dev, cid)
     finally:
         dev.close()
         conn.disconnect()
