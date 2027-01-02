@@ -27,7 +27,7 @@ also needs the [pytest plugin](../sdk/pytest.md#install-the-plugin).
 | Both boards on Linux or macOS with Nix | [Build the pinned emulator and firmware](#build-with-nix) |
 | The app with uncommitted firmware changes | [Use two checkouts](#use-two-checkouts) |
 | A custom ELF for one or both boards | [Supply your own images](#custom-images) |
-| A display UF2 in a browser | [Build the web page](../web.md) with `cargo emu web` |
+| A virtual key in a browser | [Build the web page](../web.md) with `cargo emu web` |
 
 [![Cargo builds rsk-emu from the emulator and pinned firmware sources. Picoem also needs a boot ROM and board images.](../../images/emulator/compile.svg)](../../images/emulator/compile.svg)
 

@@ -169,7 +169,7 @@ Community designs for 3D-printed enclosures are available for several boards.
   on MakerWorld. Fits the RP2350-Zero.
 - **[Waveshare RP2350 2.8-inch case](https://makerworld.com/en/models/3204749-waveshare-rp2350-2-8inch-case)**
   by [@cofob](https://cofob.dev/). Designed for RS-Key and recommended for the
-  RP2350-Touch-LCD-2.8. PETG is the recommended print material.
+  RP2350-Touch-LCD-2.8. You can use [web customizer](https://sites.cofob.dev/rs-key-box/).
 - **[Waveshare RP2350 2.8-inch case](https://www.thingiverse.com/thing:7404751)**
   by Mono. Designed for RS-Key on the RP2350-Touch-LCD-2.8.
 

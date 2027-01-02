@@ -8,8 +8,9 @@ account. Anyone who copies the key’s state can use its credentials.
 
 - **Try a sign-in now.** Open the [WebAuthn Playground](https://demo.rskey.dev/).
   Create a test passkey and approve a sign-in on the virtual touchscreen.
-- **Test a display build.** [Load your own UF2 in a browser](web.md).
-  Only the test site in that tab can use the key.
+- **Test firmware and commands.** [Run a virtual key in your browser](web.md).
+  Try a button or display board. Send WebAuthn, CTAP2 and smart card
+  requests from the same tab.
 - **Connect your app.** [Start a desktop key](desktop.md) on Linux, macOS
   or Windows. Your browser, SSH client or test suite sees a USB device.
   Inspect requests in the window or answer them from the [CLI](cli.md)

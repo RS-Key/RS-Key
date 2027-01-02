@@ -68,7 +68,7 @@
 # RS-Key Emulator
 
 - [Choose a task](emulator/overview.md)
-  - [Try display firmware in a browser](emulator/web.md)
+  - [Run a virtual key in your browser](emulator/web.md)
   - [Install on Linux](emulator/install/linux.md)
   - [Install on macOS](emulator/install/macos.md)
   - [Install on Windows](emulator/install/windows.md)

@@ -1,27 +1,96 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Copyright (C) 2026 RS-Key contributors -->
 
-# Try a display key in a browser
+<a id="try-a-display-key-in-a-browser"></a>
 
-Load a [display board](../guides/display.md) firmware file in a browser
-tab. You can tap the screen, try a firmware update and sign in to the
-test account on the page. Other tabs and applications cannot use this key.
+# Run a virtual key in your browser
 
-To try a passkey without building anything, open the
-[WebAuthn Playground](https://demo.rskey.dev/). To connect your own
-site to a USB key, use the [desktop emulator](desktop.md) or
-[control a key from the terminal](cli.md). For an automated browser
-test, [run Playwright with a USB key](sdk/playwright.md).
+Open [RS-Key Emulator](https://emu.rskey.dev/) and wait for the display to
+light up. You can try a passkey or send a smart card command without installing
+a driver. The first key is temporary. Reloading the tab discards it.
 
-**Use test accounts only.** The browser stores the virtual flash and
-fuses without protection. Reloading the page keeps the key.
+**Use test credentials only.** This tab runs both the virtual key and the
+client. You choose the test site's identity. Other sites and applications
+cannot use the key. To test a real browser prompt, [connect a desktop
+key](first-key.md) instead.
+
+## Register and sign in
+
+1. On the virtual screen, tap **Continue without PIN**. This skips the
+   optional PIN for the device menus. A FIDO PIN protects different operations.
+2. Choose **Requests → WebAuthn → Create passkey**. Start with the
+   **Standard passkey** preset. Check the key name, account and relying
+   party (RP). Open **Preview JSON** to see the parameters or **Edit JSON**
+   to change them.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/requests-dark.png">
+  <img src="../images/emulator/requests-light.png" width="1440" height="900" loading="lazy" alt="The WebAuthn form pairs the test origin and preset above the account fields. Send stays at the bottom of the window.">
+</picture>
+
+Choose **Send**. Check the account and RP on the virtual screen, then tap
+**Save**. Choose **Authenticate** in the result and send the sign-in request.
+Press **Hold to approve** on the virtual screen until the bar fills.
+Check the signature result, account and counter. A fresh passkey should
+go from 0 to 1 on its first sign-in.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/web-dark.png">
+  <img src="../images/emulator/web-light.png" width="1440" height="900" loading="lazy" alt="Focus shows a sign-in waiting for a long press on the virtual touchscreen.">
+</picture>
+
+On a button board, use **Press BOOT** or Space to approve. Choose **Deny**
+to refuse. **Cancel** stops a pending request from the client. Start a new
+attempt with a fresh challenge. To inspect an exchange, open **Timeline**
+and select the request or its reply.
+
+## Send a device command
+
+The [desktop client](desktop.md#send-a-request-without-a-usb-driver) offers
+the same **Requests** panel. Choose the active key first. Each key handles
+one request at a time.
+
+| In Requests | First test | What to check |
+| --- | --- | --- |
+| CTAP2 | Send **GetInfo** | Status `0x00` and the capabilities advertised by the running firmware |
+| OpenPGP, PIV or OATH | Send **Select application** | Status bytes `90 00` for the selected applet |
+| Raw | Choose CTAP and enter `04` in hex | The same GetInfo reply as the structured command |
+
+For CTAP2, select a subcommand and review its CBOR parameters before
+sending. The vendor command follows the key's USB version. Raw sends the
+bytes you enter. Commands that need PIN or user verification still require
+authorization. Use a disposable key for changes to credentials or settings.
+Keep request data, replies and screenshots private.
+
+## Load firmware
+
+Choose **New key** and give the key a name. Use **RP2350-One** or
+**Token2 Pico** for buttons, or **RP2350-Touch-LCD-2.8** for touch input.
+Choose the firmware source and start the key.
+
+| Source | What to supply |
+| --- | --- |
+| RS-Key 0.5.3 | The hosted page includes an image for each board. |
+| Release | A [release tag](https://github.com/RS-Key/RS-Key/releases) such as `v0.5.3` |
+| Preview | The build's run number and attempt, for example `12345:1` |
+| Local UF2 | A file built for the selected board. Use **Choose UF2** to open it locally. |
+
+Turn off **Temporary key** before starting to keep the key in this browser.
+The **Library** lists saved keys. Only one tab can open a given saved key
+at a time. Stop it before opening it elsewhere or choosing **Update firmware**.
+**Replace firmware** uses the existing virtual flash. Try unfamiliar firmware
+on a temporary key first.
+
+The browser stores flash, fuses and firmware in IndexedDB for this site and
+browser profile. Anyone with a copy can use the credentials. Clearing site
+data removes saved keys. Keep the tab open for the entire test, including
+the client side of a passkey exchange.
 
 ## Build the page
 
-Start in the root of the [rsk-emu checkout](install/source.md#prepare-the-checkout).
-You need Rust, `wasm-bindgen-cli` at the version pinned in `web/Cargo.toml`
-(0.2.129), Binaryen for `wasm-opt` and Python 3 to serve the files locally.
-The included board runs without a USB/IP driver.
+Start in the [rsk-emu checkout](install/source.md#prepare-the-checkout).
+Install Binaryen and check that `wasm-opt` runs in this terminal.
+Use the version of `wasm-bindgen-cli` pinned in `web/Cargo.toml`.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -30,57 +99,29 @@ cargo emu web
 python3 -m http.server --directory target/web --bind 127.0.0.1 8000
 ```
 
-Open [localhost:8000](http://localhost:8000/) and look for **No firmware**.
-Leave the terminal running. On a remote host, serve the contents of
-`target/web` over HTTPS so the page can use WebAuthn and storage locks.
+Open [localhost:8000](http://localhost:8000/). Keep the server running.
+Use HTTPS on a remote host. Serve the whole directory, including both
+WebAssembly modules, the worker and the boot ROM.
 
-## Load firmware
+By default the page fetches the pinned firmware when needed. To include
+the same files as the hosted page, set `RSK_EMU_WEB_FIRMWARE` to a directory
+with the three [0.5.3 release files](https://github.com/RS-Key/RS-Key/releases/tag/v0.5.3)
+before running `cargo emu web`. The builder checks their sizes and SHA-256
+digests. Keep the original filenames.
 
-Choose a `-display.uf2` file from the
-[firmware releases](https://github.com/RS-Key/RS-Key/releases) or
-[build one](../guides/display.md#building-and-flashing).
-Both display board revisions work. Drop the file on the page and wait
-for the screen to light up. The file stays in this browser.
+- `rs-key-v0.5.3-default.uf2`
+- `rs-key-v0.5.3-token2-pico.uf2`
+- `rs-key-v0.5.3-display.uf2`
 
-| Control | What it does |
-|---|---|
-| Screen | Touch, hold and slide |
-| Button on the side of the board, or Space | The board's power button |
-| **Replug** | Unplugs the board and plugs it in again |
-| **Change firmware** | Boots another file over the same flash, as an update does |
-| **Erase key** | Removes the key, its fuses and the firmware from this browser |
+<a id="what-it-does-not-do"></a>
 
-Only one tab can run the key at a time. Close the other tab if the key
-is already in use.
-
-## Register and sign in
-
-1. Wait for **Connected**. On a fresh key, select **Continue without PIN**
-   for this test. The optional device PIN protects the menus. Leave
-   **Require the key's FIDO PIN** off on the page.
-2. Keep the name `alice` and choose **Register**. On **Add passkey**,
-   check the domain (`localhost` for the local server) and account.
-   Tap **Save**. The page shows **Registered alice. Now sign in.**
-3. Choose **Sign in**. On **Sign in?**, press **Hold to approve** until
-   the bar fills. Look for **Signed in as alice. The signature is valid.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../images/emulator/web-dark.png">
-  <img src="../images/emulator/web-light.png" width="1272" height="1044" loading="lazy" alt="The virtual key asks alice to hold the button to sign in to localhost.">
-</picture>
-
-If the page says **Answer on the key's screen**, look at the virtual
-board. If the screen stays black, [check the display build](../guides/display.md#building-and-flashing)
-and use **Change firmware** to select the correct file.
-
-To require verification, set a FIDO PIN on the key under
-**Settings → Security → Set FIDO PIN** and enable **Require the key's FIDO PIN**
-on the page. For physical boards, see [touchscreen setup](../guides/display.md).
+For OS integration and attestation trust, see [what a successful test
+proves](limits.md#requests-in-the-emulator).
 
 ## Embedding the emulator
 
 The WebAssembly host also works with clients that provide their own WebAuthn
-adapter. The small test site above requests only `credProps`. An adapter can
+adapter. An adapter can
 set credential blobs, PRF inputs and large blob operations on `Call` before
 `Board.start`. Supply the WebAuthn PRF salt hashes, a fresh IV for each
 exchange and a fresh nonce for each encrypted blob write. Compress large
@@ -93,18 +134,6 @@ PIN/UV commands and sensitive extension exchanges expose only the command,
 status, length and time. Other packets can identify an account. Keep traces
 private and discard them after inspection. Read PRF results from the outcome
 only for the chosen credential. Never log or persist the results.
-
-## What it does not do
-
-- Other sites and other programs do not see this key. The page replaces the
-  WebAuthn API for itself only. To connect a browser or an SSH client, use the
-  [desktop emulator](overview.md).
-- It speaks FIDO2 only. PIV, OpenPGP and OATH show on the screen, but no host on
-  the page can reach them.
-- The built-in test site answers only `credProps`. It returns `none` when
-  a site does not ask for attestation.
-- The panel, touch controller and USB are models. The page shows the
-  speed when the computer falls behind. See the [emulator's limits](limits.md).
 
 ## Check the Playground bindings
 
